@@ -1,4 +1,6 @@
 class OrderNotificationMailer < ApplicationMailer
+  include FilteredMailPayload
+
   def notice(notification, addresses)
     required_mail(
       to: addresses,

@@ -3,6 +3,11 @@
   <h1 class="font-serif text-3xl font-semibold text-emerald-950"><%= t("checkout.review") %></h1>
   <p class="mt-3"><%= t("checkout.review_notice") %></p>
   <%= render "orders/professional_summary", professional: summary["professional"] %>
+  <% if (context = summary["group_context"]) %>
+    <p class="mt-3 font-semibold"><%= t("group_order_context.summary", group: context.fetch("group_name"), offer: context.fetch("offer_title")) %></p>
+    <p><%= t("group_order_context.group_rate") %></p>
+    <p><%= t("group_order_context.common_time", time: l(Time.iso8601(context.fetch("final_fulfillment_at")).in_time_zone("Paris"), format: :short)) %></p>
+  <% end %>
   <p class="mt-4"><%= t("fulfillment.modes.#{summary.fetch("point").fetch("mode")}") %> · <%= summary.fetch("point").fetch("name") %></p>
   <p class="whitespace-pre-line"><%= summary.fetch("point").fetch("location") %></p>
   <p class="whitespace-pre-line"><%= summary.dig("point", "instructions") %></p>

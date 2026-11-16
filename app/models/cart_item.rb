@@ -1,3 +1,28 @@
+# == Schema Information
+#
+# Table name: cart_items
+#
+#  id         :bigint           not null, primary key
+#  quantity   :decimal(, )      not null
+#  created_at :datetime         not null
+#  updated_at :datetime         not null
+#  cart_id    :bigint           not null
+#  product_id :bigint           not null
+#  shop_id    :bigint           not null
+#
+# Indexes
+#
+#  index_cart_items_on_cart_id                 (cart_id)
+#  index_cart_items_on_cart_id_and_product_id  (cart_id,product_id) UNIQUE
+#  index_cart_items_on_product_id              (product_id)
+#  index_cart_items_on_shop_id                 (shop_id)
+#
+# Foreign Keys
+#
+#  fk_rails_...  ([cart_id, shop_id] => carts[id, shop_id]) ON DELETE => cascade
+#  fk_rails_...  ([product_id, shop_id] => products[id, shop_id])
+#  fk_rails_...  (shop_id => shops.id)
+#
 class CartItem < ApplicationRecord
   acts_as_tenant :shop
 

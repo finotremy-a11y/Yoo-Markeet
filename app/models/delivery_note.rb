@@ -1,9 +1,41 @@
+# == Schema Information
+#
+# Table name: delivery_notes
+#
+#  id                       :bigint           not null, primary key
+#  anonymized_at            :datetime
+#  delivered_at             :datetime         not null
+#  snapshot                 :jsonb            not null
+#  created_at               :datetime         not null
+#  updated_at               :datetime         not null
+#  order_event_id           :bigint           not null
+#  order_id                 :bigint           not null
+#  professional_customer_id :bigint
+#  shop_id                  :bigint           not null
+#
+# Indexes
+#
+#  index_delivery_notes_monthly_selection            (shop_id,professional_customer_id,delivered_at)
+#  index_delivery_notes_on_id_and_shop_id            (id,shop_id) UNIQUE
+#  index_delivery_notes_on_order_event_id            (order_event_id) UNIQUE
+#  index_delivery_notes_on_order_id                  (order_id) UNIQUE
+#  index_delivery_notes_on_professional_customer_id  (professional_customer_id)
+#  index_delivery_notes_on_shop_id                   (shop_id)
+#
+# Foreign Keys
+#
+#  fk_rails_...  ([order_event_id, shop_id, order_id] => order_events[id, shop_id, order_id])
+#  fk_rails_...  ([order_id, shop_id] => orders[id, shop_id])
+#  fk_rails_...  ([professional_customer_id, shop_id] => professional_customers[id, shop_id])
+#  fk_rails_...  (shop_id => shops.id)
+#
 class DeliveryNote < ApplicationRecord
   acts_as_tenant :shop
 
   belongs_to :order
   belongs_to :order_event
   belongs_to :professional_customer, optional: true
+  has_many :invoice_draft_deliveries, dependent: :restrict_with_error
   validates :delivered_at, :snapshot, presence: true
   before_update :prevent_changes
   before_destroy :prevent_changes

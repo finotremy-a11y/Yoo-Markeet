@@ -1,4 +1,5 @@
 <%= render "orders/details", order: @order, items: @items, items_pagy: @items_pagy, events: @events, events_pagy: @events_pagy, seller: true %>
+<%= render "shared/group_order_context", order: @order if @order.group_delivery_id %>
 <% if Rails.configuration.x.order_checkout_enabled && @order.anonymized_at.nil? && @shop.closed_at.nil? %>
   <%= render "actions", order: @order, pending_cancellation: @pending_cancellation %>
   <%= render "fulfillment_actions", order: @order %>

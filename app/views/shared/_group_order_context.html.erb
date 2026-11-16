@@ -1,0 +1,53 @@
+<% if (context = order.summary["group_context"]).present? %>
+  <section class="mt-4 space-y-3 break-words rounded-2xl border border-emerald-200 p-4">
+    <h2 class="font-serif text-2xl"><%= t("group_deliveries.order_context") %></h2>
+    <p><%= context["group_name"] %></p>
+    <p><%= t("group_deliveries.personal_order") %></p>
+    <% if (version = order.group_delivery_version) %>
+      <% terms = version.fulfillment %>
+      <h3 class="font-semibold"><%= t("group_deliveries.version", number: version.number) %></h3>
+      <p><%= t("fulfillment.modes.#{terms.dig("point", "mode")}") %> · <%= terms.dig("point", "name") %></p>
+      <p class="whitespace-pre-line"><%= terms.dig("point", "location") %></p>
+      <p class="whitespace-pre-line"><%= terms.dig("point", "instructions") %></p>
+      <p><%= t("group_deliveries.slot_range",
+        start: l(Time.iso8601(terms.fetch("slot").fetch("starts_at")).in_time_zone("Paris"), format: :short),
+        finish: l(Time.iso8601(terms.fetch("slot").fetch("ends_at")).in_time_zone("Paris"), format: :short)) %></p>
+      <p><%= t("group_deliveries.final_time", time: l(version.final_fulfillment_at.in_time_zone("Paris"), format: :short)) %></p>
+    <% end %>
+    <% if Current.user&.id == order.user_id && Rails.configuration.x.order_checkout_enabled %>
+      <% personal_response = ActsAsTenant.with_tenant(order.shop) do
+           GroupDeliveryResponse.joins(:group_delivery_proposal).includes(:group_delivery_proposal)
+             .where(order_id: order.id, buyer_id: Current.user.id, decision: "pending")
+             .find_by(group_delivery_proposals: { status: "pending" })
+         end %>
+      <% if personal_response %>
+        <% proposal = personal_response.group_delivery_proposal %>
+        <% proposed = proposal.proposed_fulfillment %>
+        <div class="space-y-3 rounded-2xl bg-amber-50 p-4">
+          <h3 class="font-semibold"><%= t("group_deliveries.agreement_title") %></h3>
+          <p><%= t("orders.number", number: order.id) %></p>
+          <p><%= t("fulfillment.modes.#{proposed.dig("point", "mode")}") %> · <%= proposed.dig("point", "name") %></p>
+          <p class="whitespace-pre-line"><%= proposed.dig("point", "location") %></p>
+          <p class="whitespace-pre-line"><%= proposed.dig("point", "instructions") %></p>
+          <p><%= t("group_deliveries.slot_range",
+            start: l(Time.iso8601(proposed.fetch("slot").fetch("starts_at")).in_time_zone("Paris"), format: :short),
+            finish: l(Time.iso8601(proposed.fetch("slot").fetch("ends_at")).in_time_zone("Paris"), format: :short)) %></p>
+          <p><%= t("group_deliveries.final_time", time: l(proposal.final_fulfillment_at.in_time_zone("Paris"), format: :short)) %></p>
+          <p class="whitespace-pre-line"><%= proposal.reason %></p>
+          <p><%= t("group_deliveries.unanimity") %></p>
+          <p><%= t("group_deliveries.new_agreements") %></p>
+          <p><%= t("group_deliveries.unchanged_contract") %></p>
+          <%= form_with url: order_group_delivery_responses_path(order), scope: :group_delivery_response, class: "flex flex-col gap-3 sm:flex-row sm:flex-wrap" do |form| %>
+            <%= form.hidden_field :proposal_id, value: proposal.id %>
+            <% unless order.fulfillment_mode_change_blocked?(proposed.dig("point", "mode")) %>
+              <%= form.button t("group_deliveries.accept"), name: "group_delivery_response[decision]", value: "accepted",
+                class: "min-h-11 whitespace-normal rounded-full bg-emerald-900 px-5 py-2 text-white", data: { turbo_submits_with: t("group_deliveries.saving") } %>
+            <% end %>
+            <%= form.button t("group_deliveries.deny"), name: "group_delivery_response[decision]", value: "denied",
+              class: "min-h-11 whitespace-normal rounded-full border border-rose-800 px-5 py-2 text-rose-900" %>
+          <% end %>
+        </div>
+      <% end %>
+    <% end %>
+  </section>
+<% end %>

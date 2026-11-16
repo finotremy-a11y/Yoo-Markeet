@@ -28,7 +28,7 @@ fr:
     permissions_notice: Les permissions sont indépendantes. Commander ne donne pas accès aux bons de livraison ou aux brouillons de facturation. Aucun accès aux commandes des autres contacts n’est accordé.
     can_order: Commander pour cet organisme
     can_view_deliveries: Consulter ses propres bons de livraison
-    can_view_invoice_drafts: Accéder aux brouillons de facturation (intégration à venir)
+    can_view_invoice_drafts: Accéder aux brouillons de facturation de ses propres commandes
     grant: Enregistrer explicitement les permissions
     revoke: Révoquer les permissions
     allowed: Autorisé
@@ -41,7 +41,6 @@ fr:
     delivery_note: Bon de livraison
     draft_notice: BROUILLON — NON ÉMIS
     document_page: "Page %{page} sur %{pages} — les totaux portent sur l’ensemble des lignes du bon."
-    html_draft_notice: Version HTML de travail, imprimable depuis le navigateur. Imprimez toutes les pages si le bon en comporte plusieurs. La génération PDF reste à réaliser ; ce document n’est pas une facture définitive.
     functions:
       ordering: Commande
       delivery: Réception

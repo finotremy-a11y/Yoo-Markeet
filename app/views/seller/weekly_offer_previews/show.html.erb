@@ -1,0 +1,14 @@
+<section class="mx-auto w-full max-w-5xl rounded-3xl bg-white p-6 shadow-sm sm:p-8">
+  <h1 class="font-serif text-3xl font-semibold"><%= t("weekly_offers.preview") %></h1>
+  <h2 class="mt-4 text-xl font-semibold"><%= @snapshot.fetch("title") %></h2>
+  <p class="mt-4 whitespace-pre-line"><%= @snapshot.fetch("body") %></p>
+  <p class="mt-4"><%= t("weekly_offers.week_starts_on") %> : <%= l(Date.iso8601(@snapshot.fetch("week_starts_on"))) %></p>
+  <p><%= t("weekly_offers.orders_close_at") %> : <%= l(Time.iso8601(@snapshot.fetch("orders_close_at")).in_time_zone("Paris"), format: :long) %></p>
+  <h2 class="mt-6 font-semibold"><%= t("weekly_offers.products") %></h2>
+  <ul><% @products.each do |product| %><li><%= product.fetch("name") %></li><% end %></ul>
+  <% if @products_pagy.pages > 1 %><nav aria-label="<%= t('weekly_offers.products') %>"><%== @products_pagy.series_nav %></nav><% end %>
+  <h2 class="mt-6 font-semibold"><%= t("weekly_offers.groups") %></h2>
+  <ul><% @groups.each do |group| %><li><%= group.fetch("name") %></li><% end %></ul>
+  <% if @groups_pagy.pages > 1 %><nav aria-label="<%= t('weekly_offers.groups') %>"><%== @groups_pagy.series_nav %></nav><% end %>
+  <%= button_to t("weekly_offers.confirm_publish"), seller_weekly_offer_publication_path(@offer), params: { token: @token }, class: "mt-6 min-h-11 rounded-full bg-emerald-900 px-5 py-2 font-semibold text-white" %>
+</section>

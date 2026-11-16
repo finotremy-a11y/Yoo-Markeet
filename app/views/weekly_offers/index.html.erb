@@ -1,0 +1,13 @@
+<section class="mx-auto w-full max-w-5xl rounded-3xl bg-white p-6 shadow-sm sm:p-8">
+  <h1 class="font-serif text-3xl font-semibold"><%= t("weekly_offers.title") %> — <%= @group.name %></h1>
+  <% if @offers.any? %>
+    <div class="mt-6 grid gap-4 sm:grid-cols-2"><% @offers.each do |offer| %>
+      <article class="rounded-2xl border border-slate-200 p-4">
+        <h2 class="font-serif text-xl"><%= link_to offer.title, group_weekly_offer_path(@group, offer), class: "underline" %></h2>
+        <p><%= t("weekly_offers.statuses.#{offer.status}") %> · <%= l(offer.week_starts_on) %></p>
+        <p><%= t("weekly_offers.orders_close_at") %> : <%= l(offer.orders_close_at.in_time_zone("Paris"), format: :long) %></p>
+      </article>
+    <% end %></div>
+    <% if @pagy.pages > 1 %><nav aria-label="<%= t('pagination.label') %>" class="mt-6"><%== @pagy.series_nav %></nav><% end %>
+  <% else %><p class="mt-6"><%= t("weekly_offers.empty") %></p><% end %>
+</section>

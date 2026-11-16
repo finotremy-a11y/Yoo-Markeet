@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_11_16_113000) do
+ActiveRecord::Schema[8.1].define(version: 2026_11_16_153100) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
 
@@ -91,8 +91,10 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_16_113000) do
     t.bigint "ordering_contact_id"
     t.bigint "delivery_contact_id"
     t.bigint "billing_contact_id"
+    t.bigint "group_delivery_id"
     t.index ["billing_contact_id"], name: "index_carts_on_billing_contact_id"
     t.index ["delivery_contact_id"], name: "index_carts_on_delivery_contact_id"
+    t.index ["group_delivery_id"], name: "index_carts_on_group_delivery_id"
     t.index ["id", "shop_id"], name: "index_carts_on_id_and_shop_id", unique: true
     t.index ["ordering_contact_id"], name: "index_carts_on_ordering_contact_id"
     t.index ["professional_customer_id"], name: "index_carts_on_professional_customer_id"
@@ -112,9 +114,11 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_16_113000) do
     t.datetime "anonymized_at"
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
+    t.index ["id", "shop_id"], name: "index_delivery_notes_on_id_and_shop_id", unique: true
     t.index ["order_event_id"], name: "index_delivery_notes_on_order_event_id", unique: true
     t.index ["order_id"], name: "index_delivery_notes_on_order_id", unique: true
     t.index ["professional_customer_id"], name: "index_delivery_notes_on_professional_customer_id"
+    t.index ["shop_id", "professional_customer_id", "delivered_at"], name: "index_delivery_notes_monthly_selection"
     t.index ["shop_id"], name: "index_delivery_notes_on_shop_id"
   end
 
@@ -164,6 +168,305 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_16_113000) do
     t.check_constraint "anonymized_occupancy_count >= 0", name: "fulfillment_slots_anonymized_occupancy_nonnegative"
     t.check_constraint "capacity > 0", name: "fulfillment_slots_capacity_positive"
     t.check_constraint "starts_at < ends_at", name: "fulfillment_slots_times_check"
+  end
+
+  create_table "group_consents", force: :cascade do |t|
+    t.bigint "shop_id", null: false
+    t.bigint "group_id", null: false
+    t.bigint "recorded_by_id", null: false
+    t.string "representative_name", null: false
+    t.string "representative_role", null: false
+    t.string "designated_email", null: false
+    t.string "designated_role", null: false
+    t.datetime "confirmed_at", null: false
+    t.string "confirmation_channel", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["group_id", "confirmed_at"], name: "index_group_consents_on_group_id_and_confirmed_at"
+    t.index ["group_id", "shop_id"], name: "index_group_consents_on_group_id_and_shop_id"
+    t.index ["id", "shop_id"], name: "index_group_consents_on_id_and_shop_id", unique: true
+    t.index ["shop_id"], name: "index_group_consents_on_shop_id"
+  end
+
+  create_table "group_deliveries", force: :cascade do |t|
+    t.bigint "shop_id", null: false
+    t.bigint "group_id", null: false
+    t.bigint "weekly_offer_id", null: false
+    t.bigint "current_version_id"
+    t.string "status", default: "draft", null: false
+    t.integer "cohort_revision", default: 0, null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["current_version_id"], name: "index_group_deliveries_on_current_version_id"
+    t.index ["id", "shop_id", "group_id", "weekly_offer_id"], name: "group_deliveries_context_identity", unique: true
+    t.index ["id", "shop_id"], name: "index_group_deliveries_on_id_and_shop_id", unique: true
+    t.index ["shop_id", "group_id", "status"], name: "index_group_deliveries_on_shop_id_and_group_id_and_status"
+    t.index ["weekly_offer_id", "group_id", "shop_id"], name: "idx_on_weekly_offer_id_group_id_shop_id_e467e3fb06"
+    t.check_constraint "cohort_revision >= 0", name: "group_deliveries_cohort_revision"
+    t.check_constraint "status::text = 'draft'::text OR current_version_id IS NOT NULL", name: "group_deliveries_confirmed_version"
+    t.check_constraint "status::text = ANY (ARRAY['draft'::character varying, 'confirmed'::character varying, 'closed'::character varying]::text[])", name: "group_deliveries_status"
+  end
+
+  create_table "group_delivery_proposals", force: :cascade do |t|
+    t.bigint "shop_id", null: false
+    t.bigint "group_delivery_id", null: false
+    t.bigint "source_version_id", null: false
+    t.bigint "target_slot_id", null: false
+    t.bigint "proposed_by_id"
+    t.bigint "place_choice_event_id"
+    t.integer "source_cohort_revision", null: false
+    t.jsonb "proposed_fulfillment", null: false
+    t.datetime "final_fulfillment_at", null: false
+    t.text "reason"
+    t.string "status", default: "pending", null: false
+    t.datetime "resolved_at"
+    t.string "idempotency_key", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["group_delivery_id", "idempotency_key"], name: "group_delivery_proposals_operation", unique: true
+    t.index ["group_delivery_id"], name: "group_delivery_one_pending_proposal", unique: true, where: "((status)::text = 'pending'::text)"
+    t.index ["id", "shop_id", "group_delivery_id"], name: "group_delivery_proposals_identity", unique: true
+    t.index ["place_choice_event_id"], name: "index_group_delivery_proposals_on_place_choice_event_id"
+    t.index ["proposed_by_id"], name: "index_group_delivery_proposals_on_proposed_by_id"
+    t.index ["shop_id"], name: "index_group_delivery_proposals_on_shop_id"
+    t.index ["source_version_id"], name: "index_group_delivery_proposals_on_source_version_id"
+    t.index ["target_slot_id"], name: "index_group_delivery_proposals_on_target_slot_id"
+    t.check_constraint "(status::text = 'pending'::text) = (resolved_at IS NULL)", name: "group_delivery_proposals_resolution"
+    t.check_constraint "status::text = ANY (ARRAY['pending'::character varying, 'applied'::character varying, 'denied'::character varying, 'withdrawn'::character varying, 'voided'::character varying]::text[])", name: "group_delivery_proposals_status"
+  end
+
+  create_table "group_delivery_responses", force: :cascade do |t|
+    t.bigint "shop_id", null: false
+    t.bigint "group_delivery_id", null: false
+    t.bigint "group_delivery_proposal_id", null: false
+    t.bigint "order_id"
+    t.bigint "buyer_id"
+    t.integer "source_fulfillment_revision", null: false
+    t.string "decision", default: "pending", null: false
+    t.datetime "responded_at"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["buyer_id"], name: "index_group_delivery_responses_on_buyer_id"
+    t.index ["group_delivery_id"], name: "index_group_delivery_responses_on_group_delivery_id"
+    t.index ["group_delivery_proposal_id", "order_id"], name: "group_delivery_responses_one_order", unique: true
+    t.index ["order_id"], name: "index_group_delivery_responses_on_order_id"
+    t.index ["shop_id"], name: "index_group_delivery_responses_on_shop_id"
+    t.check_constraint "(decision::text = 'pending'::text) = (responded_at IS NULL)", name: "group_delivery_responses_date"
+    t.check_constraint "decision::text = ANY (ARRAY['pending'::character varying, 'accepted'::character varying, 'denied'::character varying]::text[])", name: "group_delivery_responses_decision"
+  end
+
+  create_table "group_delivery_versions", force: :cascade do |t|
+    t.bigint "shop_id", null: false
+    t.bigint "group_delivery_id", null: false
+    t.bigint "fulfillment_slot_id", null: false
+    t.bigint "confirmed_by_id"
+    t.bigint "group_delivery_proposal_id"
+    t.integer "number", null: false
+    t.datetime "final_fulfillment_at", null: false
+    t.jsonb "fulfillment", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["confirmed_by_id"], name: "index_group_delivery_versions_on_confirmed_by_id"
+    t.index ["fulfillment_slot_id"], name: "index_group_delivery_versions_on_fulfillment_slot_id"
+    t.index ["group_delivery_id", "number"], name: "index_group_delivery_versions_on_group_delivery_id_and_number", unique: true
+    t.index ["group_delivery_proposal_id"], name: "group_delivery_versions_one_application", unique: true
+    t.index ["id", "shop_id", "group_delivery_id"], name: "group_delivery_versions_identity", unique: true
+    t.index ["shop_id"], name: "index_group_delivery_versions_on_shop_id"
+    t.check_constraint "number > 0", name: "group_delivery_versions_number"
+  end
+
+  create_table "group_events", force: :cascade do |t|
+    t.bigint "shop_id", null: false
+    t.bigint "group_id", null: false
+    t.bigint "actor_id"
+    t.string "event_type", null: false
+    t.jsonb "event_data", default: {}, null: false
+    t.datetime "occurred_at", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["actor_id"], name: "index_group_events_on_actor_id"
+    t.index ["group_id", "occurred_at", "id"], name: "index_group_events_on_group_id_and_occurred_at_and_id"
+    t.index ["group_id", "shop_id"], name: "index_group_events_on_group_id_and_shop_id"
+    t.index ["id", "shop_id"], name: "index_group_events_on_id_and_shop_id", unique: true
+    t.index ["shop_id"], name: "index_group_events_on_shop_id"
+  end
+
+  create_table "group_invitations", force: :cascade do |t|
+    t.bigint "shop_id", null: false
+    t.bigint "group_id", null: false
+    t.bigint "invited_by_id", null: false
+    t.bigint "group_consent_id"
+    t.string "recipient_email", null: false
+    t.string "role", null: false
+    t.string "token_digest", null: false
+    t.datetime "expires_at", null: false
+    t.datetime "accepted_at"
+    t.datetime "revoked_at"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["group_consent_id"], name: "index_group_invitations_on_group_consent_id"
+    t.index ["group_id", "recipient_email", "created_at"], name: "idx_on_group_id_recipient_email_created_at_5b8411b3dc"
+    t.index ["group_id", "recipient_email", "role", "expires_at"], name: "index_group_invitations_on_group_recipient_role_expiry"
+    t.index ["group_id", "shop_id"], name: "index_group_invitations_on_group_id_and_shop_id"
+    t.index ["id", "shop_id"], name: "index_group_invitations_on_id_and_shop_id", unique: true
+    t.index ["invited_by_id", "role", "created_at"], name: "index_group_invitations_on_sender_role_time"
+    t.index ["invited_by_id"], name: "index_group_invitations_on_invited_by_id"
+    t.index ["shop_id", "created_at"], name: "index_group_invitations_on_shop_id_and_created_at"
+    t.index ["token_digest"], name: "index_group_invitations_on_token_digest", unique: true
+    t.check_constraint "NOT (accepted_at IS NOT NULL AND revoked_at IS NOT NULL)", name: "group_invitations_terminal_state_check"
+    t.check_constraint "expires_at > created_at", name: "group_invitations_expiration_check"
+    t.check_constraint "role::text = ANY (ARRAY['member'::character varying::text, 'primary'::character varying::text, 'deputy'::character varying::text])", name: "group_invitations_role_check"
+  end
+
+  create_table "group_memberships", force: :cascade do |t|
+    t.bigint "shop_id", null: false
+    t.bigint "group_id", null: false
+    t.bigint "user_id", null: false
+    t.string "role", null: false
+    t.string "status", default: "active", null: false
+    t.datetime "joined_at", null: false
+    t.datetime "left_at"
+    t.string "departure_reason"
+    t.datetime "suspended_at"
+    t.string "suspension_reason"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["group_id", "user_id"], name: "index_group_memberships_on_group_id_and_user_id", unique: true
+    t.index ["group_id"], name: "index_group_memberships_on_single_active_deputy", unique: true, where: "(((role)::text = 'deputy'::text) AND ((status)::text = 'active'::text))"
+    t.index ["group_id"], name: "index_group_memberships_on_single_primary", unique: true, where: "((role)::text = 'primary'::text)"
+    t.index ["id", "shop_id"], name: "index_group_memberships_on_id_and_shop_id", unique: true
+    t.index ["shop_id", "user_id", "status"], name: "index_group_memberships_on_shop_id_and_user_id_and_status"
+    t.check_constraint "(status::text = 'suspended'::text) = (suspended_at IS NOT NULL)", name: "group_memberships_suspension_check"
+    t.check_constraint "(status::text = ANY (ARRAY['left'::character varying::text, 'removed'::character varying::text])) = (left_at IS NOT NULL)", name: "group_memberships_departure_check"
+    t.check_constraint "role::text = ANY (ARRAY['member'::character varying::text, 'primary'::character varying::text, 'deputy'::character varying::text])", name: "group_memberships_role_check"
+    t.check_constraint "status::text = ANY (ARRAY['active'::character varying::text, 'suspended'::character varying::text, 'left'::character varying::text, 'removed'::character varying::text])", name: "group_memberships_status_check"
+  end
+
+  create_table "group_notifications", force: :cascade do |t|
+    t.bigint "shop_id", null: false
+    t.bigint "group_id", null: false
+    t.bigint "group_event_id", null: false
+    t.bigint "recipient_id", null: false
+    t.string "kind", null: false
+    t.datetime "email_delivered_at"
+    t.datetime "email_suppressed_at"
+    t.datetime "next_email_attempt_at"
+    t.integer "email_attempts", default: 0, null: false
+    t.string "last_email_error"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["email_delivered_at", "email_suppressed_at", "next_email_attempt_at"], name: "index_group_notifications_pending_email"
+    t.index ["group_event_id", "recipient_id", "kind"], name: "index_group_notifications_on_event_recipient_kind", unique: true
+    t.index ["group_id", "shop_id"], name: "index_group_notifications_on_group_id_and_shop_id"
+    t.index ["id", "shop_id"], name: "index_group_notifications_on_id_and_shop_id", unique: true
+    t.index ["recipient_id"], name: "index_group_notifications_on_recipient_id"
+    t.index ["shop_id"], name: "index_group_notifications_on_shop_id"
+    t.check_constraint "email_attempts >= 0", name: "group_notifications_attempts_check"
+  end
+
+  create_table "group_requests", force: :cascade do |t|
+    t.bigint "shop_id", null: false
+    t.bigint "requested_by_id", null: false
+    t.string "representative_name", null: false
+    t.string "representative_role", null: false
+    t.string "group_name", null: false
+    t.string "status", default: "pending", null: false
+    t.bigint "decided_by_id"
+    t.datetime "decided_at"
+    t.string "decision_reason"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.bigint "group_id"
+    t.index ["decided_by_id"], name: "index_group_requests_on_decided_by_id"
+    t.index ["group_id", "shop_id"], name: "index_group_requests_on_group_id_and_shop_id"
+    t.index ["id", "shop_id"], name: "index_group_requests_on_id_and_shop_id", unique: true
+    t.index ["requested_by_id"], name: "index_group_requests_on_requested_by_id"
+    t.index ["shop_id", "status", "created_at"], name: "index_group_requests_on_shop_id_and_status_and_created_at"
+    t.check_constraint "(status::text = 'pending'::text) = (decided_at IS NULL AND decided_by_id IS NULL)", name: "group_requests_decision_check"
+    t.check_constraint "status::text = ANY (ARRAY['pending'::character varying::text, 'accepted'::character varying::text, 'refused'::character varying::text])", name: "group_requests_status_check"
+  end
+
+  create_table "groups", force: :cascade do |t|
+    t.bigint "shop_id", null: false
+    t.bigint "fulfillment_point_id"
+    t.string "name", null: false
+    t.string "status", default: "forming", null: false
+    t.integer "revision", default: 0, null: false
+    t.datetime "suspended_at"
+    t.string "suspension_reason"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["fulfillment_point_id", "shop_id"], name: "index_groups_on_fulfillment_point_id_and_shop_id"
+    t.index ["id", "shop_id"], name: "index_groups_on_id_and_shop_id", unique: true
+    t.index ["shop_id", "status", "id"], name: "index_groups_on_shop_id_and_status_and_id"
+    t.check_constraint "(status::text = 'suspended'::text) = (suspended_at IS NOT NULL)", name: "groups_suspension_check"
+    t.check_constraint "revision >= 0", name: "groups_revision_check"
+    t.check_constraint "status::text = ANY (ARRAY['forming'::character varying::text, 'active'::character varying::text, 'suspended'::character varying::text, 'closed'::character varying::text])", name: "groups_status_check"
+  end
+
+  create_table "invoice_draft_deliveries", force: :cascade do |t|
+    t.bigint "shop_id", null: false
+    t.bigint "invoice_draft_id", null: false
+    t.bigint "delivery_note_id", null: false
+    t.datetime "released_at"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["delivery_note_id"], name: "index_one_active_invoice_selection_per_note", unique: true, where: "(released_at IS NULL)"
+    t.index ["invoice_draft_id", "delivery_note_id"], name: "index_invoice_selection_identity", unique: true
+    t.index ["invoice_draft_id"], name: "index_invoice_draft_deliveries_on_invoice_draft_id"
+    t.index ["shop_id"], name: "index_invoice_draft_deliveries_on_shop_id"
+  end
+
+  create_table "invoice_draft_events", force: :cascade do |t|
+    t.bigint "shop_id", null: false
+    t.bigint "invoice_draft_id", null: false
+    t.bigint "invoice_draft_version_id"
+    t.bigint "actor_id"
+    t.string "action", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["actor_id"], name: "index_invoice_draft_events_on_actor_id"
+    t.index ["invoice_draft_id", "id"], name: "index_invoice_draft_events_on_invoice_draft_id_and_id"
+    t.index ["invoice_draft_version_id"], name: "index_invoice_draft_events_on_invoice_draft_version_id"
+    t.index ["shop_id"], name: "index_invoice_draft_events_on_shop_id"
+    t.check_constraint "action::text = 'generate'::text AND invoice_draft_version_id IS NOT NULL OR (action::text = ANY (ARRAY['prepare'::character varying::text, 'abandon'::character varying::text])) AND invoice_draft_version_id IS NULL", name: "invoice_draft_events_action_check"
+  end
+
+  create_table "invoice_draft_versions", force: :cascade do |t|
+    t.bigint "shop_id", null: false
+    t.bigint "invoice_draft_id", null: false
+    t.integer "number", null: false
+    t.string "generation_key", null: false
+    t.jsonb "snapshot", null: false
+    t.datetime "redacted_at"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["id", "shop_id", "invoice_draft_id"], name: "index_invoice_versions_identity", unique: true
+    t.index ["invoice_draft_id", "generation_key"], name: "index_invoice_versions_generation_key", unique: true
+    t.index ["invoice_draft_id", "number"], name: "index_invoice_draft_versions_on_invoice_draft_id_and_number", unique: true
+    t.index ["shop_id"], name: "index_invoice_draft_versions_on_shop_id"
+    t.check_constraint "number > 0 AND jsonb_typeof(snapshot) = 'object'::text", name: "invoice_versions_content_check"
+  end
+
+  create_table "invoice_drafts", force: :cascade do |t|
+    t.bigint "shop_id", null: false
+    t.bigint "professional_customer_id"
+    t.date "month", null: false
+    t.string "status", default: "preparing", null: false
+    t.integer "version_count", default: 0, null: false
+    t.datetime "abandoned_at"
+    t.string "preparation_key", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.string "selection_mode", default: "selected", null: false
+    t.index ["id", "shop_id"], name: "index_invoice_drafts_on_id_and_shop_id", unique: true
+    t.index ["professional_customer_id"], name: "index_invoice_drafts_on_professional_customer_id"
+    t.index ["shop_id", "month"], name: "index_invoice_drafts_on_shop_id_and_month"
+    t.index ["shop_id", "preparation_key"], name: "index_invoice_drafts_on_shop_id_and_preparation_key", unique: true
+    t.index ["shop_id"], name: "index_invoice_drafts_on_shop_id"
+    t.check_constraint "EXTRACT(day FROM month) = 1::numeric", name: "invoice_drafts_month_check"
+    t.check_constraint "selection_mode::text = ANY (ARRAY['selected'::character varying::text, 'month'::character varying::text])", name: "invoice_drafts_selection_mode_check"
+    t.check_constraint "status::text = 'preparing'::text AND version_count = 0 AND abandoned_at IS NULL OR status::text = 'generated'::text AND version_count > 0 AND abandoned_at IS NULL OR status::text = 'abandoned'::text AND abandoned_at IS NOT NULL AND version_count >= 0", name: "invoice_drafts_state_check"
   end
 
   create_table "mfa_recovery_codes", force: :cascade do |t|
@@ -371,8 +674,16 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_16_113000) do
     t.datetime "anonymized_at"
     t.integer "fulfillment_revision", default: 0, null: false
     t.bigint "professional_customer_id"
+    t.bigint "group_id"
+    t.bigint "weekly_offer_id"
+    t.bigint "group_delivery_id"
+    t.bigint "group_delivery_version_id"
     t.index ["created_at", "id"], name: "index_submitted_orders_for_reminders", where: "((status)::text = 'submitted'::text)"
     t.index ["fulfillment_slot_id"], name: "index_orders_on_fulfillment_slot_id"
+    t.index ["group_delivery_id"], name: "index_orders_on_group_delivery_id"
+    t.index ["group_delivery_version_id"], name: "index_orders_on_group_delivery_version_id"
+    t.index ["group_id"], name: "index_orders_on_group_id"
+    t.index ["id", "shop_id", "group_delivery_id"], name: "orders_group_delivery_identity", unique: true
     t.index ["id", "shop_id"], name: "index_orders_on_id_and_shop_id", unique: true
     t.index ["professional_customer_id"], name: "index_orders_on_professional_customer_id"
     t.index ["shop_id", "fulfillment_slot_id", "status"], name: "index_orders_on_slot_status"
@@ -380,10 +691,12 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_16_113000) do
     t.index ["shop_id"], name: "index_orders_on_shop_id"
     t.index ["status", "id"], name: "index_orders_for_retention", where: "((anonymized_at IS NULL) AND ((status)::text = ANY (ARRAY[('delivered'::character varying)::text, ('cancelled'::character varying)::text])))"
     t.index ["user_id"], name: "index_orders_on_user_id"
+    t.index ["weekly_offer_id"], name: "index_orders_on_weekly_offer_id"
     t.check_constraint "(confirmed_fulfillment_at IS NULL) = (confirmed_fulfillment IS NULL) AND (confirmed_fulfillment IS NULL OR jsonb_typeof(confirmed_fulfillment) = 'object'::text) AND ((status::text <> ALL (ARRAY['submitted'::character varying::text, 'refused'::character varying::text])) OR confirmed_fulfillment_at IS NULL) AND (NOT fulfillment_confirmation_required OR (status::text <> ALL (ARRAY['accepted'::character varying::text, 'preparing'::character varying::text, 'ready'::character varying::text, 'in_delivery'::character varying::text, 'delivered'::character varying::text])) OR confirmed_fulfillment_at IS NOT NULL)", name: "orders_confirmed_fulfillment_check"
     t.check_constraint "(status::text = ANY (ARRAY['submitted'::character varying::text, 'accepted'::character varying::text, 'preparing'::character varying::text, 'ready'::character varying::text, 'in_delivery'::character varying::text, 'delivered'::character varying::text, 'refused'::character varying::text, 'cancelled'::character varying::text])) AND (payment_status::text = ANY (ARRAY['pending'::character varying::text, 'paid'::character varying::text]))", name: "orders_workflow_and_payment_states_check"
     t.check_constraint "anonymized_at IS NULL AND user_id IS NOT NULL AND fulfillment_slot_id IS NOT NULL AND submission_key IS NOT NULL AND summary_digest IS NOT NULL OR anonymized_at IS NOT NULL AND user_id IS NULL AND fulfillment_slot_id IS NULL AND submission_key IS NULL AND summary_digest IS NULL", name: "orders_anonymization_identity_check"
     t.check_constraint "fulfillment_revision >= 0", name: "orders_fulfillment_revision_nonnegative"
+    t.check_constraint "group_id IS NULL AND weekly_offer_id IS NULL AND group_delivery_id IS NULL AND group_delivery_version_id IS NULL OR group_id IS NOT NULL AND weekly_offer_id IS NOT NULL AND group_delivery_id IS NOT NULL AND group_delivery_version_id IS NOT NULL", name: "orders_complete_group_context"
     t.check_constraint "subtotal_cents >= 0 AND fee_cents >= 0 AND total_cents = (subtotal_cents + fee_cents)", name: "orders_totals_check"
   end
 
@@ -605,7 +918,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_16_113000) do
     t.index ["professional_customer_id", "archived_at"], name: "idx_on_professional_customer_id_archived_at_50db7b05d5"
     t.index ["professional_customer_id"], name: "index_professional_addresses_on_professional_customer_id"
     t.index ["shop_id"], name: "index_professional_addresses_on_shop_id"
-    t.check_constraint "purpose::text = ANY (ARRAY['delivery'::character varying, 'billing'::character varying]::text[])", name: "professional_addresses_purpose_check"
+    t.check_constraint "purpose::text = ANY (ARRAY['delivery'::character varying::text, 'billing'::character varying::text])", name: "professional_addresses_purpose_check"
   end
 
   create_table "professional_contacts", force: :cascade do |t|
@@ -973,12 +1286,78 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_16_113000) do
     t.index ["user_id"], name: "index_webauthn_credentials_on_user_id"
   end
 
+  create_table "weekly_offer_events", force: :cascade do |t|
+    t.bigint "shop_id", null: false
+    t.bigint "weekly_offer_id", null: false
+    t.bigint "actor_id", null: false
+    t.bigint "session_id", null: false
+    t.string "action", null: false
+    t.datetime "occurred_at", null: false
+    t.string "idempotency_key", null: false
+    t.jsonb "event_data", default: {}, null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["actor_id"], name: "index_weekly_offer_events_on_actor_id"
+    t.index ["id", "shop_id"], name: "index_weekly_offer_events_on_id_and_shop_id", unique: true
+    t.index ["session_id"], name: "index_weekly_offer_events_on_session_id"
+    t.index ["shop_id"], name: "index_weekly_offer_events_on_shop_id"
+    t.index ["weekly_offer_id", "idempotency_key"], name: "index_weekly_offer_events_on_offer_key", unique: true
+    t.index ["weekly_offer_id", "occurred_at", "id"], name: "index_weekly_offer_events_on_offer_time_id"
+  end
+
+  create_table "weekly_offer_items", force: :cascade do |t|
+    t.bigint "shop_id", null: false
+    t.bigint "weekly_offer_id", null: false
+    t.bigint "product_id", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["id", "shop_id"], name: "index_weekly_offer_items_on_id_and_shop_id", unique: true
+    t.index ["product_id", "shop_id"], name: "index_weekly_offer_items_on_product_id_and_shop_id"
+    t.index ["shop_id"], name: "index_weekly_offer_items_on_shop_id"
+    t.index ["weekly_offer_id", "product_id"], name: "index_weekly_offer_items_on_weekly_offer_id_and_product_id", unique: true
+  end
+
+  create_table "weekly_offer_targets", force: :cascade do |t|
+    t.bigint "shop_id", null: false
+    t.bigint "weekly_offer_id", null: false
+    t.bigint "group_id", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["group_id", "shop_id", "weekly_offer_id"], name: "idx_on_group_id_shop_id_weekly_offer_id_90103fc487"
+    t.index ["id", "shop_id"], name: "index_weekly_offer_targets_on_id_and_shop_id", unique: true
+    t.index ["shop_id"], name: "index_weekly_offer_targets_on_shop_id"
+    t.index ["weekly_offer_id", "group_id", "shop_id"], name: "index_weekly_offer_targets_on_offer_group_shop", unique: true
+    t.index ["weekly_offer_id", "group_id"], name: "index_weekly_offer_targets_on_weekly_offer_id_and_group_id", unique: true
+  end
+
+  create_table "weekly_offers", force: :cascade do |t|
+    t.bigint "shop_id", null: false
+    t.bigint "created_by_id", null: false
+    t.string "title", null: false
+    t.text "body", null: false
+    t.date "week_starts_on", null: false
+    t.datetime "orders_close_at", null: false
+    t.string "status", default: "draft", null: false
+    t.integer "revision", default: 0, null: false
+    t.datetime "published_at"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["created_by_id"], name: "index_weekly_offers_on_created_by_id"
+    t.index ["id", "shop_id"], name: "index_weekly_offers_on_id_and_shop_id", unique: true
+    t.index ["shop_id", "status", "week_starts_on"], name: "index_weekly_offers_on_shop_id_and_status_and_week_starts_on"
+    t.index ["shop_id"], name: "index_weekly_offers_on_shop_id"
+    t.check_constraint "(status::text = 'draft'::text) = (published_at IS NULL)", name: "weekly_offers_publication_check"
+    t.check_constraint "revision >= 0", name: "weekly_offers_revision_check"
+    t.check_constraint "status::text = ANY (ARRAY['draft'::character varying, 'published'::character varying, 'closed'::character varying]::text[])", name: "weekly_offers_status_check"
+  end
+
   add_foreign_key "account_email_deliveries", "users"
   add_foreign_key "active_storage_attachments", "active_storage_blobs", column: "blob_id"
   add_foreign_key "active_storage_variant_records", "active_storage_blobs", column: "blob_id"
   add_foreign_key "cart_items", "carts", column: ["cart_id", "shop_id"], primary_key: ["id", "shop_id"], on_delete: :cascade
   add_foreign_key "cart_items", "products", column: ["product_id", "shop_id"], primary_key: ["id", "shop_id"]
   add_foreign_key "cart_items", "shops"
+  add_foreign_key "carts", "group_deliveries", column: ["group_delivery_id", "shop_id"], primary_key: ["id", "shop_id"]
   add_foreign_key "carts", "professional_contacts", column: ["billing_contact_id", "shop_id", "professional_customer_id"], primary_key: ["id", "shop_id", "professional_customer_id"]
   add_foreign_key "carts", "professional_contacts", column: ["delivery_contact_id", "shop_id", "professional_customer_id"], primary_key: ["id", "shop_id", "professional_customer_id"]
   add_foreign_key "carts", "professional_contacts", column: ["ordering_contact_id", "shop_id", "professional_customer_id"], primary_key: ["id", "shop_id", "professional_customer_id"]
@@ -993,6 +1372,59 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_16_113000) do
   add_foreign_key "fulfillment_points", "shops"
   add_foreign_key "fulfillment_slots", "fulfillment_points", column: ["fulfillment_point_id", "shop_id"], primary_key: ["id", "shop_id"]
   add_foreign_key "fulfillment_slots", "shops"
+  add_foreign_key "group_consents", "groups", column: ["group_id", "shop_id"], primary_key: ["id", "shop_id"]
+  add_foreign_key "group_consents", "shops"
+  add_foreign_key "group_consents", "users", column: "recorded_by_id"
+  add_foreign_key "group_deliveries", "group_delivery_versions", column: ["current_version_id", "shop_id", "id"], primary_key: ["id", "shop_id", "group_delivery_id"], name: "group_deliveries_current_version"
+  add_foreign_key "group_deliveries", "groups", column: ["group_id", "shop_id"], primary_key: ["id", "shop_id"]
+  add_foreign_key "group_deliveries", "shops"
+  add_foreign_key "group_deliveries", "weekly_offer_targets", column: ["weekly_offer_id", "group_id", "shop_id"], primary_key: ["weekly_offer_id", "group_id", "shop_id"]
+  add_foreign_key "group_delivery_proposals", "fulfillment_slots", column: ["target_slot_id", "shop_id"], primary_key: ["id", "shop_id"]
+  add_foreign_key "group_delivery_proposals", "group_deliveries", column: ["group_delivery_id", "shop_id"], primary_key: ["id", "shop_id"]
+  add_foreign_key "group_delivery_proposals", "group_delivery_versions", column: ["source_version_id", "shop_id", "group_delivery_id"], primary_key: ["id", "shop_id", "group_delivery_id"], name: "group_delivery_proposal_source"
+  add_foreign_key "group_delivery_proposals", "group_events", column: "place_choice_event_id"
+  add_foreign_key "group_delivery_proposals", "shops"
+  add_foreign_key "group_delivery_proposals", "users", column: "proposed_by_id", on_delete: :nullify
+  add_foreign_key "group_delivery_responses", "group_delivery_proposals", column: ["group_delivery_proposal_id", "shop_id", "group_delivery_id"], primary_key: ["id", "shop_id", "group_delivery_id"], name: "group_delivery_response_proposal"
+  add_foreign_key "group_delivery_responses", "orders", column: ["order_id", "shop_id", "group_delivery_id"], primary_key: ["id", "shop_id", "group_delivery_id"], name: "group_delivery_response_order"
+  add_foreign_key "group_delivery_responses", "shops"
+  add_foreign_key "group_delivery_responses", "users", column: "buyer_id", on_delete: :nullify
+  add_foreign_key "group_delivery_versions", "fulfillment_slots", column: ["fulfillment_slot_id", "shop_id"], primary_key: ["id", "shop_id"]
+  add_foreign_key "group_delivery_versions", "group_deliveries", column: ["group_delivery_id", "shop_id"], primary_key: ["id", "shop_id"]
+  add_foreign_key "group_delivery_versions", "group_delivery_proposals", column: ["group_delivery_proposal_id", "shop_id", "group_delivery_id"], primary_key: ["id", "shop_id", "group_delivery_id"], name: "group_delivery_version_proposal"
+  add_foreign_key "group_delivery_versions", "shops"
+  add_foreign_key "group_delivery_versions", "users", column: "confirmed_by_id", on_delete: :nullify
+  add_foreign_key "group_events", "groups", column: ["group_id", "shop_id"], primary_key: ["id", "shop_id"]
+  add_foreign_key "group_events", "shops"
+  add_foreign_key "group_events", "users", column: "actor_id"
+  add_foreign_key "group_invitations", "group_consents", column: ["group_consent_id", "shop_id"], primary_key: ["id", "shop_id"]
+  add_foreign_key "group_invitations", "groups", column: ["group_id", "shop_id"], primary_key: ["id", "shop_id"]
+  add_foreign_key "group_invitations", "shops"
+  add_foreign_key "group_invitations", "users", column: "invited_by_id"
+  add_foreign_key "group_memberships", "groups", column: ["group_id", "shop_id"], primary_key: ["id", "shop_id"]
+  add_foreign_key "group_memberships", "shops"
+  add_foreign_key "group_memberships", "users"
+  add_foreign_key "group_notifications", "group_events", column: ["group_event_id", "shop_id"], primary_key: ["id", "shop_id"]
+  add_foreign_key "group_notifications", "groups", column: ["group_id", "shop_id"], primary_key: ["id", "shop_id"]
+  add_foreign_key "group_notifications", "shops"
+  add_foreign_key "group_notifications", "users", column: "recipient_id"
+  add_foreign_key "group_requests", "groups", column: ["group_id", "shop_id"], primary_key: ["id", "shop_id"]
+  add_foreign_key "group_requests", "shops"
+  add_foreign_key "group_requests", "users", column: "decided_by_id"
+  add_foreign_key "group_requests", "users", column: "requested_by_id"
+  add_foreign_key "groups", "fulfillment_points", column: ["fulfillment_point_id", "shop_id"], primary_key: ["id", "shop_id"]
+  add_foreign_key "groups", "shops"
+  add_foreign_key "invoice_draft_deliveries", "delivery_notes", column: ["delivery_note_id", "shop_id"], primary_key: ["id", "shop_id"]
+  add_foreign_key "invoice_draft_deliveries", "invoice_drafts", column: ["invoice_draft_id", "shop_id"], primary_key: ["id", "shop_id"]
+  add_foreign_key "invoice_draft_deliveries", "shops"
+  add_foreign_key "invoice_draft_events", "invoice_draft_versions", column: ["invoice_draft_version_id", "shop_id", "invoice_draft_id"], primary_key: ["id", "shop_id", "invoice_draft_id"]
+  add_foreign_key "invoice_draft_events", "invoice_drafts", column: ["invoice_draft_id", "shop_id"], primary_key: ["id", "shop_id"]
+  add_foreign_key "invoice_draft_events", "shops"
+  add_foreign_key "invoice_draft_events", "users", column: "actor_id"
+  add_foreign_key "invoice_draft_versions", "invoice_drafts", column: ["invoice_draft_id", "shop_id"], primary_key: ["id", "shop_id"]
+  add_foreign_key "invoice_draft_versions", "shops"
+  add_foreign_key "invoice_drafts", "professional_customers", column: ["professional_customer_id", "shop_id"], primary_key: ["id", "shop_id"]
+  add_foreign_key "invoice_drafts", "shops"
   add_foreign_key "mfa_recovery_codes", "users"
   add_foreign_key "order_cancellation_requests", "orders", column: ["order_id", "shop_id"], primary_key: ["id", "shop_id"]
   add_foreign_key "order_cancellation_requests", "shops"
@@ -1023,6 +1455,8 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_16_113000) do
   add_foreign_key "order_price_proposals", "orders", column: ["order_id", "shop_id"], primary_key: ["id", "shop_id"]
   add_foreign_key "order_price_proposals", "shops"
   add_foreign_key "orders", "fulfillment_slots", column: ["fulfillment_slot_id", "shop_id"], primary_key: ["id", "shop_id"]
+  add_foreign_key "orders", "group_deliveries", column: ["group_delivery_id", "shop_id", "group_id", "weekly_offer_id"], primary_key: ["id", "shop_id", "group_id", "weekly_offer_id"], name: "orders_group_context"
+  add_foreign_key "orders", "group_delivery_versions", column: ["group_delivery_version_id", "shop_id", "group_delivery_id"], primary_key: ["id", "shop_id", "group_delivery_id"], name: "orders_group_delivery_version"
   add_foreign_key "orders", "professional_customers", column: ["professional_customer_id", "shop_id"], primary_key: ["id", "shop_id"]
   add_foreign_key "orders", "shops"
   add_foreign_key "orders", "users"
@@ -1101,4 +1535,15 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_16_113000) do
   add_foreign_key "stock_reservations", "shops"
   add_foreign_key "stock_reservations", "users", column: "actor_id"
   add_foreign_key "webauthn_credentials", "users"
+  add_foreign_key "weekly_offer_events", "shops"
+  add_foreign_key "weekly_offer_events", "users", column: "actor_id"
+  add_foreign_key "weekly_offer_events", "weekly_offers", column: ["weekly_offer_id", "shop_id"], primary_key: ["id", "shop_id"]
+  add_foreign_key "weekly_offer_items", "products", column: ["product_id", "shop_id"], primary_key: ["id", "shop_id"]
+  add_foreign_key "weekly_offer_items", "shops"
+  add_foreign_key "weekly_offer_items", "weekly_offers", column: ["weekly_offer_id", "shop_id"], primary_key: ["id", "shop_id"]
+  add_foreign_key "weekly_offer_targets", "groups", column: ["group_id", "shop_id"], primary_key: ["id", "shop_id"]
+  add_foreign_key "weekly_offer_targets", "shops"
+  add_foreign_key "weekly_offer_targets", "weekly_offers", column: ["weekly_offer_id", "shop_id"], primary_key: ["id", "shop_id"]
+  add_foreign_key "weekly_offers", "shops"
+  add_foreign_key "weekly_offers", "users", column: "created_by_id"
 end

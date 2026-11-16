@@ -1,0 +1,25 @@
+<section class="mx-auto w-full max-w-5xl rounded-3xl bg-white p-6 shadow-sm sm:p-8">
+  <h1 class="font-serif text-3xl font-semibold text-emerald-950"><%= t("groups.requests") %></h1>
+  <% @requests.each do |request| %>
+    <article class="mt-5 rounded-2xl border border-slate-200 p-4">
+      <h2 class="font-serif text-xl"><%= request.group_name %></h2>
+      <p class="mt-2"><%= request.representative_name %> · <%= request.representative_role %></p>
+      <div class="mt-4 grid gap-4 lg:grid-cols-2">
+        <%= form_with url: accept_seller_group_request_path(request), method: :post, scope: :consent, class: "space-y-3" do |form| %>
+          <h3 class="font-semibold"><%= t("groups.accept_request") %></h3>
+          <%= form.email_field :designated_email, required: true, placeholder: t("groups.recipient_email"), class: "w-full rounded-lg border-slate-300" %>
+          <%= form.hidden_field :representative_name, value: request.representative_name %>
+          <%= form.hidden_field :representative_role, value: request.representative_role %>
+          <%= form.text_field :confirmation_channel, required: true, placeholder: t("groups.confirmation_channel"), class: "w-full rounded-lg border-slate-300" %>
+          <%= form.submit t("groups.accept_request"), class: "min-h-11 rounded-full bg-emerald-900 px-5 py-2 font-semibold text-white" %>
+        <% end %>
+        <%= form_with url: refuse_seller_group_request_path(request), method: :post, class: "space-y-3" do |form| %>
+          <h3 class="font-semibold"><%= t("groups.refuse_request") %></h3>
+          <%= form.text_field :reason, required: true, maxlength: 500, placeholder: t("groups.reason"), class: "w-full rounded-lg border-slate-300" %>
+          <%= form.submit t("groups.refuse_request"), class: "min-h-11 rounded-full border border-red-800 px-5 py-2 font-semibold text-red-800" %>
+        <% end %>
+      </div>
+    </article>
+  <% end %>
+  <% if @pagy.pages > 1 %><nav aria-label="<%= t("pagination.label") %>" class="mt-6"><%== @pagy.series_nav %></nav><% end %>
+</section>

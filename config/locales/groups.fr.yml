@@ -1,0 +1,116 @@
+fr:
+  navigation:
+    groups: Mes groupes
+  groups:
+    title: Groupes
+    new: Créer un groupe
+    new_request: Demander un rattachement
+    empty: Aucun groupe n’est associé à votre compte.
+    name: Nom du groupe
+    shop: Boutique
+    create: Créer le groupe et inviter le responsable principal
+    created: Groupe créé ; le principal obtiendra ses droits après acceptation de l’invitation.
+    updated: Les informations du groupe ont été mises à jour.
+    request_sent: Votre demande a été envoyée à la boutique.
+    request_title: Demander le rattachement d’un groupe
+    request_group_name: Nom de l’entreprise ou du collectif
+    representative_name: Votre nom
+    representative_role: Votre rôle dans l’entreprise ou le collectif
+    submit_request: Envoyer la demande
+    requests: Demandes de rattachement
+    track_requests: Suivre mes demandes
+    no_requests: Vous n’avez pas encore envoyé de demande.
+    accept_request: Accepter et inviter le principal
+    refuse_request: Refuser la demande
+    reason: Motif
+    request_accepted: Demande acceptée ; invitation du principal envoyée.
+    request_refused: Demande refusée.
+    principal_invite: Invitation du principal
+    replace_principal: Remplacement de l’administrateur principal
+    deputy_invite: Invitation du suppléant
+    member_invite: Invitation d’un membre
+    recipient_email: Adresse e-mail de la personne invitée
+    role: Rôle
+    invitation_expires: "Cette invitation expire le %{time}."
+    security_suspension: Suspension de sécurité
+    confirmation_channel: Canal de la confirmation écrite
+    invite: Envoyer l’invitation
+    invitee_role: Rôle proposé
+    invitation_sent: Invitation envoyée.
+    invitation_revoked: Invitation révoquée.
+    invitation_accepted: Invitation acceptée ; votre appartenance au groupe est active.
+    invalid_invitation: Cette invitation est invalide, expirée, révoquée ou ne vous est pas destinée.
+    invitation_limit: La limite d’envoi d’invitations est atteinte. Réessayez plus tard.
+    action_unavailable: Cette action n’est pas disponible ou les informations fournies sont invalides.
+    invitation_title: Invitation à rejoindre un groupe
+    accept_invitation: Accepter l’invitation
+    members: Membres
+    pending_invitations: Invitations en attente
+    leave: Quitter ce groupe
+    remove: Retirer le membre
+    member_removed: Membre retiré du groupe.
+    left: Vous avez quitté le groupe.
+    suspend: Suspendre cet administrateur pour sécurité
+    administrator_suspended: Droits d’administration suspendus.
+    common_point: Point commun proposé
+    no_point: Aucun point choisi
+    save: Enregistrer
+    history: Historique du groupe
+    notifications: Informations récentes
+    no_notifications: Aucune information récente.
+    roles:
+      member: Membre
+      primary: Administrateur principal
+      deputy: Suppléant
+    statuses:
+      forming: En constitution
+      active: Actif
+      suspended: Suspendu
+      closed: Fermé
+      pending: En attente
+      accepted: Acceptée
+      refused: Refusée
+    events:
+      created: Groupe créé
+      created_from_request: Groupe créé après acceptation d’une demande
+      invitation_sent: Invitation envoyée
+      invitation_accepted: Invitation acceptée
+      invitation_revoked: Invitation révoquée
+      member_joined: Nouveau membre
+      primary_replaced: Administrateur principal remplacé
+      member_left: Départ d’un membre
+      member_removed: Membre retiré
+      administrator_suspended: Suspension de sécurité
+      group_updated: Informations du groupe modifiées
+  flash:
+    accounts:
+      group_role_pending: Transférez ou clôturez vos responsabilités d’administration de groupe avant de fermer votre compte.
+  group_mailer:
+    invitation:
+      subject: "Invitation à rejoindre %{group}"
+      body: |
+        Vous êtes invité(e) à rejoindre le groupe « %{group} » avec le rôle « %{role} ».
+        Cette invitation est personnelle et expire dans 24 heures.
+        Pour la consulter et l’accepter, ouvrez ce lien : %{url}
+    notifications:
+      primary_replaced:
+        subject: "Responsable du groupe %{group} mis à jour"
+        body: "Le rôle d’administrateur principal du groupe « %{group} » a été transféré."
+      deputy:
+        subject: "Suppléant du groupe %{group}"
+        body: "Une invitation de suppléant concernant le groupe « %{group} » a été acceptée."
+      member_joined:
+        subject: "Membre du groupe %{group}"
+        body: "Une invitation au groupe « %{group} » a été acceptée."
+      member_left:
+        subject: "Départ du groupe %{group}"
+        body: "Votre appartenance au groupe « %{group} » a pris fin."
+      member_removed:
+        subject: "Accès au groupe %{group}"
+        body: "Votre appartenance au groupe « %{group} » a pris fin."
+      administrator_suspended:
+        subject: "Droits du groupe %{group}"
+        body: "Vos droits d’administration du groupe « %{group} » ont été suspendus."
+      group_updated:
+        subject: "Informations du groupe %{group} mises à jour"
+        body: "Les informations du groupe « %{group} » ont été mises à jour. Consultez votre espace authentifié pour les détails."

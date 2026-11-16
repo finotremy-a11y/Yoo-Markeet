@@ -1,0 +1,8 @@
+<section class="mx-auto w-full max-w-2xl rounded-3xl bg-white p-6 shadow-sm sm:p-8">
+  <h1 class="font-serif text-3xl font-semibold text-emerald-950"><%= t("groups.invitation_title") %></h1>
+  <p class="mt-4"><%= @group.name %> · <%= t("groups.roles.#{@invitation.role}") %></p>
+  <p class="mt-2 text-slate-700"><%= t("groups.invitation_expires", time: l(@invitation.expires_at, format: :short)) %></p>
+  <%= button_to t("groups.accept_invitation"), accept_group_invitation_path,
+    params: { token: params[:token] }, method: :post,
+    class: "mt-6 min-h-11 rounded-full bg-emerald-900 px-5 py-2 font-semibold text-white" %>
+</section>

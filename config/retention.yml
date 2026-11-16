@@ -102,7 +102,14 @@ shared:
     matrix_line: 14
     duration: 24 hours (group), 7 days (collaborator), deletion within 30 days
     status: deferred
-    deferred_to_block: 10
+    deferred_to_block: 13
+  group_invitations:
+    matrix_line: 14
+    duration_hours: 24
+    duration_days: 30
+    trigger: 24 hours after issuance
+    action: invalidate at 24 hours and delete within 30 days after expiry
+    status: active
   product_reports:
     matrix_line: 12
     duration_months: 12

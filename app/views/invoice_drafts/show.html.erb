@@ -1,0 +1,32 @@
+<section class="mx-auto w-full max-w-3xl space-y-4 rounded-3xl bg-white p-6">
+  <h1 class="font-serif text-3xl"><%= t("invoicing.reference", id: @draft.id) %></h1>
+  <p class="font-bold"><%= t("professionals.draft_notice") %></p>
+  <p><%= t("invoicing.period", month: @draft.month.strftime("%Y-%m")) %></p>
+  <p><%= t("invoicing.states.#{@draft.status}") %></p>
+  <p><%= t("invoicing.pdf_notice") %></p>
+  <% if @draft.abandoned? %><p role="status"><%= t("invoicing.abandoned_notice") %></p><% end %>
+  <% if policy(@draft).update? && !@draft.abandoned? %>
+    <%= button_to t("invoicing.generate"), seller_invoice_draft_versions_path(@draft),
+      params: { generation_key: SecureRandom.uuid }, class: "min-h-11 rounded-full bg-emerald-900 px-5 py-2 text-white" %>
+    <p><%= t("invoicing.abandon_notice") %></p>
+    <%= button_to t("invoicing.abandon"), seller_invoice_draft_abandonment_path(@draft), class: "min-h-11 rounded-full border border-orange-800 px-5 py-2" %>
+  <% end %>
+  <h2 class="font-serif text-2xl"><%= t("invoicing.versions") %></h2>
+  <% @versions.each do |version| %>
+    <p><%= link_to t("invoicing.version_reference", id: @draft.id, version: version.number), invoice_draft_version_path(@draft, version), class: "inline-flex min-h-11 items-center underline" %> · <%= l(version.created_at.in_time_zone("Paris"), format: :short) %></p>
+  <% end %>
+  <% if @versions_pagy.pages > 1 %><nav aria-label="<%= t("pagination.label") %>"><%== @versions_pagy.series_nav %></nav><% end %>
+  <h2 class="font-serif text-2xl"><%= t("invoicing.sources") %></h2>
+  <% @notes.each do |note| %>
+    <p>
+      <%= t("invoicing.note_reference", id: note.id) %> · <%= Money.new(note.snapshot.fetch("total_cents"), "EUR").format %>
+      <% if @readable_note_ids.include?(note.id) %><%= link_to t("invoicing.inspect_note"), delivery_note_path(note), class: "inline-flex min-h-11 items-center underline" %><% end %>
+    </p>
+  <% end %>
+  <% if @notes_pagy.pages > 1 %><nav aria-label="<%= t("pagination.label") %>"><%== @notes_pagy.series_nav %></nav><% end %>
+  <h2 class="font-serif text-2xl"><%= t("orders.history") %></h2>
+  <% @events.each do |event| %>
+    <p><%= l(event.created_at.in_time_zone("Paris"), format: :short) %> · <%= t("invoicing.events.#{event.action}") %></p>
+  <% end %>
+  <% if @events_pagy.pages > 1 %><nav aria-label="<%= t("pagination.label") %>"><%== @events_pagy.series_nav %></nav><% end %>
+</section>

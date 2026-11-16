@@ -18,6 +18,14 @@ class AccountClosure
         next
       end
 
+      active_group_role = ActsAsTenant.without_tenant do
+        GroupMembership.exists?(user_id: user.id, role: %w[primary deputy], status: %w[active suspended])
+      end
+      if active_group_role
+        result = :group_role_pending
+        next
+      end
+
       application = SellerApplication.lock.find_by(user_id: user.id)
       if application && (application.under_review? || (application.accepted? && application.shop&.closed_at.nil?))
         result = :seller_application_pending

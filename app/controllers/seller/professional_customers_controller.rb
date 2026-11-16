@@ -44,6 +44,10 @@ module Seller
       @accesses_pagy, @accesses = pagy(:offset,
         policy_scope(ProfessionalCustomerAccess).where(professional_customer: @customer).includes(:user, :professional_customer).order(:id), page_key: "accesses_page")
       @events_pagy, @events = pagy(:offset, @customer.professional_customer_events.order(id: :desc), page_key: "events_page")
+      @orders_pagy, @orders = pagy(:offset, policy_scope(Order, policy_scope_class: SellerOrderPolicy::Scope)
+        .where(professional_customer: @customer).order(id: :desc), page_key: "orders_page")
+      @drafts_pagy, @drafts = pagy(:offset, policy_scope(InvoiceDraft)
+        .where(professional_customer: @customer).order(id: :desc), page_key: "drafts_page")
     end
 
     private

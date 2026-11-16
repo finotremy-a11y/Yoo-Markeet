@@ -24,7 +24,7 @@ class ProfessionalCartContext
 
   def self.update!(cart:, actor:, customer_id:, contacts:)
     Cart.transaction do
-      user = User.lock.find(actor.id)
+      user = User.lock("FOR NO KEY UPDATE").find(actor.id)
       raise Pundit::NotAuthorizedError unless user.may_perform?(:order) && Current.session&.user_id == user.id
       raise Pundit::NotAuthorizedError unless Session.lock.exists?(id: Current.session.id, user_id: user.id)
 

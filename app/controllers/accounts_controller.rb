@@ -55,6 +55,8 @@ class AccountsController < ApplicationController
       redirect_to account_path, alert: t("flash.accounts.seller_application_closure_blocked")
     elsif result == :orders_pending
       redirect_to account_path, alert: t("flash.accounts.orders_pending")
+    elsif result == :group_role_pending
+      redirect_to account_path, alert: t("flash.accounts.group_role_pending")
     else
       redirect_to account_path, alert: t("flash.accounts.closure_not_allowed")
     end

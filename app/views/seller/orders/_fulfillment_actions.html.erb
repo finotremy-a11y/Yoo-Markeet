@@ -7,7 +7,7 @@
       <%= button_to t("fulfillment.withdraw_change"), seller_order_events_path(order),
         params: { order_event: { action: "withdraw_fulfillment_change", fulfillment_proposal_id: @pending_fulfillment_proposal.id, idempotency_key: SecureRandom.uuid } },
         class: "min-h-11 rounded-full border border-emerald-900 px-5 py-2" %>
-    <% elsif order.confirmed_fulfillment.present? && !@pending_cancellation %>
+    <% elsif order.confirmed_fulfillment.present? && !@pending_cancellation && !order.group_delivery_id %>
       <p><%= t("fulfillment.consent_notice") %></p>
       <p><%= t("fulfillment.unchanged_fees") %></p>
       <% @fulfillment_slots.each do |slot| %>

@@ -1,9 +1,20 @@
 <section class="mx-auto w-full max-w-3xl space-y-5 rounded-3xl bg-white p-6">
   <h1 class="break-words font-serif text-3xl"><%= @customer.name %></h1>
   <%= link_to t("professionals.edit"), edit_seller_professional_customer_path(@customer), class: "inline-flex min-h-11 items-center underline" %>
+  <%= link_to t("invoicing.prepare"), new_seller_professional_customer_invoice_draft_path(@customer), class: "inline-flex min-h-11 items-center underline" %>
   <% %i[reference commercial_terms payment_terms instructions].each do |field| %>
     <p class="whitespace-pre-line break-words"><%= t("professionals.#{field}") %> : <%= @customer.public_send(field) %></p>
   <% end %>
+  <h2 class="font-serif text-2xl"><%= t("orders.received") %></h2>
+  <% @orders.each do |order| %>
+    <p><%= link_to t("orders.number", number: order.id), seller_order_path(order), class: "inline-flex min-h-11 items-center underline" %> · <%= t("orders.statuses.#{order.status}") %></p>
+  <% end %>
+  <% if @orders_pagy.pages > 1 %><nav aria-label="<%= t("pagination.label") %>"><%== @orders_pagy.series_nav %></nav><% end %>
+  <h2 class="font-serif text-2xl"><%= t("invoicing.list") %></h2>
+  <% @drafts.each do |draft| %>
+    <p><%= link_to t("invoicing.reference", id: draft.id), invoice_draft_path(draft), class: "inline-flex min-h-11 items-center underline" %> · <%= t("invoicing.states.#{draft.status}") %></p>
+  <% end %>
+  <% if @drafts_pagy.pages > 1 %><nav aria-label="<%= t("pagination.label") %>"><%== @drafts_pagy.series_nav %></nav><% end %>
   <h2 class="font-serif text-2xl"><%= t("professionals.contacts") %></h2>
   <p><%= t("professionals.contact_not_access") %></p>
   <% @contacts.each do |contact| %>

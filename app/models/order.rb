@@ -1,3 +1,47 @@
+# == Schema Information
+#
+# Table name: orders
+#
+#  id                                :bigint           not null, primary key
+#  anonymized_at                     :datetime
+#  confirmed_fulfillment             :jsonb
+#  confirmed_fulfillment_at          :datetime
+#  fee_cents                         :bigint           not null
+#  fulfillment_confirmation_required :boolean          default(TRUE), not null
+#  fulfillment_revision              :integer          default(0), not null
+#  payment_status                    :string           default("pending"), not null
+#  status                            :string           default("submitted"), not null
+#  submission_key                    :string
+#  subtotal_cents                    :bigint           not null
+#  summary                           :jsonb            not null
+#  summary_digest                    :string
+#  total_cents                       :bigint           not null
+#  created_at                        :datetime         not null
+#  updated_at                        :datetime         not null
+#  fulfillment_slot_id               :bigint
+#  professional_customer_id          :bigint
+#  shop_id                           :bigint           not null
+#  user_id                           :bigint
+#
+# Indexes
+#
+#  index_orders_for_retention                (status,id) WHERE ((anonymized_at IS NULL) AND ((status)::text = ANY ((ARRAY['delivered'::character varying, 'cancelled'::character varying])::text[])))
+#  index_orders_on_fulfillment_slot_id       (fulfillment_slot_id)
+#  index_orders_on_id_and_shop_id            (id,shop_id) UNIQUE
+#  index_orders_on_professional_customer_id  (professional_customer_id)
+#  index_orders_on_shop_id                   (shop_id)
+#  index_orders_on_slot_status               (shop_id,fulfillment_slot_id,status)
+#  index_orders_on_submission                (shop_id,user_id,submission_key) UNIQUE
+#  index_orders_on_user_id                   (user_id)
+#  index_submitted_orders_for_reminders      (created_at,id) WHERE ((status)::text = 'submitted'::text)
+#
+# Foreign Keys
+#
+#  fk_rails_...  ([fulfillment_slot_id, shop_id] => fulfillment_slots[id, shop_id])
+#  fk_rails_...  ([professional_customer_id, shop_id] => professional_customers[id, shop_id])
+#  fk_rails_...  (shop_id => shops.id)
+#  fk_rails_...  (user_id => users.id)
+#
 class Order < ApplicationRecord
   include AASM
 
@@ -15,6 +59,10 @@ class Order < ApplicationRecord
   has_many :order_price_proposals, dependent: :restrict_with_error
   has_many :order_fulfillment_proposals, dependent: :restrict_with_error
   belongs_to :professional_customer, optional: true
+  belongs_to :group, optional: true
+  belongs_to :weekly_offer, optional: true
+  belongs_to :group_delivery, optional: true
+  belongs_to :group_delivery_version, optional: true
   has_one :delivery_note, dependent: :restrict_with_error
 
   validates :user, :fulfillment_slot, :submission_key, :summary_digest, presence: true, unless: :anonymized_at?
@@ -23,6 +71,7 @@ class Order < ApplicationRecord
   validates :payment_status, inclusion: { in: %w[pending paid] }
   validate :confirmed_fulfillment_consistent
   validate :slot_matches_shop
+  validate :group_context_consistent
   before_update :only_allow_workflow_transition
   before_destroy :prevent_changes
 
@@ -30,7 +79,7 @@ class Order < ApplicationRecord
   scope :occupying_slot, -> { where(status: OCCUPYING_STATUSES) }
 
   def effective_fulfillment
-    confirmed_fulfillment.presence || summary.slice("point", "slot_id", "slot")
+    confirmed_fulfillment.presence || group_delivery_version&.fulfillment || summary.slice("point", "slot_id", "slot")
   end
 
   def fulfillment_mode_change_blocked?(mode)
@@ -58,6 +107,33 @@ class Order < ApplicationRecord
   end
 
   private
+    def group_context_consistent
+      context = [ group_id, weekly_offer_id, group_delivery_id, group_delivery_version_id ]
+      return if context.all?(&:nil?)
+
+      delivery = group_delivery
+      version = group_delivery_version
+      unless context.none?(&:nil?) && delivery&.shop_id == shop_id &&
+          delivery.group_id == group_id && delivery.weekly_offer_id == weekly_offer_id &&
+          version&.group_delivery_id == delivery.id && version.shop_id == shop_id &&
+          version.fulfillment_slot_id == fulfillment_slot_id
+        errors.add(:group_delivery, :invalid)
+      end
+    end
+
+    def apply_group_delivery_version!(version)
+      @group_revision = true
+      if submitted?
+        update!(group_delivery_version: version, fulfillment_slot: version.fulfillment_slot,
+          fulfillment_revision: fulfillment_revision + 1)
+      else
+        self.group_delivery_version = version
+        apply_fulfillment_revision!(version.fulfillment_slot, version.fulfillment, version.final_fulfillment_at)
+      end
+    ensure
+      @group_revision = false
+    end
+
     def apply_fulfillment_revision!(slot, terms, time)
       @fulfillment_revision = true
       @fulfillment_restart = ready? && effective_fulfillment.dig("point", "mode") == "pickup" &&
@@ -108,8 +184,9 @@ class Order < ApplicationRecord
         (changes_to_save.keys - %w[payment_status updated_at]).empty?
       return if @price_revision && (changes_to_save.keys - %w[summary subtotal_cents total_cents updated_at]).empty?
       revision_fields = %w[fulfillment_slot_id confirmed_fulfillment confirmed_fulfillment_at fulfillment_revision updated_at]
+      revision_fields << "group_delivery_version_id" if @group_revision
       revision_fields << "status" if @fulfillment_restart && status_change == %w[ready preparing]
-      return if @fulfillment_revision && (changes_to_save.keys - revision_fields).empty?
+      return if (@fulfillment_revision || @group_revision) && (changes_to_save.keys - revision_fields).empty?
 
       prevent_changes
     end

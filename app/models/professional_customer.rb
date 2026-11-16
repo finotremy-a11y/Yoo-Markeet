@@ -1,3 +1,28 @@
+# == Schema Information
+#
+# Table name: professional_customers
+#
+#  id               :bigint           not null, primary key
+#  archived_at      :datetime
+#  commercial_terms :text             default(""), not null
+#  instructions     :text             default(""), not null
+#  name             :string           not null
+#  payment_terms    :text             default(""), not null
+#  reference        :string
+#  created_at       :datetime         not null
+#  updated_at       :datetime         not null
+#  shop_id          :bigint           not null
+#
+# Indexes
+#
+#  index_professional_customers_on_id_and_shop_id           (id,shop_id) UNIQUE
+#  index_professional_customers_on_shop_id                  (shop_id)
+#  index_professional_customers_on_shop_id_and_archived_at  (shop_id,archived_at)
+#
+# Foreign Keys
+#
+#  fk_rails_...  (shop_id => shops.id)
+#
 class ProfessionalCustomer < ApplicationRecord
   acts_as_tenant :shop
 

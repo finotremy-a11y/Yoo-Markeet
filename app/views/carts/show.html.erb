@@ -18,6 +18,8 @@
   </div>
   <% if @pagy.pages > 1 %><nav aria-label="<%= t("pagination.label") %>" class="mt-6"><%== @pagy.series_nav %></nav><% end %>
   <% if Rails.configuration.x.order_checkout_enabled %>
+    <%= link_to t("group_order_context.choose"), edit_cart_group_context_path(@cart), class: "mt-6 inline-flex min-h-11 items-center underline" %>
+    <p class="mt-2"><%= t(@cart.group_delivery_id ? "group_order_context.group_rate" : "group_order_context.personal_rate") %></p>
     <%= link_to t("professionals.cart_context"), edit_cart_professional_context_path(@cart), class: "mt-6 inline-flex min-h-11 items-center underline" %>
     <%= link_to t("checkout.choose"), new_cart_checkout_path(@cart), class: "mt-6 inline-flex min-h-11 items-center rounded-full bg-emerald-900 px-5 py-2 font-semibold text-white" %>
   <% end %>

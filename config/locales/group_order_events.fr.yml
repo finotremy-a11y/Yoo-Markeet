@@ -1,0 +1,42 @@
+fr:
+  group_order_context:
+    choose: "Choisir mon contexte de commande"
+    group_rate: "Contexte groupe explicite : tarif groupe, sans cumul automatique avec un tarif professionnel. Chaque commande et chaque règlement restent personnels."
+    personal_rate: "Contexte personnel ou professionnel, sans livraison de groupe."
+    summary: "Groupe : %{group} · Offre : %{offer}"
+    common_time: "Heure de livraison commune confirmée par la boutique : %{time}. La commande reste soumise à son acceptation."
+    deliveries: "Livraisons communes"
+    offers: "Offres hebdomadaires du groupe"
+    manage_offers: "Préparer et publier mes offres"
+    compose_notice: "Ajoutez les produits souhaités à votre panier, puis choisissez explicitement le groupe et sa livraison commune dans le contexte de commande du panier. Aucun choix n'est fait à votre place."
+  orders:
+    events:
+      propose_group_delivery: "Nouvelles modalités de livraison commune proposées"
+      accept_group_delivery: "Accord personnel enregistré pour la livraison commune"
+      deny_group_delivery: "Refus personnel de la proposition de livraison commune"
+      withdraw_group_delivery: "Proposition de livraison commune close sans modification"
+      group_delivery_changed: "Nouvelles modalités communes appliquées après unanimité"
+      group_delivery_obsolete: "Proposition obsolète : de nouveaux accords sont nécessaires"
+  groups:
+    events:
+      delivery_confirmed: "Planning de livraison commune confirmé"
+      delivery_changed: "Planning de livraison commune modifié après accord unanime"
+  order_notifications:
+    propose_group_delivery:
+      subject: "Votre accord est nécessaire pour la livraison commune"
+      body: "La boutique propose de nouvelles modalités de livraison commune. Votre accord personnel est nécessaire. Aucun changement ne sera appliqué avant l'accord de tous les acheteurs concernés."
+    accept_group_delivery:
+      subject: "Accord personnel reçu pour la livraison commune"
+      body: "L'acheteur a accepté la proposition pour sa commande. Cet accord seul ne modifie pas la livraison commune et ne vaut pas acceptation de la commande par la boutique."
+    deny_group_delivery:
+      subject: "Proposition de livraison commune refusée"
+      body: "L'acheteur a refusé la proposition. Les modalités initiales restent en vigueur pour toutes les commandes concernées."
+    withdraw_group_delivery:
+      subject: "Proposition collective close sans modification"
+      body: "La proposition collective est close sans modification de votre commande. Les modalités initiales restent en vigueur."
+    group_delivery_changed:
+      subject: "Nouvelles modalités de livraison commune appliquées"
+      body: "Tous les acheteurs concernés ont donné leur accord. Les nouvelles modalités sont appliquées à votre commande, sans modification de son stock, de ses frais ou de son règlement."
+    group_delivery_obsolete:
+      subject: "Livraison commune : une nouvelle proposition est nécessaire"
+      body: "Les modalités ou la liste des commandes concernées ont changé. La proposition précédente n'est plus applicable ; une nouvelle proposition et de nouveaux accords sont nécessaires. Votre commande n'a pas été déplacée."

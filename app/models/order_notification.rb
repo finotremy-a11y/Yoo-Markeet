@@ -1,11 +1,47 @@
+# == Schema Information
+#
+# Table name: order_notifications
+#
+#  id                    :bigint           not null, primary key
+#  email_attempts        :integer          default(0), not null
+#  email_delivered_at    :datetime
+#  email_suppressed_at   :datetime
+#  kind                  :string           not null
+#  last_email_error      :string
+#  next_email_attempt_at :datetime
+#  created_at            :datetime         not null
+#  updated_at            :datetime         not null
+#  order_event_id        :bigint           not null
+#  order_id              :bigint           not null
+#  recipient_id          :bigint
+#  shop_id               :bigint           not null
+#
+# Indexes
+#
+#  index_order_notifications_on_event_recipient_kind         (order_event_id,recipient_id,kind) UNIQUE
+#  index_order_notifications_on_order_event_id               (order_event_id)
+#  index_order_notifications_on_order_id                     (order_id)
+#  index_order_notifications_on_recipient_id                 (recipient_id)
+#  index_order_notifications_on_recipient_id_and_created_at  (recipient_id,created_at)
+#  index_order_notifications_on_shop_id                      (shop_id)
+#  index_order_notifications_pending_email                   (next_email_attempt_at,id) WHERE ((email_delivered_at IS NULL) AND (email_suppressed_at IS NULL))
+#
+# Foreign Keys
+#
+#  fk_order_notifications_event_identity  ([order_event_id, shop_id, order_id] => order_events[id, shop_id, order_id]) ON DELETE => cascade
+#  fk_rails_...                           ([order_id, shop_id] => orders[id, shop_id])
+#  fk_rails_...                           (recipient_id => users.id)
+#  fk_rails_...                           (shop_id => shops.id)
+#
 class OrderNotification < ApplicationRecord
   acts_as_tenant :shop
 
-  EVENT_KINDS = %w[submit accept prepare mark_ready dispatch deliver refuse request_cancellation accept_cancellation deny_cancellation mark_paid correct_payment propose_price_change accept_price_change deny_price_change propose_fulfillment_change accept_fulfillment_change deny_fulfillment_change withdraw_fulfillment_change report_fulfillment_incident].freeze
+  GROUP_DELIVERY_KINDS = %w[propose_group_delivery accept_group_delivery deny_group_delivery withdraw_group_delivery group_delivery_changed group_delivery_obsolete].freeze
+  EVENT_KINDS = (%w[submit accept prepare mark_ready dispatch deliver refuse request_cancellation accept_cancellation deny_cancellation mark_paid correct_payment propose_price_change accept_price_change deny_price_change propose_fulfillment_change accept_fulfillment_change deny_fulfillment_change withdraw_fulfillment_change report_fulfillment_incident] + GROUP_DELIVERY_KINDS).freeze
   REMINDER_KINDS = %w[order_reminder_24 order_unanswered_48 cancellation_reminder_24 cancellation_unanswered_48].freeze
   SUPPORT_KINDS = %w[order_unanswered_48 cancellation_unanswered_48].freeze
   KINDS = (EVENT_KINDS + REMINDER_KINDS + %w[fulfillment_change_confirmed]).freeze
-  SELLER_KINDS = %w[submit request_cancellation accept_price_change deny_price_change accept_fulfillment_change deny_fulfillment_change order_reminder_24 cancellation_reminder_24].freeze
+  SELLER_KINDS = %w[submit request_cancellation accept_price_change deny_price_change accept_fulfillment_change deny_fulfillment_change accept_group_delivery deny_group_delivery order_reminder_24 cancellation_reminder_24].freeze
 
   belongs_to :order
   belongs_to :order_event
@@ -49,6 +85,11 @@ class OrderNotification < ApplicationRecord
           order_event.from_status == "ready" && order_event.to_status == "preparing"
         text += " #{I18n.t("fulfillment.delivery_preparation_resumed")}"
       end
+    elsif GROUP_DELIVERY_KINDS.include?(kind)
+      point = order_event.operation.fetch("group_delivery_terms").fetch("point")
+      time = Time.iso8601(order_event.operation.fetch("final_fulfillment_at"))
+      text += " #{I18n.t("fulfillment.change_details", name: point.fetch("name"), location: point.fetch("location"),
+        time: I18n.l(time.in_time_zone("Paris"), format: :short))}"
     elsif kind == "accept"
       fulfillment = order_event.operation["final_fulfillment"]
       confirmed_at = order_event.operation["final_fulfillment_at"]

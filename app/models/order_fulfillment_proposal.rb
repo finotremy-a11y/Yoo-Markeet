@@ -1,3 +1,38 @@
+# == Schema Information
+#
+# Table name: order_fulfillment_proposals
+#
+#  id                   :bigint           not null, primary key
+#  final_fulfillment_at :datetime         not null
+#  original_fulfillment :jsonb            not null
+#  proposed_fulfillment :jsonb            not null
+#  reason               :text
+#  resolved_at          :datetime
+#  source_revision      :integer          not null
+#  status               :string           default("pending"), not null
+#  created_at           :datetime         not null
+#  updated_at           :datetime         not null
+#  order_id             :bigint           not null
+#  shop_id              :bigint           not null
+#  source_slot_id       :bigint
+#  target_slot_id       :bigint
+#
+# Indexes
+#
+#  index_fulfillment_proposals_identity                       (id,shop_id,order_id) UNIQUE
+#  index_one_pending_fulfillment_proposal                     (order_id) UNIQUE WHERE ((status)::text = 'pending'::text)
+#  index_order_fulfillment_proposals_on_shop_id               (shop_id)
+#  index_order_fulfillment_proposals_on_shop_id_and_order_id  (shop_id,order_id)
+#  index_order_fulfillment_proposals_on_source_slot_id        (source_slot_id)
+#  index_order_fulfillment_proposals_on_target_slot_id        (target_slot_id)
+#
+# Foreign Keys
+#
+#  fk_rails_...  ([order_id, shop_id] => orders[id, shop_id])
+#  fk_rails_...  ([source_slot_id, shop_id] => fulfillment_slots[id, shop_id])
+#  fk_rails_...  ([target_slot_id, shop_id] => fulfillment_slots[id, shop_id])
+#  fk_rails_...  (shop_id => shops.id)
+#
 class OrderFulfillmentProposal < ApplicationRecord
   acts_as_tenant :shop
 

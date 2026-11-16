@@ -11,7 +11,7 @@ class OrderNotificationEmailJob < ApplicationJob
       return unless reference
 
       OrderNotification.transaction do
-        recipient = User.lock.find_by(id: reference.recipient_id)
+        recipient = User.lock("FOR NO KEY UPDATE").find_by(id: reference.recipient_id)
         shop = Shop.lock.find_by(id: shop_id)
         next unless recipient && shop
 
@@ -63,6 +63,9 @@ class OrderNotificationEmailJob < ApplicationJob
 
     def stale?(notification, order)
       case notification.kind
+      when "propose_group_delivery"
+        id = notification.order_event.operation["group_delivery_proposal_id"]
+        !GroupDeliveryProposal.exists?(id: id, shop_id: notification.shop_id, status: "pending")
       when "propose_fulfillment_change"
         notification.order_event.order_fulfillment_proposal&.status != "pending"
       when "submit", "order_reminder_24", "order_unanswered_48"

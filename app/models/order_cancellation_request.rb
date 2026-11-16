@@ -1,3 +1,30 @@
+# == Schema Information
+#
+# Table name: order_cancellation_requests
+#
+#  id              :bigint           not null, primary key
+#  status          :string           default("pending"), not null
+#  created_at      :datetime         not null
+#  updated_at      :datetime         not null
+#  order_id        :bigint           not null
+#  requested_by_id :bigint
+#  shop_id         :bigint           not null
+#
+# Indexes
+#
+#  index_cancellation_requests_on_identity               (id,shop_id,order_id) UNIQUE
+#  index_one_pending_cancellation_per_order              (order_id) UNIQUE WHERE ((status)::text = 'pending'::text)
+#  index_order_cancellation_requests_on_order_id         (order_id)
+#  index_order_cancellation_requests_on_requested_by_id  (requested_by_id)
+#  index_order_cancellation_requests_on_shop_id          (shop_id)
+#  index_pending_cancellations_for_reminders             (created_at,id) WHERE ((status)::text = 'pending'::text)
+#
+# Foreign Keys
+#
+#  fk_rails_...  ([order_id, shop_id] => orders[id, shop_id])
+#  fk_rails_...  (requested_by_id => users.id)
+#  fk_rails_...  (shop_id => shops.id)
+#
 class OrderCancellationRequest < ApplicationRecord
   acts_as_tenant :shop
 

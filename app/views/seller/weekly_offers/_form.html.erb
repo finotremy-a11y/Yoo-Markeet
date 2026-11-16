@@ -1,0 +1,33 @@
+<%= form_with model: [:seller, @offer], class: "mt-6 space-y-4" do |form| %>
+  <%= hidden_field_tag :revision, @offer.revision if @offer.persisted? %>
+  <div><%= form.label :title, t("weekly_offers.title_field"), class: "block font-semibold" %><%= form.text_field :title, required: true, maxlength: 200, class: "mt-1 w-full rounded-lg border border-slate-300 p-2" %></div>
+  <div><%= form.label :body, t("weekly_offers.body"), class: "block font-semibold" %><%= form.text_area :body, required: true, maxlength: 10000, rows: 5, class: "mt-1 w-full rounded-lg border border-slate-300 p-2" %></div>
+  <div><%= form.label :week_starts_on, t("weekly_offers.week_starts_on"), class: "block font-semibold" %><%= form.date_field :week_starts_on, required: true, class: "mt-1 w-full rounded-lg border border-slate-300 p-2" %></div>
+  <div><%= form.label :orders_close_at, t("weekly_offers.orders_close_at"), class: "block font-semibold" %><%= form.datetime_local_field :orders_close_at, value: @offer.orders_close_at&.in_time_zone("Paris")&.strftime("%Y-%m-%dT%H:%M"), required: true, class: "mt-1 w-full rounded-lg border border-slate-300 p-2" %></div>
+  <p id="offer-selection-help" class="text-sm text-slate-600"><%= t("weekly_offers.selection_help") %></p>
+  <fieldset aria-describedby="offer-selection-help" class="rounded-2xl border border-slate-200 p-4">
+    <legend class="px-2 font-semibold"><%= t("weekly_offers.products") %></legend>
+    <%= hidden_field_tag "weekly_offer[product_ids][]", "", id: nil %>
+    <% @hidden_product_ids.each do |id| %><%= hidden_field_tag "weekly_offer[product_ids][]", id, id: nil %><% end %>
+    <% @products.each do |product| %>
+      <label class="flex min-h-11 cursor-pointer items-center gap-3 py-2" for="weekly_offer_product_<%= product.id %>">
+        <%= check_box_tag "weekly_offer[product_ids][]", product.id, @product_ids.include?(product.id.to_s), id: "weekly_offer_product_#{product.id}", class: "h-5 w-5 shrink-0 rounded border-slate-300 accent-emerald-900" %>
+        <span class="min-w-0 break-words"><%= product.name %></span>
+      </label>
+    <% end %>
+    <% if @products_pagy.pages > 1 %><nav aria-label="<%= t('weekly_offers.products') %>" class="mt-4"><%== @products_pagy.series_nav %></nav><% end %>
+  </fieldset>
+  <fieldset aria-describedby="offer-selection-help" class="rounded-2xl border border-slate-200 p-4">
+    <legend class="px-2 font-semibold"><%= t("weekly_offers.groups") %></legend>
+    <%= hidden_field_tag "weekly_offer[group_ids][]", "", id: nil %>
+    <% @hidden_group_ids.each do |id| %><%= hidden_field_tag "weekly_offer[group_ids][]", id, id: nil %><% end %>
+    <% @groups.each do |group| %>
+      <label class="flex min-h-11 cursor-pointer items-center gap-3 py-2" for="weekly_offer_group_<%= group.id %>">
+        <%= check_box_tag "weekly_offer[group_ids][]", group.id, @group_ids.include?(group.id.to_s), id: "weekly_offer_group_#{group.id}", class: "h-5 w-5 shrink-0 rounded border-slate-300 accent-emerald-900" %>
+        <span class="min-w-0 break-words"><%= group.name %></span>
+      </label>
+    <% end %>
+    <% if @groups_pagy.pages > 1 %><nav aria-label="<%= t('weekly_offers.groups') %>" class="mt-4"><%== @groups_pagy.series_nav %></nav><% end %>
+  </fieldset>
+  <%= form.submit t("weekly_offers.save"), class: "min-h-11 rounded-full bg-emerald-900 px-5 py-2 font-semibold text-white" %>
+<% end %>

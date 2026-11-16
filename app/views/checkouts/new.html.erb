@@ -1,6 +1,7 @@
 <section class="mx-auto w-full max-w-3xl rounded-3xl bg-white p-6 shadow-sm sm:p-8">
   <h1 class="font-serif text-3xl font-semibold text-emerald-950"><%= t("checkout.choose") %></h1>
   <p class="mt-3"><%= t("checkout.choose_notice") %></p>
+  <%= link_to t("group_order_context.choose"), edit_cart_group_context_path(@cart), class: "inline-flex min-h-11 items-center underline" %>
   <% if @slots.empty? %><p class="mt-4"><%= t("checkout.no_slots") %></p><% end %>
   <div class="mt-4 space-y-3">
     <% @slots.each do |slot| %>

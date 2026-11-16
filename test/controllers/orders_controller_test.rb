@@ -50,11 +50,45 @@ class OrdersControllerTest < ActionDispatch::IntegrationTest
       OrderWorkflow.call(order_id: @order.id, actor: @seller, action: "accept", idempotency_key: "accept",
         final_fulfillment_at: summary.fetch("slot").fetch("starts_at"), final_fulfillment: fulfillment)
     end
+
     sign_in_as(@buyer)
     get order_path(@order)
     assert_response :success
     assert_includes response.body, "Remise confirmée"
     assert_not_includes response.body, I18n.t("orders.not_confirmed")
+  end
+
+  %w[leave remove].each do |action|
+    test "group #{action} immediately revokes group access but preserves the buyer personal order" do
+      group = ActsAsTenant.with_tenant(@shop) do
+        record = Group.create!(name: "Groupe indépendant")
+        record.group_memberships.create!(user: @other, role: "primary", joined_at: Time.current)
+        record.group_memberships.create!(user: @buyer, role: "member", joined_at: Time.current)
+        record.update!(status: "active")
+        record
+      end
+      before = @order.attributes
+      sign_in_as(@buyer)
+      get group_path(group)
+      assert_response :success
+      if action == "leave"
+        post leave_group_memberships_path(group)
+      else
+        sign_in_as(@seller)
+        membership = ActsAsTenant.with_tenant(@shop) { group.group_memberships.find_by!(user: @buyer) }
+        delete group_membership_path(group, membership), params: { reason: "Départ confirmé" }
+        sign_in_as(@buyer)
+      end
+      get group_path(group)
+      assert_response :not_found
+      get order_path(@order)
+      assert_response :success
+      assert_includes response.body, "Pommes"
+      assert_equal before, ActsAsTenant.with_tenant(@shop) { @order.reload.attributes }
+      sign_in_as(@other)
+      get order_path(@order)
+      assert_response :not_found
+    end
   end
 
   test "buyer orders and seller orders are strictly scoped to their respective owner" do

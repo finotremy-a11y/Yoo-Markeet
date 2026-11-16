@@ -95,7 +95,7 @@ class OrderNotificationDispatchJob < ApplicationJob
       return unless shop_owner_id && buyer_id
 
       Order.transaction(requires_new: true) do
-        users = User.where(id: [ shop_owner_id, buyer_id ]).order(:id).lock.pluck(:id)
+        users = User.where(id: [ shop_owner_id, buyer_id ]).order(:id).lock("FOR NO KEY UPDATE").pluck(:id)
         next unless users.sort == [ shop_owner_id, buyer_id ].uniq.sort
 
         shop = Shop.lock.find_by(id: shop_id, user_id: shop_owner_id)

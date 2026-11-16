@@ -17,9 +17,9 @@ module Seller
         attributes[:cancellation_request_id] = Integer(values[:cancellation_request_id], exception: false)
       end
       if values[:action] == "accept"
-        summary = order.summary
+        summary = order.effective_fulfillment
         attributes[:final_fulfillment] = { "point" => summary.fetch("point"), "slot_id" => summary.fetch("slot_id"), "slot" => summary.fetch("slot") }
-        attributes[:final_fulfillment_at] = fulfillment_time(values[:fulfillment_at])
+        attributes[:final_fulfillment_at] = order.group_delivery_id ? values[:fulfillment_at] : fulfillment_time(values[:fulfillment_at])
       end
       if values[:action] == "propose_price_change"
         attributes[:order_item_id] = Integer(values[:order_item_id], exception: false)
@@ -64,14 +64,8 @@ module Seller
       end
 
       def fulfillment_time(value)
-        raise OrderWorkflow::InvalidOperation unless value.is_a?(String) && value.match?(/\A\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2}(?:\.\d{1,6})?)?\z/)
-
-        local = DateTime.iso8601(value)
-        zone = Time.find_zone!("Paris")
-        raise OrderWorkflow::InvalidOperation unless zone.tzinfo.periods_for_local(local).one?
-
-        zone.local(local.year, local.month, local.day, local.hour, local.min, local.sec + local.sec_fraction).utc.iso8601(6)
-      rescue Date::Error
+        FulfillmentLocalTime.parse(value).iso8601(6)
+      rescue ArgumentError
         raise OrderWorkflow::InvalidOperation
       end
   end

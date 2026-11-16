@@ -1,0 +1,13 @@
+<section class="mx-auto w-full max-w-3xl space-y-4 rounded-3xl bg-white p-6">
+  <h1 class="font-serif text-3xl"><%= t("invoicing.list") %></h1>
+  <p class="font-bold"><%= t("professionals.draft_notice") %></p>
+  <p><%= t("invoicing.privacy_notice") %></p>
+  <% @drafts.each do |draft| %>
+    <article class="space-y-2 break-words rounded-2xl border p-4">
+      <%= link_to t("invoicing.reference", id: draft.id), invoice_draft_path(draft), class: "inline-flex min-h-11 items-center font-semibold underline" %>
+      <p><%= draft.professional_customer&.name || t("invoicing.redacted_source") %> · <%= draft.month.strftime("%Y-%m") %></p>
+      <p><%= t("invoicing.states.#{draft.status}") %></p>
+    </article>
+  <% end %>
+  <% if @pagy.pages > 1 %><nav aria-label="<%= t("pagination.label") %>"><%== @pagy.series_nav %></nav><% end %>
+</section>

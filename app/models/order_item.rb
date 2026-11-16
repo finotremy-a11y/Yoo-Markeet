@@ -1,3 +1,40 @@
+# == Schema Information
+#
+# Table name: order_items
+#
+#  id                   :bigint           not null, primary key
+#  line_total_cents     :bigint           not null
+#  minimum_quantity     :decimal(12, 3)   not null
+#  price_rule           :jsonb            not null
+#  product_name         :string           not null
+#  quantity             :decimal(12, 3)   not null
+#  quantity_step        :decimal(12, 3)   not null
+#  unit_code            :string           not null
+#  unit_price_cents     :integer          not null
+#  created_at           :datetime         not null
+#  updated_at           :datetime         not null
+#  order_id             :bigint           not null
+#  product_id           :bigint           not null
+#  shop_id              :bigint           not null
+#  stock_reservation_id :bigint
+#
+# Indexes
+#
+#  index_order_items_on_identity                 (id,shop_id,order_id) UNIQUE
+#  index_order_items_on_order_id                 (order_id)
+#  index_order_items_on_order_id_and_product_id  (order_id,product_id) UNIQUE
+#  index_order_items_on_product_id               (product_id)
+#  index_order_items_on_shop_id                  (shop_id)
+#  index_order_items_on_stock_reservation_id     (stock_reservation_id)
+#  index_order_items_on_unique_reservation       (stock_reservation_id) UNIQUE WHERE (stock_reservation_id IS NOT NULL)
+#
+# Foreign Keys
+#
+#  fk_rails_...  ([order_id, shop_id] => orders[id, shop_id])
+#  fk_rails_...  ([product_id, shop_id] => products[id, shop_id])
+#  fk_rails_...  ([stock_reservation_id, shop_id, product_id] => stock_reservations[id, shop_id, product_id])
+#  fk_rails_...  (shop_id => shops.id)
+#
 class OrderItem < ApplicationRecord
   acts_as_tenant :shop
 

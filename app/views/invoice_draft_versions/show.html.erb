@@ -1,0 +1,30 @@
+<section class="mx-auto w-full max-w-3xl space-y-4 rounded-3xl bg-white p-6">
+  <h1 class="font-serif text-3xl"><%= t("invoicing.version_reference", id: @version.invoice_draft_id, version: @version.number) %></h1>
+  <p class="font-bold"><%= t("professionals.draft_notice") %></p>
+  <p><%= t("invoicing.period", month: @version.snapshot.fetch("month")[0, 7]) %> · <%= l(@version.created_at.in_time_zone("Paris"), format: :short) %></p>
+  <% if @version.invoice_draft.abandoned? %><p><%= t("invoicing.abandoned_notice") %></p><% end %>
+  <% if @version.redacted_at %><p><%= t("invoicing.redacted_source") %></p><% end %>
+  <p><%= t("invoicing.pdf_notice") %></p>
+  <%= link_to t("invoicing.download_pdf"), invoice_draft_version_path(@version.invoice_draft_id, @version, format: :pdf),
+    data: { turbo: false }, class: "inline-flex min-h-11 items-center rounded-full border border-emerald-900 px-5 py-2" %>
+  <p><%= t("professionals.document_page", page: @pagy.page, pages: @pagy.pages) %></p>
+  <% @rows.each do |row| %>
+    <% delivery = row.fetch(:delivery); content = delivery.fetch("content"); item = row.fetch(:item) %>
+    <article class="space-y-2 break-words rounded-2xl border p-4">
+      <h2 class="font-semibold"><%= t("invoicing.note_reference", id: delivery.fetch("note_id")) %> · <%= l(Time.iso8601(delivery.fetch("delivered_at")).in_time_zone("Paris"), format: :short) %></h2>
+      <% if item %>
+        <p><%= item.fetch("product_name") %> · <%= ExactQuantity.format(item.fetch("quantity")) %> <%= UnitOfMeasure.label(item.fetch("unit_code")) %></p>
+        <p><%= t("invoicing.pdf_line", quantity: ExactQuantity.format(item.fetch("quantity")), unit: UnitOfMeasure.label(item.fetch("unit_code")),
+          price: Money.new(item.fetch("unit_price_cents"), "EUR").format, total: Money.new(item.fetch("line_total_cents"), "EUR").format) %></p>
+      <% else %>
+        <%= render "orders/professional_summary", professional: content["professional"] %>
+        <p><%= t("orders.fee") %> : <%= Money.new(content.fetch("fee_cents"), "EUR").format %></p>
+        <p><%= t("orders.total") %> : <%= Money.new(content.fetch("total_cents"), "EUR").format %></p>
+      <% end %>
+    </article>
+  <% end %>
+  <% if @pagy.pages > 1 %><nav aria-label="<%= t("pagination.label") %>"><%== @pagy.series_nav %></nav><% end %>
+  <% %w[subtotal fee total].each do |field| %>
+    <p class="font-semibold"><%= t("orders.#{field}") %> : <%= Money.new(@version.snapshot.fetch("#{field}_cents"), "EUR").format %></p>
+  <% end %>
+</section>

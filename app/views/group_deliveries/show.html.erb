@@ -1,0 +1,100 @@
+<section class="mx-auto w-full max-w-4xl space-y-5 rounded-3xl bg-white p-4 shadow-sm sm:p-8">
+  <h1 class="break-words font-serif text-3xl text-emerald-950"><%= t("group_deliveries.heading", group: @delivery.group.name) %></h1>
+  <p class="break-words"><%= @delivery.weekly_offer.title %> · <%= t("group_deliveries.statuses.#{@delivery.status}") %></p>
+  <p><%= t("group_deliveries.privacy") %></p>
+  <% if (version = @delivery.current_version) %>
+    <% terms = version.fulfillment %>
+    <section class="space-y-2 break-words rounded-2xl bg-emerald-50 p-4">
+      <h2 class="font-serif text-2xl"><%= t("group_deliveries.current") %></h2>
+      <p><%= t("fulfillment.modes.#{terms.dig("point", "mode")}") %> · <%= terms.dig("point", "name") %></p>
+      <p class="whitespace-pre-line"><%= terms.dig("point", "location") %></p>
+      <p class="whitespace-pre-line"><%= terms.dig("point", "instructions") %></p>
+      <p><%= t("group_deliveries.slot_range",
+        start: l(Time.iso8601(terms.fetch("slot").fetch("starts_at")).in_time_zone("Paris"), format: :short),
+        finish: l(Time.iso8601(terms.fetch("slot").fetch("ends_at")).in_time_zone("Paris"), format: :short)) %></p>
+      <p><%= t("group_deliveries.final_time", time: l(version.final_fulfillment_at.in_time_zone("Paris"), format: :short)) %></p>
+    </section>
+  <% end %>
+  <p><%= t("group_deliveries.unanimity") %></p>
+  <p><%= t("group_deliveries.new_agreements") %></p>
+  <%= link_to t("cart.title"), carts_path, class: "inline-flex min-h-11 items-center underline" %>
+  <% if @orders %>
+    <section class="space-y-3">
+      <h2 class="font-serif text-2xl"><%= t("group_deliveries.private_orders") %></h2>
+      <% @orders.each do |order| %>
+        <p><%= link_to t("orders.number", number: order.id), seller_order_path(order), class: "inline-flex min-h-11 items-center underline" %></p>
+      <% end %>
+      <% if @orders.empty? %><p><%= t("group_deliveries.no_orders") %></p><% end %>
+      <% if @orders_pagy.pages > 1 %><nav aria-label="<%= t("group_deliveries.order_pages") %>"><%== @orders_pagy.series_nav %></nav><% end %>
+    </section>
+    <section class="space-y-3">
+      <h2 class="font-serif text-2xl"><%= t("group_deliveries.proposals") %></h2>
+      <% @proposals.each do |proposal| %>
+        <article class="space-y-2 break-words rounded-2xl border p-4">
+          <p><%= t("group_deliveries.proposal_statuses.#{proposal.status}") %></p>
+          <p><%= t("fulfillment.modes.#{proposal.proposed_fulfillment.dig("point", "mode")}") %> · <%= proposal.proposed_fulfillment.dig("point", "name") %></p>
+          <p class="whitespace-pre-line"><%= proposal.proposed_fulfillment.dig("point", "location") %></p>
+          <p class="whitespace-pre-line"><%= proposal.proposed_fulfillment.dig("point", "instructions") %></p>
+          <p><%= t("group_deliveries.slot_range",
+            start: l(Time.iso8601(proposal.proposed_fulfillment.fetch("slot").fetch("starts_at")).in_time_zone("Paris"), format: :short),
+            finish: l(Time.iso8601(proposal.proposed_fulfillment.fetch("slot").fetch("ends_at")).in_time_zone("Paris"), format: :short)) %></p>
+          <p><%= t("group_deliveries.final_time", time: l(proposal.final_fulfillment_at.in_time_zone("Paris"), format: :short)) %></p>
+          <p class="whitespace-pre-line"><%= proposal.reason %></p>
+          <% if proposal.status == "pending" && Rails.configuration.x.order_checkout_enabled %>
+            <%= button_to t("group_deliveries.withdraw"), group_delivery_proposal_path(@delivery, proposal), method: :delete, class: "min-h-11 rounded-full border px-5 py-2" %>
+          <% end %>
+        </article>
+      <% end %>
+      <% if @proposals_pagy.pages > 1 %><nav aria-label="<%= t("group_deliveries.proposal_pages") %>"><%== @proposals_pagy.series_nav %></nav><% end %>
+    </section>
+    <% if Rails.configuration.x.order_checkout_enabled && @pending_proposal %>
+      <p role="status"><%= t("group_deliveries.pending_exists") %></p>
+    <% elsif Rails.configuration.x.order_checkout_enabled && policy(@delivery).propose? && @slots.any? %>
+      <section class="space-y-3">
+        <h2 class="font-serif text-2xl"><%= t("group_deliveries.propose") %></h2>
+        <p><%= t("group_deliveries.point_choice") %></p>
+        <%= link_to t("group_deliveries.manage_point"), group_path(@delivery.group), class: "inline-flex min-h-11 items-center underline" %>
+        <%= form_with url: group_delivery_proposals_path(@delivery), scope: :group_delivery_proposal, class: "space-y-4" do |form| %>
+          <%= form.hidden_field :idempotency_key, value: @proposal_key %>
+          <fieldset class="space-y-2 rounded-2xl border p-4">
+            <legend class="font-semibold"><%= t("group_deliveries.slot") %></legend>
+            <% @slots.each do |slot| %>
+              <div class="flex min-h-11 items-start gap-3">
+                <%= form.radio_button :target_slot_id, slot.id, required: true, class: "mt-3" %>
+                <%= form.label :target_slot_id, value: slot.id, class: "break-words py-2" do %>
+                  <%= slot.fulfillment_point.name %> · <%= l(slot.starts_at.in_time_zone("Paris"), format: :short) %> — <%= l(slot.ends_at.in_time_zone("Paris"), format: :short) %>
+                <% end %>
+              </div>
+            <% end %>
+          </fieldset>
+          <div>
+            <%= form.label :final_at, t("group_deliveries.final_at"), class: "block font-semibold" %>
+            <%= form.datetime_local_field :final_at, required: true, class: "mt-2 min-h-11 w-full min-w-0 rounded-xl border p-3" %>
+            <p class="text-sm"><%= t("group_deliveries.time_hint") %></p>
+          </div>
+          <div>
+            <%= form.label :reason, t("group_deliveries.reason"), class: "block font-semibold" %>
+            <%= form.text_area :reason, required: true, maxlength: 2000, rows: 4, class: "mt-2 w-full min-w-0 rounded-xl border p-3" %>
+          </div>
+          <%= form.submit t("group_deliveries.propose"), class: "min-h-11 w-full whitespace-normal rounded-full bg-emerald-900 px-5 py-2 text-white", data: { turbo_submits_with: t("group_deliveries.saving") } %>
+        <% end %>
+      </section>
+    <% elsif Rails.configuration.x.order_checkout_enabled && policy(@delivery).propose? %>
+      <p role="status"><%= t("group_deliveries.no_slots") %></p>
+      <%= link_to t("group_deliveries.manage_point"), group_path(@delivery.group), class: "inline-flex min-h-11 items-center underline" %>
+    <% end %>
+    <% if @slots_pagy.pages > 1 %><nav aria-label="<%= t("group_deliveries.slot_pages") %>"><%== @slots_pagy.series_nav %></nav><% end %>
+  <% end %>
+  <section class="space-y-3">
+    <h2 class="font-serif text-2xl"><%= t("group_deliveries.history") %></h2>
+    <% @versions.each do |historical| %>
+      <article class="space-y-2 break-words rounded-2xl border p-4">
+        <h3 class="font-semibold"><%= t("group_deliveries.version", number: historical.number) %></h3>
+        <p><%= historical.fulfillment.dig("point", "name") %></p>
+        <p><%= t("group_deliveries.final_time", time: l(historical.final_fulfillment_at.in_time_zone("Paris"), format: :short)) %></p>
+      </article>
+    <% end %>
+    <% if @versions_pagy.pages > 1 %><nav aria-label="<%= t("group_deliveries.version_pages") %>"><%== @versions_pagy.series_nav %></nav><% end %>
+  </section>
+  <%= link_to t("group_deliveries.back_group"), group_group_deliveries_path(@delivery.group), class: "inline-flex min-h-11 items-center underline" %>
+</section>

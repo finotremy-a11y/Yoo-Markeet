@@ -1,0 +1,32 @@
+<section class="mx-auto w-full max-w-3xl space-y-4 rounded-3xl bg-white p-6">
+  <h1 class="font-serif text-3xl"><%= t("invoicing.prepare") %></h1>
+  <p class="font-bold"><%= t("professionals.draft_notice") %></p>
+  <p class="break-words"><%= @customer.name %></p>
+  <p><%= t("invoicing.selection_notice") %></p>
+  <%= form_with url: new_seller_professional_customer_invoice_draft_path(@customer), method: :get, class: "space-y-3" do |form| %>
+    <%= form.label :month, t("invoicing.month"), class: "block font-semibold" %>
+    <%= form.month_field :month, value: @month, required: true, class: "block w-full rounded-xl border p-3" %>
+    <%= form.submit t("invoicing.filter"), class: "min-h-11 rounded-full border border-emerald-900 px-5 py-2" %>
+  <% end %>
+  <%= form_with url: seller_professional_customer_invoice_drafts_path(@customer), scope: :invoice_draft, class: "space-y-3" do |form| %>
+    <%= form.hidden_field :month, value: @month %>
+    <%= form.hidden_field :preparation_key, value: SecureRandom.uuid %>
+    <% @notes.each do |note| %>
+      <article class="space-y-2 rounded-2xl border p-4">
+        <div class="flex items-center gap-3">
+          <%= check_box_tag "invoice_draft[delivery_note_ids][]", note.id, false, id: "note_#{note.id}" %>
+          <%= label_tag "note_#{note.id}", t("invoicing.note_reference", id: note.id) %>
+        </div>
+        <p><%= l(note.delivered_at.in_time_zone("Paris"), format: :short) %> · <%= Money.new(note.snapshot.fetch("total_cents"), "EUR").format %></p>
+        <%= link_to t("invoicing.inspect_note"), delivery_note_path(note), class: "inline-flex min-h-11 items-center underline" %>
+      </article>
+    <% end %>
+    <% if @notes.empty? %><p><%= t("invoicing.no_notes") %></p><% end %>
+    <p><%= t("invoicing.page_selection") %></p>
+    <%= form.submit t("invoicing.prepare_selected"), class: "min-h-11 rounded-full bg-emerald-900 px-5 py-2 text-white" %>
+  <% end %>
+  <% if @pagy.pages > 1 %><nav aria-label="<%= t("pagination.label") %>"><%== @pagy.series_nav %></nav><% end %>
+  <%= button_to t("invoicing.prepare_month"), seller_professional_customer_invoice_drafts_path(@customer),
+    params: { invoice_draft: { month: @month, preparation_key: SecureRandom.uuid, all_available: "1" } },
+    class: "min-h-11 rounded-full border border-emerald-900 px-5 py-2" %>
+</section>

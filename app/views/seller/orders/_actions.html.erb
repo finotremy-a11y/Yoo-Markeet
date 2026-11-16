@@ -41,8 +41,15 @@
     <%= form_with url: seller_order_events_path(order), class: "space-y-2" do |form| %>
       <%= hidden_field_tag "order_event[action]", "accept" %>
       <%= hidden_field_tag "order_event[idempotency_key]", SecureRandom.uuid %>
-      <%= label_tag "fulfillment_at", t("orders.workflow.acceptance_time") %>
-      <%= datetime_local_field_tag "order_event[fulfillment_at]", Time.iso8601(order.summary.fetch("slot").fetch("starts_at")).ceil(3).in_time_zone("Paris").strftime("%Y-%m-%dT%H:%M:%S.%3N"), id: "fulfillment_at", required: true, step: 0.001, class: "block rounded-lg border-slate-300" %>
+      <% if order.group_delivery_version %>
+        <% acceptance_time = order.group_delivery_version.final_fulfillment_at.in_time_zone("Paris") %>
+        <p><%= t("group_deliveries.final_time", time: l(acceptance_time, format: :short)) %></p>
+        <%= hidden_field_tag "order_event[fulfillment_at]", acceptance_time.utc.iso8601(6), id: "fulfillment_at" %>
+      <% else %>
+        <%= label_tag "fulfillment_at", t("orders.workflow.acceptance_time") %>
+        <% acceptance_time = Time.iso8601(order.effective_fulfillment.fetch("slot").fetch("starts_at")).ceil(3) %>
+        <%= datetime_local_field_tag "order_event[fulfillment_at]", acceptance_time.in_time_zone("Paris").strftime("%Y-%m-%dT%H:%M:%S.%3N"), id: "fulfillment_at", required: true, step: 0.001, class: "block rounded-lg border-slate-300" %>
+      <% end %>
       <%= form.submit t("orders.workflow.accept"), class: "min-h-11 rounded-full bg-emerald-900 px-5 py-2 font-semibold text-white" %>
     <% end %>
     <% end %>

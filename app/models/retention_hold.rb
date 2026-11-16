@@ -9,7 +9,7 @@
 #  released_at  :datetime
 #  created_at   :datetime         not null
 #  updated_at   :datetime         not null
-#  placed_by_id :bigint           not null
+#  placed_by_id :bigint
 #  record_id    :bigint           not null
 #
 # Indexes

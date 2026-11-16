@@ -1,5 +1,33 @@
 require "test_helper"
 
+# == Schema Information
+#
+# Table name: fulfillment_slots
+#
+#  id                         :bigint           not null, primary key
+#  active                     :boolean          default(TRUE), not null
+#  anonymized_occupancy_count :integer          default(0), not null
+#  capacity                   :integer          not null
+#  closes_at                  :datetime         not null
+#  ends_at                    :datetime         not null
+#  starts_at                  :datetime         not null
+#  created_at                 :datetime         not null
+#  updated_at                 :datetime         not null
+#  fulfillment_point_id       :bigint           not null
+#  shop_id                    :bigint           not null
+#
+# Indexes
+#
+#  index_fulfillment_slots_on_availability          (shop_id,fulfillment_point_id,active,closes_at)
+#  index_fulfillment_slots_on_fulfillment_point_id  (fulfillment_point_id)
+#  index_fulfillment_slots_on_id_and_shop_id        (id,shop_id) UNIQUE
+#  index_fulfillment_slots_on_shop_id               (shop_id)
+#
+# Foreign Keys
+#
+#  fk_rails_...  ([fulfillment_point_id, shop_id] => fulfillment_points[id, shop_id])
+#  fk_rails_...  (shop_id => shops.id)
+#
 class FulfillmentSlotTest < ActiveSupport::TestCase
   setup do
     seller = users(:one)

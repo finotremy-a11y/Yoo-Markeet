@@ -1,4 +1,5 @@
 <%= render "details", order: @order, items: @items, items_pagy: @items_pagy, events: @events, events_pagy: @events_pagy, seller: false %>
+<%= render "shared/group_order_context", order: @order if @order.group_delivery_id %>
 <% if Rails.configuration.x.order_checkout_enabled && @pending_fulfillment_proposal %>
   <section class="mx-auto mt-4 w-full max-w-3xl space-y-3 rounded-3xl bg-white p-6">
     <h2 class="font-serif text-2xl"><%= t("fulfillment.proposal_pending") %></h2>

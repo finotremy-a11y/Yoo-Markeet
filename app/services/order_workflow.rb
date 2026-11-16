@@ -48,6 +48,9 @@ class OrderWorkflow
       )
       OrderPaymentRecord.capture!(event)
       DeliveryNote.capture!(event)
+      if @order.group_delivery_id && %w[refuse accept_cancellation deliver].include?(@action)
+        GroupDeliveryWorkflow.cohort_changed!(@order.group_delivery, actor: @actor)
+      end
       event
     end
   end
@@ -132,11 +135,17 @@ class OrderWorkflow
       tenant = ActsAsTenant.current_tenant
       raise Pundit::NotAuthorizedError unless @actor&.id && tenant && Current.session&.user_id == @actor.id
 
-      @actor = User.lock.find_by(id: @actor.id)
+      @actor = User.lock("FOR NO KEY UPDATE").find_by(id: @actor.id)
       @session = Session.lock.find_by(id: Current.session.id, user_id: @actor&.id)
       raise Pundit::NotAuthorizedError unless @actor&.active? && valid_session?
 
       @shop = Shop.lock.find_by(id: tenant.id)
+      candidate = Order.find_by(id: @order_id)
+      if candidate&.group_delivery_id
+        Group.lock.find(candidate.group_id)
+        WeeklyOffer.lock.find(candidate.weekly_offer_id)
+        GroupDelivery.lock.find(candidate.group_delivery_id)
+      end
       @order = Order.lock.find_by(id: @order_id)
       raise Pundit::NotAuthorizedError unless @shop && @order && @order.shop_id == @shop.id && @order.anonymized_at.nil?
 
@@ -313,7 +322,7 @@ class OrderWorkflow
     end
 
     def verify_fulfillment!
-      expected = {
+      expected = @order.group_delivery_version&.fulfillment || {
         "point" => @order.summary.fetch("point"), "slot_id" => @order.summary.fetch("slot_id"),
         "slot" => @order.summary.fetch("slot")
       }
@@ -321,6 +330,9 @@ class OrderWorkflow
       end_at = Time.iso8601(expected.fetch("slot").fetch("ends_at"))
       time = Time.iso8601(@fulfillment_at)
       raise ConsentRequired unless @fulfillment == expected && time >= start_at && time < end_at
+      if @order.group_delivery_version && time != @order.group_delivery_version.final_fulfillment_at
+        raise ConsentRequired
+      end
     end
 
     def apply_stock!(target)

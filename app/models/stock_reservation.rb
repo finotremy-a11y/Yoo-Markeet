@@ -8,7 +8,7 @@
 #  status               :string           default("reserved"), not null
 #  created_at           :datetime         not null
 #  updated_at           :datetime         not null
-#  actor_id             :bigint           not null
+#  actor_id             :bigint
 #  product_id           :bigint           not null
 #  product_inventory_id :bigint           not null
 #  shop_id              :bigint           not null
@@ -17,6 +17,7 @@
 #
 #  index_stock_reservations_on_actor_id              (actor_id)
 #  index_stock_reservations_on_id_and_shop_id        (id,shop_id) UNIQUE
+#  index_stock_reservations_on_id_shop_product       (id,shop_id,product_id) UNIQUE
 #  index_stock_reservations_on_inventory_and_key     (product_inventory_id,idempotency_key) UNIQUE
 #  index_stock_reservations_on_product_id            (product_id)
 #  index_stock_reservations_on_product_inventory_id  (product_inventory_id)

@@ -1,0 +1,15 @@
+<section class="mx-auto w-full max-w-5xl rounded-3xl bg-white p-6 shadow-sm sm:p-8">
+  <h1 class="font-serif text-3xl font-semibold text-emerald-950"><%= t("weekly_offers.title") %></h1>
+  <%= link_to t("weekly_offers.new"), new_seller_weekly_offer_path, class: "mt-4 inline-flex min-h-11 items-center rounded-full bg-emerald-900 px-5 py-2 font-semibold text-white" %>
+  <% if @offers.any? %>
+    <div class="mt-6 grid gap-4 sm:grid-cols-2">
+      <% @offers.each do |offer| %>
+        <article class="rounded-2xl border border-slate-200 p-4">
+          <h2 class="font-serif text-xl"><%= link_to offer.title, seller_weekly_offer_path(offer), class: "underline" %></h2>
+          <p><%= t("weekly_offers.statuses.#{offer.status}") %> · <%= l(offer.week_starts_on) %></p>
+        </article>
+      <% end %>
+    </div>
+    <% if @pagy.pages > 1 %><nav aria-label="<%= t('pagination.label') %>" class="mt-6"><%== @pagy.series_nav %></nav><% end %>
+  <% else %><p class="mt-6"><%= t("weekly_offers.empty") %></p><% end %>
+</section>

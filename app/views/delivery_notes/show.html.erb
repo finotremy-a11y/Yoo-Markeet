@@ -1,6 +1,8 @@
 <section class="mx-auto w-full max-w-3xl space-y-4 rounded-3xl bg-white p-6">
   <h1 class="font-serif text-3xl"><%= t("professionals.delivery_note") %> · <%= @note.id %></h1>
   <p class="font-bold"><%= t("professionals.draft_notice") %></p>
+  <%= link_to t("orders.number", number: @note.order_id), Current.user.id == @note.shop.user_id ? seller_order_path(@note.order_id) : order_path(@note.order_id), class: "inline-flex min-h-11 items-center underline" %>
+  <%= link_to t("invoicing.download_pdf"), delivery_note_path(@note, format: :pdf), data: { turbo: false }, class: "inline-flex min-h-11 items-center underline" %>
   <p><%= t("professionals.document_page", page: @pagy.page, pages: @pagy.pages) %></p>
   <p><%= l(@note.delivered_at.in_time_zone("Paris"), format: :short) %></p>
   <%= render "orders/professional_summary", professional: @note.snapshot["professional"] %>
@@ -19,5 +21,5 @@
   <% if @pagy.pages > 1 %><nav aria-label="<%= t("pagination.label") %>"><%== @pagy.series_nav %></nav><% end %>
   <p><%= t("orders.fee") %> : <%= Money.new(@note.snapshot.fetch("fee_cents"), "EUR").format %></p>
   <p><%= t("orders.total") %> : <%= Money.new(@note.snapshot.fetch("total_cents"), "EUR").format %></p>
-  <p><%= t("professionals.html_draft_notice") %></p>
+  <p><%= t("invoicing.pdf_notice") %></p>
 </section>

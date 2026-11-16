@@ -1,0 +1,19 @@
+<section class="mx-auto w-full max-w-4xl rounded-3xl bg-white p-6 shadow-sm sm:p-8">
+  <h1 class="font-serif text-3xl font-semibold text-emerald-950"><%= t("groups.track_requests") %></h1>
+  <% if @requests.empty? %>
+    <p class="mt-5 text-slate-700"><%= t("groups.no_requests") %></p>
+  <% else %>
+    <ul class="mt-5 divide-y divide-slate-200">
+      <% @requests.each do |request| %>
+        <li class="py-4">
+          <h2 class="font-semibold"><%= request.group_name %> · <%= request.shop.name %></h2>
+          <p class="mt-1 text-slate-700"><%= t("groups.statuses.#{request.status}") %></p>
+          <% if request.status == "refused" && request.decision_reason.present? %>
+            <p class="mt-1 text-slate-700"><%= request.decision_reason %></p>
+          <% end %>
+        </li>
+      <% end %>
+    </ul>
+    <% if @pagy.pages > 1 %><nav aria-label="<%= t("pagination.label") %>" class="mt-6"><%== @pagy.series_nav %></nav><% end %>
+  <% end %>
+</section>

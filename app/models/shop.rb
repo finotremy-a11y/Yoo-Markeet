@@ -37,6 +37,7 @@ class Shop < ApplicationRecord
   belongs_to :municipality, optional: true
   has_many :products, dependent: :restrict_with_error
   has_many :shop_media, class_name: "ShopMedia", dependent: :restrict_with_error
+  has_many :groups, dependent: :restrict_with_error
 
   validates :name, presence: true, length: { maximum: 200 }
   validates :description, length: { maximum: 10_000 }

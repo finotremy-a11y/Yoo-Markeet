@@ -1,5 +1,7 @@
 require "application_system_test_case"
 require_relative "../test_helpers/professional_scenario_helper"
+require "pdf/reader"
+require "timeout"
 
 class ProfessionalOrdersSystemTest < ApplicationSystemTestCase
   include ProfessionalScenarioHelper
@@ -52,6 +54,7 @@ class ProfessionalOrdersSystemTest < ApplicationSystemTestCase
       @contact.update!(name: "Contact remplacé", email_address: "replacement@example.com")
       deliver_professional_order(order)
     end
+
     Current.reset
     visit order_path(order)
     click_link "Bon de livraison"
@@ -60,6 +63,56 @@ class ProfessionalOrdersSystemTest < ApplicationSystemTestCase
     assert_no_text "Contact remplacé"
     assert_text "3,52"
     assert_equal false, page.evaluate_script("document.documentElement.scrollWidth > window.innerWidth")
+  end
+
+  test "seller generates monthly versions and buyer downloads only their permitted PDF on mobile" do
+    note = nil
+    ActsAsTenant.with_tenant(@shop) do
+      order = submit_professional_order
+      deliver_professional_order(order)
+      note = order.reload.delivery_note
+      @access.update!(can_order: false, can_view_deliveries: false, can_view_invoice_drafts: true)
+      @contact.update!(name: "Contact remplacé")
+    end
+    Current.reset
+    page.driver.browser.manage.window.resize_to(375, 812)
+    sign_in(@seller)
+    visit seller_professional_customer_path(@customer)
+    click_link "Préparer la facturation mensuelle"
+    assert_field "note_#{note.id}"
+    click_button "Préparer tous les bons disponibles du mois"
+    assert_text "En préparation — aucune version générée"
+    click_button "Générer une nouvelle version brouillon"
+    assert_text "BROUILLON — NON ÉMIS"
+    assert_text "Destinataire initial"
+    assert_no_text "Contact remplacé"
+    draft = ActsAsTenant.with_tenant(@shop) { InvoiceDraft.sole }
+    visit invoice_draft_path(draft)
+    click_button "Générer une nouvelle version brouillon"
+    assert_text "Préparation interne #{draft.id} · version 2"
+    assert_text "3,52"
+    assert_equal false, page.evaluate_script("document.documentElement.scrollWidth > window.innerWidth")
+    click_button "Se déconnecter"
+
+    sign_in(@buyer)
+    click_link "Brouillons de facturation"
+    click_link "Préparation interne #{draft.id}", exact: true
+    assert_no_button "Générer une nouvelle version brouillon"
+    click_link "Préparation interne #{draft.id} · version 1"
+    assert_text "BROUILLON — NON ÉMIS"
+    assert_text "Destinataire initial"
+    Dir.mktmpdir("invoice-pdf-", Rails.root.join("tmp")) do |directory|
+      page.driver.browser.execute_cdp("Browser.setDownloadBehavior", behavior: "allow", downloadPath: directory)
+      click_link "Télécharger le PDF brouillon complet"
+      filename = File.join(directory, "brouillon-#{draft.id}-v1.pdf")
+      Timeout.timeout(10) { sleep 0.1 until File.exist?(filename) }
+      text = PDF::Reader.new(filename).pages.map(&:text).join
+      assert_includes text, "BROUILLON — NON ÉMIS"
+      assert_includes text, "Destinataire initial"
+      assert_includes text, "3,52"
+    ensure
+      page.driver.browser.execute_cdp("Browser.setDownloadBehavior", behavior: "default")
+    end
   end
 
   private

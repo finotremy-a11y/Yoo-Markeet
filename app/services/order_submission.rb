@@ -66,6 +66,10 @@ class OrderSubmission
         user: @actor, fulfillment_slot: slot, submission_key: payload.fetch("key"),
         summary_digest: digest, summary: summary, subtotal_cents: summary.fetch("subtotal_cents"),
         professional_customer_id: cart.professional_customer_id,
+        group_id: summary.dig("group_context", "group_id"),
+        weekly_offer_id: summary.dig("group_context", "weekly_offer_id"),
+        group_delivery_id: summary.dig("group_context", "group_delivery_id"),
+        group_delivery_version_id: summary.dig("group_context", "group_delivery_version_id"),
         fee_cents: summary.fetch("fee_cents"), total_cents: summary.fetch("total_cents")
       )
       summary.fetch("items").each do |data|
@@ -84,6 +88,7 @@ class OrderSubmission
         action: "submit", from_status: nil, to_status: "submitted", operation: {}
       )
       cart.cart_items.delete_all
+      GroupDeliveryWorkflow.cohort_changed!(order.group_delivery, actor: @actor) if order.group_delivery_id
       order
     end
   end
@@ -110,30 +115,30 @@ class OrderSubmission
 
   private
     def authorize!
-      tenant = ActsAsTenant.current_tenant
-      raise Pundit::NotAuthorizedError unless @actor&.id && tenant && Current.session&.user_id == @actor.id
-
-      @actor = User.lock.find(@actor.id)
-      session = Session.lock.find_by(id: Current.session.id, user_id: @actor.id)
-      now = Time.current
-      expired = !session || if @actor.platform_admin?
-        session.created_at <= now - Session::ADMIN_MAX_AGE ||
-          (session.last_activity_at || session.created_at) <= now - Session::ADMIN_IDLE_TIMEOUT ||
-          session.mfa_verified_at.nil?
-                            else
-        session.created_at <= now - Session::ORDINARY_MAX_AGE
-                            end
-      raise Pundit::NotAuthorizedError if expired || !@actor.may_perform?(:order)
+      @actor, = OrderActorLock.call(actor: @actor)
     end
 
     def locked_summary(cart_id, slot_id)
       shop = Shop.lock.find(ActsAsTenant.current_tenant.id)
       raise Unavailable if shop.closed_at?
 
+      candidate = Cart.find_by(id: cart_id, user_id: @actor.id)
+      raise Pundit::NotAuthorizedError unless candidate
+      if candidate.group_delivery_id
+        delivery = GroupDelivery.find(candidate.group_delivery_id)
+        Group.lock.find(delivery.group_id)
+        WeeklyOffer.lock.find(delivery.weekly_offer_id)
+        delivery.lock!
+      end
       cart = Cart.lock.find_by(id: cart_id, user_id: @actor.id)
       raise Pundit::NotAuthorizedError unless cart
 
       professional = ProfessionalCartContext.snapshot!(cart, @actor)
+      group_context = GroupCartContext.snapshot!(cart, @actor)
+      if group_context
+        version = GroupDeliveryVersion.find(group_context.fetch("group_delivery_version_id"))
+        raise Changed unless version.fulfillment_slot_id.to_s == slot_id.to_s
+      end
       slot = FulfillmentSlot.lock.find_by(id: slot_id)
       raise Unavailable unless slot
 
@@ -144,11 +149,14 @@ class OrderSubmission
       raise Unavailable if cart_items.empty?
 
       products = Product.where(id: cart_items.map(&:product_id)).order(:id).lock.index_by(&:id)
+      offered_ids = WeeklyOfferItem.where(weekly_offer_id: group_context.fetch("weekly_offer_id")).pluck(:product_id) if group_context
       items = cart_items.map do |cart_item|
         product = products[cart_item.product_id]
         raise Unavailable unless product&.sellable? && product.order_quantity_valid?(cart_item.quantity)
+        raise Unavailable if offered_ids && !offered_ids.include?(product.id)
 
-        rule = product.price_for(customer_type: professional ? "professional" : "individual", quantity: cart_item.quantity)
+        customer_type = group_context ? "group" : (professional ? "professional" : "individual")
+        rule = product.price_for(customer_type:, quantity: cart_item.quantity)
         raise Unavailable unless rule
 
         {
@@ -175,6 +183,10 @@ class OrderSubmission
         "total_cents" => subtotal + point.fee_cents
       }
       summary["professional"] = professional if professional
+      if group_context
+        summary.merge!(version.fulfillment)
+        summary["group_context"] = group_context
+      end
       [ summary, slot, cart, products ]
     end
 

@@ -1,0 +1,44 @@
+fr:
+  invoicing:
+    title: Préparation de facturation
+    list: Brouillons de facturation
+    prepare: Préparer la facturation mensuelle
+    reference: "Préparation interne %{id}"
+    version_reference: "Préparation interne %{id} · version %{version}"
+    note_reference: "Bon de livraison interne %{id}"
+    month: Mois des remises effectives (heure de Paris)
+    period: "Mois des remises : %{month}"
+    filter: Afficher les bons disponibles
+    selection_notice: Seuls les bons effectivement remis pendant ce mois et non utilisés par une autre préparation active sont proposés. Les tarifs et destinataires historiques sont conservés ; aucun envoi automatique ni émission fiscale.
+    page_selection: La sélection manuelle porte sur cette page. Pour regrouper toutes les pages, utilisez le bouton de préparation du mois complet.
+    prepare_selected: Préparer les bons sélectionnés
+    prepare_month: Préparer tous les bons disponibles du mois
+    no_notes: Aucun bon disponible pour ce mois.
+    inspect_note: Consulter le bon source
+    prepared: Préparation enregistrée sans émission de facture.
+    already_included: Un bon sélectionné appartient déjà à une préparation active. Rechargez les disponibilités.
+    invalid_selection: Sélection invalide ou obsolète. Vérifiez le mois, le client et les bons disponibles.
+    invalid_transition: Opération impossible pour cette préparation ou clé de génération invalide.
+    generate: Générer une nouvelle version brouillon
+    generated: Version brouillon générée. Aucune facture émise.
+    versions: Versions générées
+    sources: Bons sources sélectionnés
+    abandon: Abandonner explicitement la préparation
+    abandon_notice: L’abandon libère les bons pour une nouvelle préparation. Il ne supprime ni les versions précédentes ni les documents sources.
+    abandoned: Préparation abandonnée ; sélection libérée, documents conservés.
+    abandoned_notice: Cette préparation est abandonnée. Ses versions sont uniquement des archives de travail ; les bons peuvent figurer dans une nouvelle préparation.
+    privacy_notice: La permission de facturation est indépendante. Vous ne voyez jamais les préparations contenant les commandes d’un autre compte personnel.
+    pdf_notice: Document de travail uniquement, sans valeur de facture émise, ni numérotation fiscale, ni calcul de taxes validé. Chaque version remplace la précédente pour le travail en cours, sans créer une seconde facturation.
+    pdf_page: "Page <page> / <total> — BROUILLON — NON ÉMIS"
+    pdf_line: "%{quantity} %{unit} · prix unitaire %{price} · montant de ligne %{total}"
+    download_pdf: Télécharger le PDF brouillon complet
+    pdf_unsupported: Le PDF ne peut pas représenter certains caractères de ce document. Aucun texte n’a été remplacé silencieusement. La vue HTML reste disponible ; contactez le support.
+    redacted_source: Données personnelles du document source anonymisées selon sa règle de conservation.
+    states:
+      preparing: En préparation — aucune version générée
+      generated: Versions brouillons générées — non émises
+      abandoned: Préparation abandonnée
+    events:
+      prepare: Préparation créée
+      generate: Version brouillon générée
+      abandon: Abandon explicite

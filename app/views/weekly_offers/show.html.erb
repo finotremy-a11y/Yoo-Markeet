@@ -1,0 +1,18 @@
+<section class="mx-auto w-full max-w-5xl rounded-3xl bg-white p-6 shadow-sm sm:p-8">
+  <h1 class="font-serif text-3xl font-semibold"><%= @offer.title %></h1>
+  <p class="mt-2"><%= t("weekly_offers.statuses.#{@offer.status}") %></p>
+  <p class="mt-4 whitespace-pre-line"><%= @offer.body %></p>
+  <p class="mt-4"><%= t("weekly_offers.week_starts_on") %> : <%= l(@offer.week_starts_on) %></p>
+  <p><%= t("weekly_offers.orders_close_at") %> : <%= l(@offer.orders_close_at.in_time_zone("Paris"), format: :long) %></p>
+  <h2 class="mt-6 font-semibold"><%= t("weekly_offers.products") %></h2>
+  <p class="mt-3"><%= t("group_order_context.compose_notice") %></p>
+  <ul class="mt-3 grid gap-3 sm:grid-cols-2">
+    <% @items.each do |item| %>
+      <li class="rounded-2xl border p-4"><%= link_to item.fetch("name"), catalog_product_path(item.fetch("id")), class: "inline-flex min-h-11 items-center underline" %></li>
+    <% end %>
+  </ul>
+  <% if @items_pagy.pages > 1 %><nav aria-label="<%= t('weekly_offers.products') %>"><%== @items_pagy.series_nav %></nav><% end %>
+  <%= link_to t("weekly_offers.back"), group_weekly_offers_path(@group), class: "mt-6 inline-block underline" %>
+  <%= link_to t("group_order_context.deliveries"), group_group_deliveries_path(@group), class: "mt-6 inline-flex min-h-11 items-center underline" %>
+  <%= link_to t("cart.title"), carts_path, class: "mt-6 inline-flex min-h-11 items-center underline" %>
+</section>

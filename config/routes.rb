@@ -4,7 +4,23 @@ Rails.application.routes.draw do
   resource :account, only: %i[show update destroy]
   resources :order_notifications, only: :index
   resources :delivery_notes, only: :show
+  resources :groups, only: %i[index new create show update] do
+    resources :weekly_offers, only: %i[index show]
+    resources :group_deliveries, only: :index
+    resources :invitations, only: %i[create destroy], controller: :group_invitations
+    resources :memberships, only: :destroy, controller: :group_memberships do
+      post :leave, on: :collection
+      post :suspend, on: :member
+    end
+  end
+  resources :group_requests, only: %i[index new create]
+  get "group-invitations", to: "group_invitations#show", as: :show_group_invitation
+  post "group-invitations/accept", to: "group_invitations#accept", as: :accept_group_invitation
+  resources :invoice_drafts, only: %i[index show] do
+    resources :versions, only: :show, controller: :invoice_draft_versions
+  end
   resources :orders, only: %i[index show create] do
+    resources :group_delivery_responses, only: :create
     resource :cancellation_request, only: :create, controller: :order_cancellation_requests
     resources :price_proposals, only: [] do
       resource :decision, only: :create, controller: :order_price_proposal_decisions
@@ -14,9 +30,13 @@ Rails.application.routes.draw do
     end
   end
   resources :carts, only: %i[index show] do
+    resource :group_context, only: %i[edit update], controller: :group_cart_contexts
     resources :cart_items, only: %i[update destroy]
     resource :checkout, only: %i[new create]
     resource :professional_context, only: %i[edit update], controller: :professional_cart_contexts
+  end
+  resources :group_deliveries, only: %i[new create show] do
+    resources :proposals, only: %i[create destroy], controller: :group_delivery_proposals
   end
   resource :shop, only: %i[show create edit update] do
     post :close
@@ -85,10 +105,24 @@ Rails.application.routes.draw do
     resources :seller_document_requirements, only: %i[index create update]
   end
   namespace :seller do
+    resources :weekly_offers, only: %i[index show new create edit update] do
+      resource :preview, only: :show, controller: :weekly_offer_previews
+      resource :publication, only: :create, controller: :weekly_offer_publications
+      resource :closure, only: :create, controller: :weekly_offer_closures
+    end
+    resources :group_requests, only: %i[index] do
+      post :accept, on: :member
+      post :refuse, on: :member
+    end
     resources :professional_customers, only: %i[index new create show edit update] do
       resources :professional_contacts, only: %i[create update]
       resources :professional_addresses, only: %i[create update]
       resources :professional_customer_accesses, only: %i[create update]
+      resources :invoice_drafts, only: %i[new create]
+    end
+    resources :invoice_drafts, only: [] do
+      resources :versions, only: :create, controller: :invoice_draft_versions
+      resource :abandonment, only: :create, controller: :invoice_draft_abandonments
     end
     resources :orders, only: %i[index show] do
       resources :events, only: :create, controller: :order_events

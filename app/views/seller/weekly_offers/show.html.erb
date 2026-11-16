@@ -1,0 +1,25 @@
+<section class="mx-auto w-full max-w-5xl rounded-3xl bg-white p-6 shadow-sm sm:p-8">
+  <h1 class="font-serif text-3xl font-semibold"><%= @offer.title %></h1>
+  <p class="mt-2"><%= t("weekly_offers.statuses.#{@offer.status}") %></p>
+  <p class="mt-4 whitespace-pre-line"><%= @offer.body %></p>
+  <p class="mt-4"><%= t("weekly_offers.week_starts_on") %> : <%= l(@offer.week_starts_on) %></p>
+  <p><%= t("weekly_offers.orders_close_at") %> : <%= l(@offer.orders_close_at.in_time_zone("Paris"), format: :long) %></p>
+  <div class="mt-4 flex flex-wrap gap-3">
+    <% if @offer.draft? %>
+      <%= link_to t("weekly_offers.edit"), edit_seller_weekly_offer_path(@offer), class: "rounded-full border border-emerald-900 px-4 py-2" %>
+      <%= link_to t("weekly_offers.preview"), seller_weekly_offer_preview_path(@offer), class: "rounded-full bg-emerald-900 px-4 py-2 text-white" %>
+    <% elsif @offer.published? %>
+      <%= button_to t("weekly_offers.close"), seller_weekly_offer_closure_path(@offer), class: "rounded-full border border-emerald-900 px-4 py-2" %>
+    <% end %>
+  </div>
+  <h2 class="mt-6 font-semibold"><%= t("weekly_offers.products") %></h2>
+  <ul><% @items.each do |item| %><li><%= item.fetch("name") %></li><% end %></ul>
+  <% if @items_pagy.pages > 1 %><nav aria-label="<%= t('weekly_offers.products') %>"><%== @items_pagy.series_nav %></nav><% end %>
+  <h2 class="mt-6 font-semibold"><%= t("weekly_offers.groups") %></h2>
+  <ul><% @targets.each do |target| %><li><%= target.fetch("name") %></li><% end %></ul>
+  <% if @targets_pagy.pages > 1 %><nav aria-label="<%= t('weekly_offers.groups') %>"><%== @targets_pagy.series_nav %></nav><% end %>
+  <h2 class="mt-6 font-semibold"><%= t("weekly_offers.history") %></h2>
+  <ul><% @events.each do |event| %><li><%= l(event.occurred_at, format: :long) %> — <%= t("weekly_offers.actions.#{event.action}") %></li><% end %></ul>
+  <% if @events_pagy.pages > 1 %><nav aria-label="<%= t('weekly_offers.history') %>"><%== @events_pagy.series_nav %></nav><% end %>
+  <%= link_to t("weekly_offers.back"), seller_weekly_offers_path, class: "mt-6 inline-block underline" %>
+</section>

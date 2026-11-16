@@ -1,0 +1,46 @@
+<section class="mx-auto w-full max-w-3xl space-y-4 rounded-3xl bg-white p-4 shadow-sm sm:p-8">
+  <h1 class="font-serif text-3xl text-emerald-950"><%= t("group_deliveries.new") %></h1>
+  <p class="break-words"><%= @group.name %></p>
+  <p><%= t("group_deliveries.point_choice") %></p>
+  <%= link_to t("group_deliveries.manage_point"), group_path(@group), class: "inline-flex min-h-11 items-center underline" %>
+  <% if @group.fulfillment_point %>
+    <p class="break-words"><%= @group.fulfillment_point.name %> · <%= @group.fulfillment_point.location %></p>
+  <% end %>
+  <% if @offers.any? && @slots.any? %>
+    <%= form_with url: group_deliveries_path(group_id: @group.id), scope: :group_delivery, class: "space-y-5" do |form| %>
+      <fieldset class="space-y-2 rounded-2xl border p-4">
+        <legend class="font-semibold"><%= t("group_deliveries.offer") %></legend>
+        <% @offers.each do |offer| %>
+          <div class="flex min-h-11 items-start gap-3 break-words">
+            <%= form.radio_button :weekly_offer_id, offer.id, required: true, class: "mt-3" %>
+            <%= form.label :weekly_offer_id, value: offer.id, class: "py-2" do %>
+              <%= offer.title %> · <%= t("group_deliveries.closes", time: l(offer.orders_close_at.in_time_zone("Paris"), format: :short)) %>
+            <% end %>
+          </div>
+        <% end %>
+      </fieldset>
+      <fieldset class="space-y-2 rounded-2xl border p-4">
+        <legend class="font-semibold"><%= t("group_deliveries.slot") %></legend>
+        <% @slots.each do |slot| %>
+          <div class="flex min-h-11 items-start gap-3">
+            <%= form.radio_button :slot_id, slot.id, required: true, class: "mt-3" %>
+            <%= form.label :slot_id, value: slot.id, class: "break-words py-2" do %>
+              <%= slot.fulfillment_point.name %> · <%= l(slot.starts_at.in_time_zone("Paris"), format: :short) %> — <%= l(slot.ends_at.in_time_zone("Paris"), format: :short) %>
+            <% end %>
+          </div>
+        <% end %>
+      </fieldset>
+      <div>
+        <%= form.label :final_at, t("group_deliveries.final_at"), class: "block font-semibold" %>
+        <%= form.datetime_local_field :final_at, required: true, class: "mt-2 min-h-11 w-full min-w-0 rounded-xl border p-3" %>
+        <p class="mt-2 text-sm"><%= t("group_deliveries.time_hint") %></p>
+      </div>
+      <%= form.submit t("group_deliveries.confirm"), class: "min-h-11 w-full whitespace-normal rounded-full bg-emerald-900 px-5 py-2 text-white", data: { turbo_submits_with: t("group_deliveries.saving") } %>
+    <% end %>
+  <% else %>
+    <p role="status"><%= t("group_deliveries.no_options") %></p>
+  <% end %>
+  <% if @offers_pagy.pages > 1 %><nav aria-label="<%= t("group_deliveries.offer_pages") %>"><%== @offers_pagy.series_nav %></nav><% end %>
+  <% if @slots_pagy.pages > 1 %><nav aria-label="<%= t("group_deliveries.slot_pages") %>"><%== @slots_pagy.series_nav %></nav><% end %>
+  <%= link_to t("group_deliveries.back_group"), group_group_deliveries_path(@group), class: "inline-flex min-h-11 items-center underline" %>
+</section>

@@ -8,8 +8,14 @@ class CheckoutsController < ApplicationController
     ActsAsTenant.with_tenant(@cart.shop) do
       slots = policy_scope(FulfillmentSlot, policy_scope_class: AvailableFulfillmentSlotPolicy::Scope)
         .includes(:fulfillment_point).order(:starts_at, :id)
+      if @cart.group_delivery_id
+        GroupCartContext.snapshot!(@cart, Current.user)
+        slots = slots.where(id: @cart.group_delivery.current_version.fulfillment_slot_id)
+      end
       @pagy, @slots = pagy(:offset, slots)
     end
+  rescue OrderSubmission::Unavailable
+    redirect_to edit_cart_group_context_path(@cart), alert: t("checkout.unavailable")
   end
 
   def create

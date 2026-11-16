@@ -110,6 +110,21 @@ class RetentionPurge
     delete_before(RetentionPurgeLog, :ran_at, cutoff)
   end
 
+  def group_invitations(cutoff)
+    purged = 0
+    ActsAsTenant.without_tenant do
+      GroupInvitation.where(expires_at: ..cutoff).find_each(batch_size: BATCH_SIZE) do |invitation|
+        invitation.with_lock do
+          next unless invitation.expires_at <= cutoff
+
+          invitation.delete
+          purged += 1
+        end
+      end
+    end
+    [ purged, 0 ]
+  end
+
   def product_reports(cutoff)
     ActsAsTenant.without_tenant { delete_before(ProductReport, :closed_at, cutoff) }
   end
@@ -198,7 +213,8 @@ class RetentionPurge
         actor_ids = OrderEvent.where(order_id: candidate.id, shop_id: candidate.shop_id,
           action: %w[mark_paid correct_payment]).where.not(actor_id: nil).distinct.pluck(:actor_id)
         Order.transaction(requires_new: true) do
-          User.where(id: actor_ids).order(:id).lock.load
+          User.where(id: actor_ids).order(:id).lock("FOR NO KEY UPDATE").load
+          Shop.lock.find(candidate.shop_id)
           order = Order.lock.find(candidate.id)
           next if order.anonymized_at? || !Order::TERMINAL_STATUSES.include?(order.status)
 
@@ -246,6 +262,7 @@ class RetentionPurge
 
   private
     def anonymize_order(order)
+      GroupDeliveryResponse.where(shop_id: order.shop_id, order_id: order.id).update_all(order_id: nil, buyer_id: nil)
       order.order_events.where(action: %w[mark_paid correct_payment]).find_each do |event|
         OrderPaymentRecord.capture!(event)
       end
@@ -275,6 +292,7 @@ class RetentionPurge
         snapshot = note.snapshot.slice("items", "subtotal_cents", "fee_cents", "total_cents")
         DeliveryNote.where(id: note.id, shop_id: order.shop_id).update_all(
           snapshot: snapshot, professional_customer_id: nil, anonymized_at: @at)
+        InvoiceDraftVersion.redact_source!(note: note, at: @at)
       end
       RetentionHold.where(record_type: "Order", record_id: order.id).where.not(released_at: nil)
         .update_all(placed_by_id: nil, reason: RetentionHold::REDACTED_REASON)
@@ -291,6 +309,7 @@ class RetentionPurge
       fulfillment["point"] = order.confirmed_fulfillment.fetch("point").slice("mode").merge("name" => nil, "location" => nil) if fulfillment
       Order.where(id: order.id, shop_id: order.shop_id).update_all(
         user_id: nil, fulfillment_slot_id: nil, professional_customer_id: nil, submission_key: nil, summary_digest: nil,
+        group_id: nil, weekly_offer_id: nil, group_delivery_id: nil, group_delivery_version_id: nil,
         summary: summary, confirmed_fulfillment: fulfillment, anonymized_at: @at
       )
     end

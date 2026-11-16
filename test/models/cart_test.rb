@@ -1,5 +1,39 @@
 require "test_helper"
 
+# == Schema Information
+#
+# Table name: carts
+#
+#  id                       :bigint           not null, primary key
+#  created_at               :datetime         not null
+#  updated_at               :datetime         not null
+#  billing_contact_id       :bigint
+#  delivery_contact_id      :bigint
+#  ordering_contact_id      :bigint
+#  professional_customer_id :bigint
+#  shop_id                  :bigint           not null
+#  user_id                  :bigint           not null
+#
+# Indexes
+#
+#  index_carts_on_billing_contact_id        (billing_contact_id)
+#  index_carts_on_delivery_contact_id       (delivery_contact_id)
+#  index_carts_on_id_and_shop_id            (id,shop_id) UNIQUE
+#  index_carts_on_ordering_contact_id       (ordering_contact_id)
+#  index_carts_on_professional_customer_id  (professional_customer_id)
+#  index_carts_on_shop_id                   (shop_id)
+#  index_carts_on_shop_id_and_user_id       (shop_id,user_id) UNIQUE
+#  index_carts_on_user_id                   (user_id)
+#
+# Foreign Keys
+#
+#  fk_rails_...  ([billing_contact_id, shop_id, professional_customer_id] => professional_contacts[id, shop_id, professional_customer_id])
+#  fk_rails_...  ([delivery_contact_id, shop_id, professional_customer_id] => professional_contacts[id, shop_id, professional_customer_id])
+#  fk_rails_...  ([ordering_contact_id, shop_id, professional_customer_id] => professional_contacts[id, shop_id, professional_customer_id])
+#  fk_rails_...  ([professional_customer_id, shop_id] => professional_customers[id, shop_id])
+#  fk_rails_...  (shop_id => shops.id)
+#  fk_rails_...  (user_id => users.id)
+#
 class CartTest < ActiveSupport::TestCase
   setup do
     @shops = [ users(:one), users(:two) ].map do |seller|

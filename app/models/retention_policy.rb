@@ -1,12 +1,13 @@
 # Central read access to config/retention.yml (MATRICE_CONSERVATION.md).
 class RetentionPolicy
-  Rule = Data.define(:category, :matrix_line, :duration_months, :status, :deferred_to_block) do
+  Rule = Data.define(:category, :matrix_line, :duration_months, :duration_days, :duration_hours, :status, :deferred_to_block) do
     def active? = status == "active"
 
     def cutoff(at)
-      raise ArgumentError, "#{category} has no month-based duration" unless duration_months
+      return at - duration_months.months if duration_months
+      return at - duration_days.days if duration_days
 
-      at - duration_months.months
+      raise ArgumentError, "#{category} has no configured duration"
     end
   end
 
@@ -17,6 +18,8 @@ class RetentionPolicy
           category: category.to_s,
           matrix_line: attributes.fetch(:matrix_line),
           duration_months: attributes[:duration_months],
+          duration_days: attributes[:duration_days],
+          duration_hours: attributes[:duration_hours],
           status: attributes.fetch(:status),
           deferred_to_block: attributes[:deferred_to_block]
         )

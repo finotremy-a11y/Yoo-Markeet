@@ -1,0 +1,11 @@
+<section class="mx-auto w-full max-w-3xl rounded-3xl bg-white p-6 shadow-sm sm:p-8">
+  <h1 class="font-serif text-3xl font-semibold text-emerald-950"><%= t("groups.request_title") %></h1>
+  <%= form_with model: @request, class: "mt-6 space-y-4" do |form| %>
+    <div><%= form.label :shop_id, t("groups.shop") %><%= form.collection_select :shop_id, @shops, :id, :name, {}, required: true, class: "mt-1 w-full rounded-lg border-slate-300" %></div>
+    <div><%= form.label :group_name, t("groups.request_group_name") %><%= form.text_field :group_name, required: true, maxlength: 200, class: "mt-1 w-full rounded-lg border-slate-300" %></div>
+    <div><%= form.label :representative_name, t("groups.representative_name") %><%= form.text_field :representative_name, required: true, class: "mt-1 w-full rounded-lg border-slate-300" %></div>
+    <div><%= form.label :representative_role, t("groups.representative_role") %><%= form.text_field :representative_role, required: true, class: "mt-1 w-full rounded-lg border-slate-300" %></div>
+    <%= form.submit t("groups.submit_request"), class: "min-h-11 rounded-full bg-emerald-900 px-5 py-2 font-semibold text-white" %>
+  <% end %>
+  <% if @shops_pagy.pages > 1 %><nav aria-label="<%= t("pagination.label") %>" class="mt-6"><%== @shops_pagy.series_nav %></nav><% end %>
+</section>

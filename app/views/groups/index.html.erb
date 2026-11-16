@@ -1,0 +1,25 @@
+<section class="mx-auto w-full max-w-5xl rounded-3xl bg-white p-6 shadow-sm sm:p-8">
+  <h1 class="font-serif text-3xl font-semibold text-emerald-950"><%= t("groups.title") %></h1>
+  <div class="mt-4 flex flex-wrap gap-3">
+    <% if Current.user.seller? %>
+      <%= link_to t("groups.new"), new_group_path, class: "inline-flex min-h-11 items-center rounded-full bg-emerald-900 px-5 py-2 font-semibold text-white" %>
+      <%= link_to t("groups.requests"), seller_group_requests_path, class: "inline-flex min-h-11 items-center rounded-full border border-emerald-900 px-5 py-2 font-semibold text-emerald-900" %>
+    <% else %>
+      <%= link_to t("groups.new_request"), new_group_request_path, class: "inline-flex min-h-11 items-center rounded-full bg-emerald-900 px-5 py-2 font-semibold text-white" %>
+      <%= link_to t("groups.track_requests"), group_requests_path, class: "inline-flex min-h-11 items-center rounded-full border border-emerald-900 px-5 py-2 font-semibold text-emerald-900" %>
+    <% end %>
+  </div>
+  <% if @groups.any? %>
+    <div class="mt-6 grid gap-4 sm:grid-cols-2">
+      <% @groups.each do |group| %>
+        <article class="rounded-2xl border border-slate-200 p-4">
+          <h2 class="font-serif text-xl"><%= link_to group.name, group_path(group), class: "underline" %></h2>
+          <p class="mt-2 text-slate-700"><%= t("groups.statuses.#{group.status}") %></p>
+        </article>
+      <% end %>
+    </div>
+    <% if @pagy.pages > 1 %><nav aria-label="<%= t("pagination.label") %>" class="mt-6"><%== @pagy.series_nav %></nav><% end %>
+  <% else %>
+    <p class="mt-6 text-slate-700"><%= t("groups.empty") %></p>
+  <% end %>
+</section>

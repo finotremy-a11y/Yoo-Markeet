@@ -1,0 +1,25 @@
+<section class="mx-auto w-full max-w-3xl space-y-4 rounded-3xl bg-white p-4 shadow-sm sm:p-8">
+  <h1 class="font-serif text-3xl text-emerald-950"><%= t("group_deliveries.cart_title") %></h1>
+  <p><%= t("group_deliveries.explicit_choice") %></p>
+  <p class="rounded-2xl bg-emerald-50 p-4"><%= t("group_deliveries.pricing") %></p>
+  <p><%= t("group_deliveries.professional") %></p>
+  <p><%= @cart.group_delivery_id ? t("group_deliveries.selected", number: @cart.group_delivery_id) : t("group_deliveries.individual_selected") %></p>
+  <%= button_to t("group_deliveries.clear"), cart_group_context_path(@cart), method: :patch,
+    params: { group_context: { group_delivery_id: "" } }, class: "min-h-11 rounded-full border px-5 py-2" %>
+  <% @deliveries.each do |delivery| %>
+    <article class="space-y-2 break-words rounded-2xl border p-4">
+      <h2 class="font-serif text-xl"><%= delivery.group.name %> · <%= delivery.weekly_offer.title %></h2>
+      <p><%= t("group_deliveries.closes", time: l(delivery.weekly_offer.orders_close_at.in_time_zone("Paris"), format: :short)) %></p>
+      <p><%= delivery.current_version.fulfillment.dig("point", "name") %> · <%= delivery.current_version.fulfillment.dig("point", "location") %></p>
+      <p><%= t("group_deliveries.slot_range",
+        start: l(Time.iso8601(delivery.current_version.fulfillment.fetch("slot").fetch("starts_at")).in_time_zone("Paris"), format: :short),
+        finish: l(Time.iso8601(delivery.current_version.fulfillment.fetch("slot").fetch("ends_at")).in_time_zone("Paris"), format: :short)) %></p>
+      <p><%= t("group_deliveries.final_time", time: l(delivery.current_version.final_fulfillment_at.in_time_zone("Paris"), format: :short)) %></p>
+      <%= button_to t("group_deliveries.choose", number: delivery.id), cart_group_context_path(@cart), method: :patch,
+        params: { group_context: { group_delivery_id: delivery.id } }, class: "min-h-11 rounded-full bg-emerald-900 px-5 py-2 text-white" %>
+    </article>
+  <% end %>
+  <% if @deliveries.empty? %><p><%= t("group_deliveries.cart_empty") %></p><% end %>
+  <% if @pagy.pages > 1 %><nav aria-label="<%= t("pagination.label") %>"><%== @pagy.series_nav %></nav><% end %>
+  <%= link_to t("cart.view"), cart_path(@cart), class: "inline-flex min-h-11 items-center underline" %>
+</section>

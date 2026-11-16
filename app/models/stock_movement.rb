@@ -9,7 +9,7 @@
 #  reason               :string           not null
 #  created_at           :datetime         not null
 #  updated_at           :datetime         not null
-#  actor_id             :bigint           not null
+#  actor_id             :bigint
 #  product_id           :bigint           not null
 #  product_inventory_id :bigint           not null
 #  shop_id              :bigint           not null

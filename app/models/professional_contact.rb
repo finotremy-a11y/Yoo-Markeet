@@ -1,3 +1,30 @@
+# == Schema Information
+#
+# Table name: professional_contacts
+#
+#  id                       :bigint           not null, primary key
+#  archived_at              :datetime
+#  email_address            :string           not null
+#  functions                :string           default([]), not null, is an Array
+#  name                     :string           not null
+#  phone                    :string
+#  created_at               :datetime         not null
+#  updated_at               :datetime         not null
+#  professional_customer_id :bigint           not null
+#  shop_id                  :bigint           not null
+#
+# Indexes
+#
+#  idx_on_professional_customer_id_archived_at_1fb02218cb   (professional_customer_id,archived_at)
+#  index_professional_contacts_identity                     (id,shop_id,professional_customer_id) UNIQUE
+#  index_professional_contacts_on_professional_customer_id  (professional_customer_id)
+#  index_professional_contacts_on_shop_id                   (shop_id)
+#
+# Foreign Keys
+#
+#  fk_rails_...  ([professional_customer_id, shop_id] => professional_customers[id, shop_id])
+#  fk_rails_...  (shop_id => shops.id)
+#
 class ProfessionalContact < ApplicationRecord
   include ProfessionalRecord
 

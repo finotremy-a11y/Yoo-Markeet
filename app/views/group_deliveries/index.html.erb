@@ -1,0 +1,20 @@
+<section class="mx-auto w-full max-w-4xl space-y-4 rounded-3xl bg-white p-4 shadow-sm sm:p-8">
+  <h1 class="break-words font-serif text-3xl text-emerald-950"><%= t("group_deliveries.index", group: @group.name) %></h1>
+  <p><%= t("group_deliveries.privacy") %></p>
+  <% if policy(GroupDelivery.new(shop: @group.shop, group: @group)).create? %>
+    <%= link_to t("group_deliveries.new"), new_group_delivery_path(group_id: @group.id), class: "inline-flex min-h-11 items-center rounded-full bg-emerald-900 px-5 py-2 text-white" %>
+  <% end %>
+  <% @deliveries.each do |delivery| %>
+    <article class="space-y-2 break-words rounded-2xl border border-slate-200 p-4">
+      <h2 class="font-serif text-xl"><%= link_to delivery.weekly_offer.title, group_delivery_path(delivery), class: "inline-flex min-h-11 items-center underline" %></h2>
+      <p><%= t("group_deliveries.statuses.#{delivery.status}") %></p>
+      <% if delivery.current_version %>
+        <p><%= delivery.current_version.fulfillment.dig("point", "name") %></p>
+        <p><%= t("group_deliveries.final_time", time: l(delivery.current_version.final_fulfillment_at.in_time_zone("Paris"), format: :short)) %></p>
+      <% end %>
+    </article>
+  <% end %>
+  <% if @deliveries.empty? %><p><%= t("group_deliveries.empty") %></p><% end %>
+  <% if @pagy.pages > 1 %><nav aria-label="<%= t("pagination.label") %>"><%== @pagy.series_nav %></nav><% end %>
+  <%= link_to t("group_deliveries.back_group"), group_path(@group), class: "inline-flex min-h-11 items-center underline" %>
+</section>
