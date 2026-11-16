@@ -1,0 +1,18 @@
+<section class="mx-auto w-full max-w-3xl rounded-3xl bg-white p-6 shadow-sm sm:p-8">
+  <h1 class="font-serif text-3xl font-semibold text-emerald-950"><%= t("checkout.choose") %></h1>
+  <p class="mt-3"><%= t("checkout.choose_notice") %></p>
+  <% if @slots.empty? %><p class="mt-4"><%= t("checkout.no_slots") %></p><% end %>
+  <div class="mt-4 space-y-3">
+    <% @slots.each do |slot| %>
+      <article class="rounded-2xl border border-slate-200 p-4">
+        <h2 class="font-semibold"><%= t("fulfillment.modes.#{slot.fulfillment_point.mode}") %> · <%= slot.fulfillment_point.name %></h2>
+        <p class="whitespace-pre-line"><%= slot.fulfillment_point.location %></p>
+        <p class="whitespace-pre-line"><%= slot.fulfillment_point.instructions %></p>
+        <p><%= l(slot.starts_at.in_time_zone("Paris"), format: :short) %> – <%= l(slot.ends_at.in_time_zone("Paris"), format: :short) %></p>
+        <p><%= t("fulfillment.fee_display", amount: Money.new(slot.fulfillment_point.fee_cents, "EUR").format) %></p>
+        <%= button_to t("checkout.select"), cart_checkout_path(@cart), params: { slot_id: slot.id }, form: { data: { turbo: false } }, class: "mt-3 min-h-11 rounded-full border border-emerald-900 px-5 py-2 font-semibold" %>
+      </article>
+    <% end %>
+  </div>
+  <% if @pagy.pages > 1 %><nav aria-label="<%= t("pagination.label") %>" class="mt-6"><%== @pagy.series_nav %></nav><% end %>
+</section>

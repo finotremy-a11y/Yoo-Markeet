@@ -1,0 +1,21 @@
+<section class="mx-auto w-full max-w-4xl rounded-3xl bg-white p-6 shadow-sm sm:p-8">
+  <h1 class="font-serif text-3xl font-semibold text-emerald-950"><%= t("moderation.title") %></h1>
+  <% unless @products %>
+    <%= form_with url: access_queue_admin_products_path, class: "mt-6 space-y-3" do |form| %>
+      <%= form.label :access_reason, t("reviews.access_reason"), class: "block font-medium" %>
+      <%= form.text_field :access_reason, required: true, maxlength: 500, class: "w-full rounded-xl border p-3" %>
+      <%= form.submit t("reviews.open_queue"), class: "min-h-11 rounded-full bg-emerald-900 px-5 py-2 font-semibold text-white" %>
+    <% end %>
+  <% else %>
+  <div class="mt-6 grid gap-4">
+    <% @products.each do |product| %>
+      <article class="rounded-2xl border border-slate-200 p-4">
+        <h2 class="font-serif text-xl"><%= product.name %></h2>
+        <p><%= product.shop.name %></p>
+        <%= link_to t("moderation.review"), admin_product_path(product), class: "font-semibold text-emerald-900 underline" %>
+      </article>
+    <% end %>
+  </div>
+  <% if @pagy.pages > 1 %><nav aria-label="<%= t("pagination.label") %>" class="mt-6"><%== @pagy.series_nav %></nav><% end %>
+  <% end %>
+</section>

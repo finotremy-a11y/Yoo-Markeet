@@ -1,0 +1,10 @@
+<%= form_with url: catalog_local_search_path, method: :post, data: { turbo: false, controller: "geolocation", action: "submit->geolocation#search", geolocation_failure_value: t("local_search.gps_failure") }, class: "space-y-3" do |form| %>
+  <%= form.hidden_field :mode, value: "gps" %>
+  <%= form.hidden_field :page, value: local_assigns[:page] || 1 %>
+  <%= form.hidden_field :latitude, value: "", data: { geolocation_target: "latitude" } %>
+  <%= form.hidden_field :longitude, value: "", data: { geolocation_target: "longitude" } %>
+  <%= form.label :radius, t("local_search.radius"), class: "block font-medium" %>
+  <%= form.number_field :radius, min: 1, max: 500, required: true, value: @radius || 25, class: "rounded-xl border p-3" %>
+  <p role="alert" data-geolocation-target="error" class="text-red-800"></p>
+  <%= form.submit local_assigns[:button_text] || t("local_search.use_gps"), class: "min-h-11 rounded-full border border-emerald-900 px-5 py-2 font-semibold text-emerald-900" %>
+<% end %>

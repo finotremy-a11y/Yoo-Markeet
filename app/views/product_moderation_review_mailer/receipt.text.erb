@@ -1,0 +1,3 @@
+<%= t("mailers.product_review.receipt_body", reference: @review.reference, product: @review.product.name) %>
+
+<%= seller_moderation_review_url(@review) %>

@@ -1,0 +1,7 @@
+<section class="mx-auto max-w-3xl space-y-5 rounded-xl bg-white p-6 shadow-sm sm:p-10">
+  <h1 class="text-3xl font-bold tracking-tight sm:text-4xl"><%= t("home.title") %></h1>
+  <p class="max-w-prose text-lg text-slate-700"><%= t("home.description") %></p>
+  <% unless @signed_in %>
+    <%= link_to t("navigation.sign_in"), new_session_path, class: "inline-flex min-h-11 items-center rounded-md bg-blue-700 px-5 py-2 font-semibold text-white hover:bg-blue-800" %>
+  <% end %>
+</section>

@@ -1,0 +1,14 @@
+<% content_for :title, t("account_assistance.title") %>
+<section class="mx-auto w-full max-w-xl rounded-3xl bg-white p-6 shadow-sm sm:p-8">
+  <h1 class="font-serif text-3xl font-semibold text-emerald-950"><%= t("account_assistance.title") %></h1>
+  <p class="mt-3 text-slate-700"><%= t("account_assistance.introduction") %></p>
+  <p class="mt-3 rounded-2xl bg-amber-50 p-4 text-amber-950"><%= t("account_assistance.safety_notice") %></p>
+
+  <%= form_with url: account_assistance_request_path, class: "mt-6 space-y-5" do |form| %>
+    <div>
+      <%= form.label :contact_email, t("account_assistance.contact_email"), class: "block font-medium" %>
+      <%= form.email_field :contact_email, required: true, autofocus: true, autocomplete: "email", maxlength: 254, class: "mt-2 block w-full rounded-2xl border border-slate-300 px-4 py-3 focus:outline-2 focus:outline-emerald-800" %>
+    </div>
+    <%= form.submit t("account_assistance.submit"), class: "min-h-11 rounded-full bg-emerald-900 px-5 py-2 font-semibold text-white hover:bg-emerald-800" %>
+  <% end %>
+</section>

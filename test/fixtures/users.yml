@@ -1,0 +1,52 @@
+# == Schema Information
+#
+# Table name: users
+#
+#  id                                  :bigint           not null, primary key
+#  account_closed_at                   :datetime
+#  email_address                       :string           not null
+#  email_change_token_digest           :string
+#  email_change_token_expires_at       :datetime
+#  email_verification_token_digest     :string
+#  email_verification_token_expires_at :datetime
+#  email_verified_at                   :datetime
+#  password_digest                     :string           not null
+#  pending_email_address               :string
+#  pending_secondary_email_address     :string
+#  platform_admin                      :boolean          default(FALSE), not null
+#  promotional_consent_at              :datetime
+#  promotional_emails_enabled          :boolean          default(FALSE), not null
+#  secondary_email_address             :string
+#  secondary_email_token_digest        :string
+#  secondary_email_token_expires_at    :datetime
+#  secondary_email_verified_at         :datetime
+#  seller                              :boolean          default(FALSE), not null
+#  service_email_notifications         :boolean          default(TRUE), not null
+#  unverified_account_expires_at       :datetime
+#  webauthn_user_handle                :string
+#  created_at                          :datetime         not null
+#  updated_at                          :datetime         not null
+#
+# Indexes
+#
+#  index_users_on_email_address                    (email_address) UNIQUE
+#  index_users_on_email_change_token_digest        (email_change_token_digest) UNIQUE WHERE (email_change_token_digest IS NOT NULL)
+#  index_users_on_email_verification_token_digest  (email_verification_token_digest) UNIQUE WHERE (email_verification_token_digest IS NOT NULL)
+#  index_users_on_pending_email_address            (pending_email_address) UNIQUE WHERE (pending_email_address IS NOT NULL)
+#  index_users_on_platform_admin                   (platform_admin) UNIQUE WHERE (platform_admin = true)
+#  index_users_on_secondary_email_token_digest     (secondary_email_token_digest) UNIQUE WHERE (secondary_email_token_digest IS NOT NULL)
+#  index_users_on_seller                           (seller)
+#  index_users_on_unverified_account_expires_at    (unverified_account_expires_at)
+#  index_users_on_webauthn_user_handle             (webauthn_user_handle) UNIQUE WHERE (webauthn_user_handle IS NOT NULL)
+#
+<% password_digest = BCrypt::Password.create("password") %>
+
+one:
+  email_address: one@example.com
+  password_digest: <%= password_digest %>
+  email_verified_at: <%= Time.current %>
+
+two:
+  email_address: two@example.com
+  password_digest: <%= password_digest %>
+  email_verified_at: <%= Time.current %>

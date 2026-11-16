@@ -1,0 +1,32 @@
+<section class="mx-auto w-full max-w-3xl rounded-3xl bg-white p-6 shadow-sm sm:p-8">
+  <h1 class="font-serif text-3xl font-semibold text-emerald-950"><%= @shop.name %></h1>
+  <p class="mt-3 text-slate-700"><%= t("shops.introduction") %></p>
+  <dl class="mt-6 space-y-4">
+    <% %i[description contact_email contact_phone address_line_1 address_line_2 postal_code city].each do |field| %>
+      <% if @shop.public_send(field).present? %>
+        <div><dt class="font-semibold"><%= t("shops.#{field}") %></dt><dd class="whitespace-pre-line text-slate-700"><%= @shop.public_send(field) %></dd></div>
+      <% end %>
+    <% end %>
+  </dl>
+  <% if @shop.closed_at? %>
+    <p class="mt-6 rounded-xl bg-amber-50 p-4"><%= t("shops.closed") %></p>
+  <% else %>
+    <h2 class="mt-8 font-serif text-2xl"><%= t("shop_media.shop_title") %></h2>
+    <%= render "seller/shop_media/form", media: @shop_media, product: nil %>
+    <%= link_to t("shops.edit"), edit_shop_path, class: "mt-6 inline-flex min-h-11 items-center rounded-full bg-emerald-900 px-5 py-2 font-semibold text-white" %>
+    <%= link_to t("products.manage"), seller_products_path, class: "mt-6 inline-flex min-h-11 items-center rounded-full border border-emerald-900 px-5 py-2 font-semibold text-emerald-900" %>
+    <%= link_to t("fulfillment.manage"), seller_fulfillment_points_path, class: "mt-6 inline-flex min-h-11 items-center rounded-full border border-emerald-900 px-5 py-2 font-semibold text-emerald-900" %>
+    <%= link_to t("professionals.title"), seller_professional_customers_path, class: "mt-6 inline-flex min-h-11 items-center rounded-full border border-emerald-900 px-5 py-2 font-semibold text-emerald-900" %>
+    <%= link_to t("discovery.manage_posts"), seller_posts_path, class: "mt-6 inline-flex min-h-11 items-center rounded-full border border-emerald-900 px-5 py-2 font-semibold text-emerald-900" %>
+    <div class="mt-8 rounded-xl border border-orange-200 p-4">
+      <h2 class="font-semibold"><%= t("shops.close_title") %></h2>
+      <p class="mt-2 text-sm"><%= t("shops.close_description") %></p>
+      <%= form_with url: close_shop_path, class: "mt-3 space-y-3", data: { turbo_confirm: t("shops.close_confirmation") } do |form| %>
+        <%= form.label :current_password, t("accounts.current_password"), class: "block font-medium" %>
+        <%= form.password_field :current_password, required: true, autocomplete: "current-password", maxlength: 72, class: "block w-full rounded-xl border border-slate-300 px-4 py-3" %>
+        <%= form.submit t("shops.close_title"), class: "min-h-11 rounded-full bg-orange-800 px-5 py-2 font-semibold text-white" %>
+      <% end %>
+    </div>
+  <% end %>
+  <%= link_to t("orders.received"), seller_orders_path, class: "mt-6 inline-flex min-h-11 items-center rounded-full border border-emerald-900 px-5 py-2 font-semibold text-emerald-900" %>
+</section>

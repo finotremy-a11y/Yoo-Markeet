@@ -1,0 +1,197 @@
+class OrderSubmission
+  class Changed < StandardError; end
+  class Unavailable < StandardError; end
+  class InvalidConfirmation < StandardError; end
+
+  PURPOSE = "individual-order-summary-v1".freeze
+
+  def self.prepare!(actor:, cart_id:, slot_id:)
+    new(actor).prepare!(cart_id, slot_id)
+  end
+
+  def self.call(actor:, accepted_token:)
+    new(actor).submit!(accepted_token)
+  end
+
+  def self.review!(actor:, cart_id:, slot_id:, token:)
+    new(actor).review!(cart_id, slot_id, token)
+  end
+
+  def initialize(actor)
+    @actor = actor
+  end
+
+  def prepare!(cart_id, slot_id)
+    Order.transaction do
+      authorize!
+      summary, = locked_summary(cart_id, slot_id)
+      payload = { "key" => SecureRandom.uuid, "summary" => summary }
+      { summary: summary, token: verifier.generate(payload, purpose: PURPOSE) }
+    end
+  end
+
+  def submit!(token)
+    raise InvalidConfirmation unless token.is_a?(String) && token.present?
+
+    payload = verifier.verified(token, purpose: PURPOSE)
+    raise InvalidConfirmation unless payload.is_a?(Hash) && payload["key"].is_a?(String) && payload["summary"].is_a?(Hash)
+
+    accepted = payload.fetch("summary")
+    digest = Digest::SHA256.hexdigest(token)
+    Order.transaction(requires_new: true) do
+      authorize!
+      unless accepted["user_id"] == @actor.id && accepted["shop_id"] == ActsAsTenant.current_tenant.id
+        raise Pundit::NotAuthorizedError
+      end
+
+      existing = Order.find_by(user_id: @actor.id, submission_key: payload.fetch("key"))
+      if existing
+        raise InvalidConfirmation unless ActiveSupport::SecurityUtils.secure_compare(existing.summary_digest, digest)
+
+        next existing
+      end
+
+      summary, slot, cart, products = locked_summary(accepted["cart_id"], accepted["slot_id"])
+      raise Changed unless summary == accepted
+      inventories = ProductInventory.where(product_id: products.keys).order(:product_id).lock.index_by(&:product_id)
+      summary.fetch("items").each do |data|
+        inventory = inventories[data.fetch("product_id")]
+        raise Unavailable unless inventory && inventory.available_quantity >= BigDecimal(data.fetch("quantity"))
+      end
+      raise Unavailable unless slot.active? && slot.fulfillment_point.active? && slot.closes_at > Time.current
+      occupied = Order.occupying_slot.where(fulfillment_slot_id: slot.id).count + slot.anonymized_occupancy_count
+      raise Unavailable if occupied >= slot.capacity
+
+      order = Order.create!(
+        user: @actor, fulfillment_slot: slot, submission_key: payload.fetch("key"),
+        summary_digest: digest, summary: summary, subtotal_cents: summary.fetch("subtotal_cents"),
+        professional_customer_id: cart.professional_customer_id,
+        fee_cents: summary.fetch("fee_cents"), total_cents: summary.fetch("total_cents")
+      )
+      summary.fetch("items").each do |data|
+        product = products.fetch(data.fetch("product_id"))
+        item = order.order_items.create!(
+          shop: order.shop, product: product, quantity: data.fetch("quantity"),
+          product_name: data.fetch("name"), unit_code: data.fetch("unit_code"),
+          minimum_quantity: data.fetch("minimum_quantity"), quantity_step: data.fetch("quantity_step"),
+          unit_price_cents: data.fetch("unit_price_cents"), line_total_cents: data.fetch("line_total_cents"),
+          price_rule: data.fetch("price_rule")
+        )
+        item.update!(stock_reservation: reserve_line!(item, inventories.fetch(item.product_id)))
+      end
+      order.order_events.create!(
+        shop: order.shop, actor: @actor, session_id: Current.session.id, actor_role: "buyer",
+        action: "submit", from_status: nil, to_status: "submitted", operation: {}
+      )
+      cart.cart_items.delete_all
+      order
+    end
+  end
+
+  def review!(cart_id, slot_id, token)
+    raise InvalidConfirmation unless token.is_a?(String) && token.present?
+
+    payload = verifier.verified(token, purpose: PURPOSE)
+    raise InvalidConfirmation unless payload.is_a?(Hash) && payload["summary"].is_a?(Hash)
+
+    accepted = payload.fetch("summary")
+    Order.transaction do
+      authorize!
+      unless accepted["user_id"] == @actor.id && accepted["shop_id"] == ActsAsTenant.current_tenant.id &&
+          accepted["cart_id"].to_s == cart_id.to_s && accepted["slot_id"].to_s == slot_id.to_s
+        raise InvalidConfirmation
+      end
+      summary, = locked_summary(cart_id, slot_id)
+      raise Changed unless summary == accepted
+
+      { summary: summary, token: token }
+    end
+  end
+
+  private
+    def authorize!
+      tenant = ActsAsTenant.current_tenant
+      raise Pundit::NotAuthorizedError unless @actor&.id && tenant && Current.session&.user_id == @actor.id
+
+      @actor = User.lock.find(@actor.id)
+      session = Session.lock.find_by(id: Current.session.id, user_id: @actor.id)
+      now = Time.current
+      expired = !session || if @actor.platform_admin?
+        session.created_at <= now - Session::ADMIN_MAX_AGE ||
+          (session.last_activity_at || session.created_at) <= now - Session::ADMIN_IDLE_TIMEOUT ||
+          session.mfa_verified_at.nil?
+                            else
+        session.created_at <= now - Session::ORDINARY_MAX_AGE
+                            end
+      raise Pundit::NotAuthorizedError if expired || !@actor.may_perform?(:order)
+    end
+
+    def locked_summary(cart_id, slot_id)
+      shop = Shop.lock.find(ActsAsTenant.current_tenant.id)
+      raise Unavailable if shop.closed_at?
+
+      cart = Cart.lock.find_by(id: cart_id, user_id: @actor.id)
+      raise Pundit::NotAuthorizedError unless cart
+
+      professional = ProfessionalCartContext.snapshot!(cart, @actor)
+      slot = FulfillmentSlot.lock.find_by(id: slot_id)
+      raise Unavailable unless slot
+
+      point = FulfillmentPoint.lock.find_by(id: slot.fulfillment_point_id)
+      raise Unavailable unless point&.active? && slot.active? && slot.closes_at > Time.current
+      slot.fulfillment_point = point
+      cart_items = cart.cart_items.order(:product_id).lock.to_a
+      raise Unavailable if cart_items.empty?
+
+      products = Product.where(id: cart_items.map(&:product_id)).order(:id).lock.index_by(&:id)
+      items = cart_items.map do |cart_item|
+        product = products[cart_item.product_id]
+        raise Unavailable unless product&.sellable? && product.order_quantity_valid?(cart_item.quantity)
+
+        rule = product.price_for(customer_type: professional ? "professional" : "individual", quantity: cart_item.quantity)
+        raise Unavailable unless rule
+
+        {
+          "product_id" => product.id, "name" => product.name, "quantity" => cart_item.quantity.to_s("F"),
+          "unit_code" => product.unit_code, "minimum_quantity" => product.minimum_quantity.to_s("F"),
+          "quantity_step" => product.quantity_step.to_s("F"), "unit_price_cents" => rule.price_cents,
+          "line_total_cents" => ProductPricing.line_total_cents(price_cents: rule.price_cents, quantity: cart_item.quantity),
+          "price_rule" => {
+            "id" => rule.id, "customer_type" => rule.customer_type,
+            "minimum_quantity" => rule.minimum_quantity&.to_s("F"), "price_cents" => rule.price_cents
+          }
+        }
+      end
+      subtotal = items.sum { |item| item.fetch("line_total_cents") }
+      summary = {
+        "user_id" => @actor.id, "shop_id" => shop.id, "cart_id" => cart.id, "slot_id" => slot.id,
+        "point" => { "id" => point.id, "mode" => point.mode, "name" => point.name, "location" => point.location,
+          "instructions" => point.instructions },
+        "slot" => {
+          "starts_at" => slot.starts_at.iso8601(6), "ends_at" => slot.ends_at.iso8601(6),
+          "closes_at" => slot.closes_at.iso8601(6), "capacity" => slot.capacity
+        },
+        "items" => items, "subtotal_cents" => subtotal, "fee_cents" => point.fee_cents,
+        "total_cents" => subtotal + point.fee_cents
+      }
+      summary["professional"] = professional if professional
+      [ summary, slot, cart, products ]
+    end
+
+    def reserve_line!(item, inventory)
+      inventory.update!(reserved_quantity: inventory.reserved_quantity + item.quantity)
+      reservation = inventory.stock_reservations.create!(
+        shop: item.shop, product: item.product, actor: @actor,
+        idempotency_key: "order:#{item.order_id}:line:#{item.id}", quantity: item.quantity, status: "reserved"
+      )
+      inventory.stock_movements.create!(
+        shop: item.shop, product: item.product, stock_reservation: reservation, actor: @actor,
+        movement_type: "reservation", quantity: item.quantity, on_hand_delta: 0, reason: "Stock reserved"
+      )
+      reservation
+    end
+
+    def verifier
+      Rails.application.message_verifier(PURPOSE)
+    end
+end

@@ -1,0 +1,59 @@
+<section class="mx-auto w-full max-w-3xl rounded-3xl bg-white p-6 shadow-sm sm:p-8">
+  <h1 class="font-serif text-3xl font-semibold text-emerald-950"><%= t("orders.number", number: order.id) %></h1>
+  <% if seller %><p class="mt-3"><%= t("orders.buyer") %> : <%= order.user&.account_display_name || t("accounts.closed_display_name") %></p><% end %>
+  <p class="mt-3"><%= t("orders.statuses.#{order.status}") %></p>
+  <% if order.in_delivery? %>
+    <p class="mt-3 rounded-2xl bg-amber-50 p-4 text-amber-950"><%= t("fulfillment.mode_change_after_dispatch") %></p>
+  <% end %>
+  <p><%= t("orders.payment") %> : <%= t("orders.payment_statuses.#{order.payment_status}") %></p>
+  <%= render "orders/professional_summary", professional: order.summary["professional"] %>
+  <% if order.delivery_note && policy(order.delivery_note).show? %>
+    <%= link_to t("professionals.delivery_note"), delivery_note_path(order.delivery_note), class: "inline-flex min-h-11 items-center underline" %>
+  <% end %>
+  <% terms = order.effective_fulfillment %>
+  <p class="mt-3"><%= t("fulfillment.modes.#{terms.fetch("point").fetch("mode")}") %> · <%= terms.fetch("point").fetch("name") %></p>
+  <p class="whitespace-pre-line"><%= terms.fetch("point").fetch("location") %></p>
+  <p class="whitespace-pre-line"><%= terms.dig("point", "instructions") %></p>
+  <% if order.confirmed_fulfillment_at.present? %>
+    <p class="mt-2"><%= t("orders.confirmed_at", time: l(order.confirmed_fulfillment_at.in_time_zone("Paris"), format: :short)) %></p>
+  <% else %>
+    <p class="mt-2"><%= t("orders.not_confirmed") %></p>
+  <% end %>
+  <h2 class="mt-6 font-serif text-2xl"><%= t("orders.items") %></h2>
+  <% items.each do |item| %>
+    <article class="mt-3 rounded-2xl border border-slate-200 p-4">
+      <h3 class="font-semibold"><%= item.product_name %></h3>
+      <p><%= ExactQuantity.format(item.quantity) %> <%= UnitOfMeasure.label(item.unit_code) %> · <%= Money.new(item.unit_price_cents, "EUR").format %></p>
+      <p><%= t("orders.line_total", amount: Money.new(item.line_total_cents, "EUR").format) %></p>
+      <p class="text-sm text-slate-600"><%= t("orders.quantity_rules", minimum: ExactQuantity.format(item.minimum_quantity), step: ExactQuantity.format(item.quantity_step)) %></p>
+    </article>
+  <% end %>
+  <% if items_pagy.pages > 1 %><nav aria-label="<%= t("pagination.label") %>" class="mt-4"><%== items_pagy.series_nav %></nav><% end %>
+  <dl class="mt-6 space-y-2">
+    <div><dt class="inline font-semibold"><%= t("orders.subtotal") %> :</dt> <dd class="inline"><%= Money.new(order.subtotal_cents, "EUR").format %></dd></div>
+    <div><dt class="inline font-semibold"><%= t("orders.fee") %> :</dt> <dd class="inline"><%= Money.new(order.fee_cents, "EUR").format %></dd></div>
+    <div><dt class="inline font-semibold"><%= t("orders.total") %> :</dt> <dd class="inline"><%= Money.new(order.total_cents, "EUR").format %></dd></div>
+  </dl>
+  <p class="mt-2 text-sm"><%= t("orders.offline_payment") %></p>
+  <% if order.delivered? %><p class="mt-2 text-sm"><%= t("orders.return_notice") %></p><% end %>
+  <h2 class="mt-6 font-serif text-2xl"><%= t("orders.history") %></h2>
+  <% events.each do |event| %>
+    <article class="mt-3 rounded-2xl border border-slate-200 p-4">
+      <p><%= l(event.created_at.in_time_zone("Paris"), format: :short) %> · <%= t("orders.events.#{event.action}") %></p>
+      <% if event.order_price_proposal %>
+        <% proposal = event.order_price_proposal %>
+        <p><%= t("orders.workflow.proposal_details", product: proposal.order_item.product_name,
+          old: Money.new(proposal.old_unit_price_cents, "EUR").format,
+          new: Money.new(proposal.new_unit_price_cents, "EUR").format,
+          old_total: Money.new(proposal.old_line_total_cents, "EUR").format,
+          new_total: Money.new(proposal.new_line_total_cents, "EUR").format) %></p>
+      <% end %>
+      <% if event.reason_code.present? %><p><%= t("order_notifications.refusal_reasons.#{event.reason_code}") %></p><% end %>
+      <% if event.order_fulfillment_proposal %>
+        <%= render "orders/fulfillment_proposal", proposal: event.order_fulfillment_proposal %>
+      <% end %>
+      <% if event.reason.present? %><p class="whitespace-pre-line"><%= event.reason %></p><% end %>
+    </article>
+  <% end %>
+  <% if events_pagy.pages > 1 %><nav aria-label="<%= t("pagination.label") %>" class="mt-4"><%== events_pagy.series_nav %></nav><% end %>
+</section>

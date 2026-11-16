@@ -1,0 +1,3 @@
+<p><%= t("mailers.password_reset.introduction") %></p>
+<p><%= link_to t("mailers.password_reset.link"), edit_password_url(@user.password_reset_token) %></p>
+<p><%= t("mailers.password_reset.expiration", duration: distance_of_time_in_words(0, @user.password_reset_token_expires_in)) %></p>

@@ -1,0 +1,145 @@
+require "test_helper"
+require_relative "../test_helpers/professional_scenario_helper"
+
+class ProfessionalCustomersControllerTest < ActionDispatch::IntegrationTest
+  include ProfessionalScenarioHelper
+
+  setup do
+    @previous_flag = Rails.configuration.x.order_checkout_enabled
+    Rails.configuration.x.order_checkout_enabled = true
+    build_professional_scenario
+    Current.reset
+  end
+
+  teardown do
+    Rails.configuration.x.order_checkout_enabled = @previous_flag
+    Current.reset
+  end
+
+  test "seller manages tenant-scoped contacts addresses and audited explicit independent permissions" do
+    sign_in_as(@seller)
+    get seller_professional_customers_path
+    assert_response :success
+    get seller_professional_customer_path(@customer)
+    assert_response :success
+    assert_includes response.body, I18n.t("professionals.contact_not_access")
+    get edit_seller_professional_customer_path(@customer)
+    assert_response :success
+    get new_seller_professional_customer_path
+    assert_response :success
+    post seller_professional_customer_professional_addresses_path(@customer),
+      params: { professional_address: { purpose: "delivery", address: "Cantine", instructions: "Accueil" } }
+    assert_redirected_to seller_professional_customer_path(@customer)
+    post seller_professional_customer_professional_customer_accesses_path(@customer),
+      params: { professional_customer_access: { account_email: @buyer.email_address, can_order: "0", can_view_deliveries: "1", can_view_invoice_drafts: "0" } }
+    assert_redirected_to seller_professional_customer_path(@customer)
+    ActsAsTenant.with_tenant(@shop) do
+      @access.reload
+      assert_not @access.allows?(:can_order)
+      assert @access.allows?(:can_view_deliveries)
+      assert_not @access.allows?(:can_view_invoice_drafts)
+      event = @customer.professional_customer_events.order(:id).last
+      assert_equal @seller.id, event.actor_id
+      assert_equal "ProfessionalCustomerAccess", event.record_type
+      assert_includes event.changed_fields, "can_order"
+      assert_not_includes event.changed_fields.to_json, @buyer.email_address
+    end
+    patch seller_professional_customer_professional_customer_access_path(@customer, @access)
+    assert_redirected_to seller_professional_customer_path(@customer)
+    ActsAsTenant.with_tenant(@shop) { assert_not @access.reload.allows?(:can_view_deliveries) }
+  end
+
+  test "another shop and a contact without seller status cannot read or modify the customer" do
+    sign_in_as(@buyer)
+    get seller_professional_customer_path(@customer)
+    assert_response :not_found
+    post seller_professional_customer_professional_contacts_path(@customer),
+      params: { professional_contact: { name: "Intruder", email_address: "intruder@example.com", functions: %w[delivery] } }
+    assert_response :not_found
+    @buyer.update!(seller: true)
+    application = SellerApplication.create!(user: @buyer, status: "accepted")
+    Shop.create!(user: @buyer, seller_application: application, name: "Another shop")
+    get seller_professional_customer_path(@customer)
+    assert_response :not_found
+    patch seller_professional_customer_professional_customer_access_path(@customer, @access)
+    assert_response :not_found
+    get seller_professional_customers_path
+    assert_response :success
+    assert_not_includes response.body, @customer.name
+  end
+
+  test "only an explicit ordering permission permits selecting professional checkout" do
+    sign_in_as(@buyer)
+    get edit_cart_professional_context_path(@cart)
+    assert_response :success
+    patch cart_professional_context_path(@cart), params: { professional_context: {
+      professional_customer_id: @customer.id, ordering_contact_id: @contact.id, delivery_contact_id: @contact.id
+    } }
+    assert_redirected_to edit_cart_professional_context_path(@cart)
+    get edit_cart_professional_context_path(@cart)
+    assert_response :success
+    assert_includes response.body, @contact.name
+    ActsAsTenant.with_tenant(@shop) { @access.update!(can_order: false, can_view_invoice_drafts: true) }
+    patch cart_professional_context_path(@cart), params: { professional_context: { professional_customer_id: @customer.id } }
+    assert_redirected_to edit_cart_professional_context_path(@cart)
+    follow_redirect!
+    assert_includes response.body, I18n.t("professionals.invalid_context")
+    Rails.configuration.x.order_checkout_enabled = false
+    get edit_cart_professional_context_path(@cart)
+    assert_response :not_found
+  end
+
+  test "contact email does not enrol an account and an unverified account cannot be habilitated" do
+    unverified = User.create!(email_address: "unverified-professional@example.com", password: "password")
+    sign_in_as(@seller)
+    post seller_professional_customer_professional_contacts_path(@customer),
+      params: { professional_contact: { name: "Facturation", email_address: unverified.email_address, functions: %w[billing accounting] } }
+    assert_redirected_to seller_professional_customer_path(@customer)
+    post seller_professional_customer_professional_customer_accesses_path(@customer),
+      params: { professional_customer_access: { account_email: unverified.email_address, can_order: "1", can_view_invoice_drafts: "1" } }
+    assert_redirected_to seller_professional_customer_path(@customer)
+    follow_redirect!
+    assert_includes response.body, I18n.t("professionals.verified_account_required")
+    ActsAsTenant.with_tenant(@shop) do
+      assert_equal 2, @customer.professional_contacts.count
+      assert_not @customer.professional_customer_accesses.exists?(user_id: unverified.id)
+    end
+  end
+
+  test "delivery note permission neither grants ordering nor exposes another contact's documents" do
+    order = note = nil
+    ActsAsTenant.with_tenant(@shop) do
+      order = submit_professional_order
+      deliver_professional_order(order)
+      note = order.reload.delivery_note
+    end
+    sign_in_as(@buyer)
+    get delivery_note_path(note)
+    assert_response :not_found
+    ActsAsTenant.with_tenant(@shop) { @access.update!(can_order: false, can_view_deliveries: true) }
+    get delivery_note_path(note)
+    assert_response :success
+    assert_includes response.body, "BROUILLON — NON ÉMIS"
+    assert_includes response.body, "Destinataire initial"
+    assert_includes response.body, Money.new(352, "EUR").format
+    assert_equal "no-store", response.headers["Cache-Control"]
+    unrelated = User.create!(email_address: "other-contact@example.com", password: "password", email_verified_at: Time.current)
+    ActsAsTenant.with_tenant(@shop) do
+      @customer.professional_customer_accesses.create!(shop: @shop, user: unrelated, can_order: true, can_view_deliveries: true, can_view_invoice_drafts: true)
+    end
+    sign_in_as(unrelated)
+    get delivery_note_path(note)
+    assert_response :not_found
+    get order_path(order)
+    assert_response :not_found
+    sign_in_as(@seller)
+    get delivery_note_path(note)
+    assert_response :success
+    ActsAsTenant.with_tenant(@shop) { @access.update!(revoked_at: Time.current) }
+    sign_in_as(@buyer)
+    get delivery_note_path(note)
+    assert_response :not_found
+    get order_path(order)
+    assert_response :success
+  end
+end

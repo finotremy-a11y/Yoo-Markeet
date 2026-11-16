@@ -1,0 +1,11 @@
+<section class="mx-auto w-full max-w-4xl space-y-6">
+  <h1 class="font-serif text-3xl font-semibold text-emerald-950"><%= t("catalog.categories_title") %></h1>
+  <ul class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+    <% @categories.each do |product| %>
+      <li class="rounded-2xl bg-white p-5 shadow-sm">
+        <%= link_to product.category, catalog_products_path(category: product.category), class: "font-semibold text-emerald-900 underline" %>
+      </li>
+    <% end %>
+  </ul>
+  <% if @pagy.pages > 1 %><nav aria-label="<%= t("pagination.label") %>"><%== @pagy.series_nav %></nav><% end %>
+</section>

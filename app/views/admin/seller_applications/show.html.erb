@@ -1,0 +1,81 @@
+<section class="mx-auto max-w-6xl space-y-6">
+  <% if @access_reason_required %>
+    <section class="mx-auto max-w-2xl rounded-3xl border border-slate-200 bg-white p-6 shadow-sm sm:p-8">
+      <p class="text-sm font-semibold uppercase tracking-wide text-emerald-800"><%= t("seller_applications.admin.eyebrow") %></p>
+      <h1 class="mt-2 font-serif text-3xl"><%= t("seller_applications.admin.access_reason_title") %></h1>
+      <p class="mt-3 text-slate-600"><%= t("seller_applications.admin.access_reason_description") %></p>
+      <%= form_with url: access_admin_seller_application_path(@seller_application), class: "mt-5 space-y-3" do |form| %>
+        <%= form.label :access_reason, t("seller_applications.admin.access_reason") %>
+        <%= form.text_area :access_reason, required: true, maxlength: 500, rows: 3, class: "w-full rounded-xl border-slate-300" %>
+        <%= form.submit t("seller_applications.admin.open_dossier"), class: "rounded-xl bg-emerald-800 px-5 py-3 font-semibold text-white" %>
+      <% end %>
+    </section>
+  <% else %>
+    <header class="rounded-3xl bg-emerald-950 p-6 text-white sm:p-8">
+      <div class="flex flex-wrap items-start justify-between gap-4">
+        <div>
+          <p class="text-sm font-semibold uppercase tracking-wide text-emerald-200"><%= t("seller_applications.admin.eyebrow") %></p>
+          <h1 class="mt-2 font-serif text-3xl"><%= t("seller_applications.admin.application_number", id: @seller_application.id) %></h1>
+          <p class="mt-2"><%= t("seller_applications.statuses.#{@seller_application.status}") %> · <%= l(@seller_application.created_at, format: :long) %></p>
+        </div>
+        <%= link_to t("seller_applications.admin.back_to_queue"), admin_seller_applications_path, class: "rounded-xl border border-emerald-300 px-4 py-2 font-semibold" %>
+      </div>
+    </header>
+
+    <section class="rounded-3xl border border-slate-200 bg-white p-5 shadow-sm sm:p-8">
+      <h2 class="font-serif text-2xl"><%= t("seller_applications.current_version", number: @version.version_number) %></h2>
+      <dl class="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        <% { contact_name: @version.contact_name, contact_email: @version.contact_email, contact_phone: @version.contact_phone, business_name: @version.business_name, legal_form: @version.legal_form&.name, activity: @version.activity&.name, siret: @version.siret, vat_number: @version.vat_number, address_line_1: @version.address_line_1, address_line_2: @version.address_line_2, postal_code: @version.postal_code, city: @version.city, activity_description: @version.activity_description, products_description: @version.products_description }.each do |field, value| %>
+          <div class="rounded-xl bg-slate-50 p-4">
+            <dt class="text-sm text-slate-600"><%= t("seller_applications.fields.#{field}") %></dt>
+            <dd class="mt-1 whitespace-pre-wrap font-medium"><%= value.presence || t("seller_applications.not_provided") %></dd>
+          </div>
+        <% end %>
+      </dl>
+    </section>
+
+    <section class="space-y-4 rounded-3xl border border-slate-200 bg-white p-5 shadow-sm sm:p-8">
+      <h2 class="font-serif text-2xl"><%= t("seller_applications.documents_title") %></h2>
+      <% @documents.each do |document| %>
+        <article class="flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-slate-50 p-4">
+          <div>
+            <p class="font-semibold"><%= document.requirement_name %></p>
+            <p class="text-sm text-slate-600"><%= document.file.attached? ? document.file.filename : t("seller_applications.document_unavailable") %> · <%= t("seller_applications.scan_status.#{document.scan_status}") %></p>
+          </div>
+          <% if document.clean? %><%= link_to t("seller_applications.download_document"), seller_application_document_path(document), class: "rounded-lg border border-emerald-800 px-3 py-2 font-medium text-emerald-900" %><% end %>
+        </article>
+      <% end %>
+      <% if @documents.empty? %><p class="text-slate-600"><%= t("seller_applications.admin.no_documents") %></p><% end %>
+    </section>
+
+    <section class="space-y-4 rounded-3xl border border-slate-200 bg-white p-5 shadow-sm sm:p-8">
+      <h2 class="font-serif text-2xl"><%= t("seller_applications.history_title") %></h2>
+      <% @events.each do |event| %>
+        <article class="rounded-xl bg-slate-50 p-4">
+          <p class="font-semibold"><%= t("seller_applications.events.#{event.event_type}") %> · <%= l(event.occurred_at, format: :long) %></p>
+          <p class="mt-1 text-sm text-slate-700"><%= event.reason %></p>
+        </article>
+      <% end %>
+    </section>
+
+    <% if @seller_application.under_review? %>
+      <section class="grid gap-4 lg:grid-cols-3">
+        <%= button_to t("seller_applications.admin.accept"), accept_admin_seller_application_path(@seller_application), method: :post, class: "rounded-xl bg-emerald-700 px-5 py-3 font-semibold text-white" %>
+        <div class="rounded-2xl border border-amber-200 bg-amber-50 p-4">
+          <%= form_with url: request_information_admin_seller_application_path(@seller_application), class: "space-y-3" do |form| %>
+            <%= form.label :reason, t("seller_applications.admin.information_reason") %>
+            <%= form.text_area :reason, required: true, maxlength: 2000, rows: 3, class: "w-full rounded-xl border-slate-300" %>
+            <%= form.submit t("seller_applications.admin.request_information"), class: "rounded-xl bg-amber-800 px-4 py-3 font-semibold text-white" %>
+          <% end %>
+        </div>
+        <div class="rounded-2xl border border-red-200 bg-red-50 p-4">
+          <%= form_with url: reject_admin_seller_application_path(@seller_application), class: "space-y-3" do |form| %>
+            <%= form.label :reason, t("seller_applications.admin.rejection_reason") %>
+            <%= form.text_area :reason, required: true, maxlength: 2000, rows: 3, class: "w-full rounded-xl border-slate-300" %>
+            <%= form.submit t("seller_applications.admin.reject"), class: "rounded-xl bg-red-800 px-4 py-3 font-semibold text-white" %>
+          <% end %>
+        </div>
+      </section>
+    <% end %>
+  <% end %>
+</section>

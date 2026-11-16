@@ -1,0 +1,24 @@
+<section class="mx-auto w-full max-w-5xl space-y-6">
+  <h1 class="font-serif text-3xl font-semibold text-emerald-950"><%= t("catalog.title") %></h1>
+  <%= form_with url: catalog_products_path, method: :get, class: "grid grid-cols-1 items-end gap-3 sm:grid-cols-2 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto]" do |form| %>
+    <div class="min-w-0">
+      <%= form.label :q, t("catalog.search"), class: "block font-medium" %>
+      <%= form.search_field :q, value: @query, maxlength: 200, class: "w-full min-w-0 rounded-xl border p-3" %>
+    </div>
+    <div class="min-w-0">
+      <%= form.label :category, t("products.category"), class: "block font-medium" %>
+      <%= form.text_field :category, value: @category, maxlength: 200, class: "w-full min-w-0 rounded-xl border p-3" %>
+    </div>
+    <%= form.submit t("catalog.search_submit"), class: "min-h-11 rounded-full bg-emerald-900 px-5 py-2 font-semibold text-white" %>
+  <% end %>
+  <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+    <% @products.each do |product| %>
+      <article class="rounded-2xl bg-white p-5 shadow-sm">
+        <h2 class="font-serif text-xl"><%= link_to product.name, catalog_product_path(product), class: "underline" %></h2>
+        <p><%= product.shop.name %> · <%= product.shop.city %></p>
+        <p><%= product.category %></p>
+      </article>
+    <% end %>
+  </div>
+  <% if @pagy.pages > 1 %><nav aria-label="<%= t("pagination.label") %>"><%== @pagy.series_nav %></nav><% end %>
+</section>

@@ -1,0 +1,44 @@
+<% unless Order::TERMINAL_STATUSES.include?(order.status) %>
+  <section class="mx-auto mt-4 w-full max-w-3xl space-y-4 rounded-3xl bg-white p-6">
+    <h2 class="font-serif text-2xl"><%= t("fulfillment.manage") %></h2>
+    <% if @pending_fulfillment_proposal %>
+      <p><%= t("fulfillment.proposal_pending") %></p>
+      <%= render "orders/fulfillment_proposal", proposal: @pending_fulfillment_proposal %>
+      <%= button_to t("fulfillment.withdraw_change"), seller_order_events_path(order),
+        params: { order_event: { action: "withdraw_fulfillment_change", fulfillment_proposal_id: @pending_fulfillment_proposal.id, idempotency_key: SecureRandom.uuid } },
+        class: "min-h-11 rounded-full border border-emerald-900 px-5 py-2" %>
+    <% elsif order.confirmed_fulfillment.present? && !@pending_cancellation %>
+      <p><%= t("fulfillment.consent_notice") %></p>
+      <p><%= t("fulfillment.unchanged_fees") %></p>
+      <% @fulfillment_slots.each do |slot| %>
+        <% point = slot.fulfillment_point %>
+        <% next unless point.active? %>
+        <% next if order.fulfillment_mode_change_blocked?(point.mode) %>
+        <article class="space-y-3 rounded-2xl border border-slate-200 p-4">
+          <p><%= point.name %> · <%= point.location %></p>
+          <p><%= l(slot.starts_at.in_time_zone("Paris"), format: :short) %> – <%= l(slot.ends_at.in_time_zone("Paris"), format: :short) %></p>
+          <%= form_with url: seller_order_events_path(order), class: "space-y-3" do |form| %>
+            <%= hidden_field_tag "order_event[action]", "propose_fulfillment_change" %>
+            <%= hidden_field_tag "order_event[idempotency_key]", SecureRandom.uuid %>
+            <%= hidden_field_tag "order_event[target_slot_id]", slot.id %>
+            <%= label_tag "change_time_#{slot.id}", t("orders.workflow.acceptance_time"), class: "block" %>
+            <%= datetime_local_field_tag "order_event[fulfillment_at]", slot.starts_at.ceil(3).in_time_zone("Paris").strftime("%Y-%m-%dT%H:%M:%S.%3N"),
+              id: "change_time_#{slot.id}", required: true, step: 0.001, class: "block w-full min-w-0 rounded-lg border-slate-300" %>
+            <%= label_tag "change_reason_#{slot.id}", t("fulfillment.change_reason"), class: "block" %>
+            <%= text_area_tag "order_event[reason]", nil, id: "change_reason_#{slot.id}", required: true, maxlength: 2000, class: "block w-full rounded-lg border-slate-300" %>
+            <%= form.submit t("fulfillment.propose_change"), class: "min-h-11 rounded-full border border-emerald-900 px-5 py-2" %>
+          <% end %>
+        </article>
+      <% end %>
+      <% if @slots_pagy.pages > 1 %><nav aria-label="<%= t("pagination.label") %>"><%== @slots_pagy.series_nav %></nav><% end %>
+    <% end %>
+    <p><%= t("fulfillment.incident_notice") %></p>
+    <%= form_with url: seller_order_events_path(order), class: "space-y-3" do |form| %>
+      <%= hidden_field_tag "order_event[action]", "report_fulfillment_incident" %>
+      <%= hidden_field_tag "order_event[idempotency_key]", SecureRandom.uuid %>
+      <%= label_tag "incident_message", t("fulfillment.incident_message"), class: "block" %>
+      <%= text_area_tag "order_event[reason]", nil, id: "incident_message", required: true, maxlength: 2000, class: "block w-full rounded-lg border-slate-300" %>
+      <%= form.submit t("fulfillment.contact_buyer"), class: "min-h-11 rounded-full border border-emerald-900 px-5 py-2" %>
+    <% end %>
+  </section>
+<% end %>

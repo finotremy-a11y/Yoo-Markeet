@@ -1,0 +1,14 @@
+<section class="mx-auto w-full max-w-3xl rounded-3xl bg-white p-6 shadow-sm sm:p-8">
+  <h1 class="font-serif text-3xl font-semibold text-emerald-950"><%= t("cart.title") %></h1>
+  <p class="mt-3"><%= t("cart.notice") %></p>
+  <% if @carts.empty? %><p class="mt-4"><%= t("cart.empty") %></p><% end %>
+  <div class="mt-4 space-y-3">
+    <% @carts.each do |cart| %>
+      <article class="rounded-2xl border border-slate-200 p-4">
+        <h2 class="font-serif text-xl"><%= cart.shop.name %></h2>
+        <%= link_to t("cart.view"), cart_path(cart), class: "mt-2 inline-block font-semibold text-emerald-900 underline" %>
+      </article>
+    <% end %>
+  </div>
+  <% if @pagy.pages > 1 %><nav aria-label="<%= t("pagination.label") %>" class="mt-6"><%== @pagy.series_nav %></nav><% end %>
+</section>

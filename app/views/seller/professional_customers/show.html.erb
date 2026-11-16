@@ -1,0 +1,78 @@
+<section class="mx-auto w-full max-w-3xl space-y-5 rounded-3xl bg-white p-6">
+  <h1 class="break-words font-serif text-3xl"><%= @customer.name %></h1>
+  <%= link_to t("professionals.edit"), edit_seller_professional_customer_path(@customer), class: "inline-flex min-h-11 items-center underline" %>
+  <% %i[reference commercial_terms payment_terms instructions].each do |field| %>
+    <p class="whitespace-pre-line break-words"><%= t("professionals.#{field}") %> : <%= @customer.public_send(field) %></p>
+  <% end %>
+  <h2 class="font-serif text-2xl"><%= t("professionals.contacts") %></h2>
+  <p><%= t("professionals.contact_not_access") %></p>
+  <% @contacts.each do |contact| %>
+    <article class="space-y-2 break-words rounded-2xl border p-4">
+      <p><%= contact.name %> · <%= contact.email_address %> · <%= contact.phone %></p>
+      <p><%= contact.functions.map { |function| t("professionals.functions.#{function}") }.join(", ") %></p>
+      <% if contact.archived_at %><p><%= t("professionals.archived") %></p><% else %>
+        <%= button_to t("professionals.archive"), seller_professional_customer_professional_contact_path(@customer, contact), method: :patch, class: "min-h-11 underline" %>
+      <% end %>
+    </article>
+  <% end %>
+  <% if @contacts_pagy.pages > 1 %><nav aria-label="<%= t("pagination.label") %>"><%== @contacts_pagy.series_nav %></nav><% end %>
+  <%= form_with model: [:seller, @customer, ProfessionalContact.new], class: "space-y-3" do |form| %>
+    <%= form.label :name, t("professionals.contact_name"), class: "block" %>
+    <%= form.text_field :name, required: true, maxlength: 200, class: "block w-full rounded-xl border p-3" %>
+    <%= form.label :email_address, t("professionals.email_address"), class: "block" %>
+    <%= form.email_field :email_address, required: true, maxlength: 254, class: "block w-full rounded-xl border p-3" %>
+    <%= form.label :phone, t("professionals.phone"), class: "block" %>
+    <%= form.telephone_field :phone, maxlength: 50, class: "block w-full rounded-xl border p-3" %>
+    <% ProfessionalContact::FUNCTIONS.each do |function| %>
+      <div class="flex items-center gap-3">
+        <%= check_box_tag "professional_contact[functions][]", function, false, id: "function_#{function}" %>
+        <%= label_tag "function_#{function}", t("professionals.functions.#{function}") %>
+      </div>
+    <% end %>
+    <%= form.submit t("professionals.add_contact"), class: "min-h-11 rounded-full border border-emerald-900 px-5 py-2" %>
+  <% end %>
+  <h2 class="font-serif text-2xl"><%= t("professionals.addresses") %></h2>
+  <% @addresses.each do |address| %>
+    <article class="space-y-2 rounded-2xl border p-4">
+      <p><%= t("professionals.functions.#{address.purpose}") %></p>
+      <p class="whitespace-pre-line break-words"><%= address.address %></p>
+      <p class="whitespace-pre-line break-words"><%= address.instructions %></p>
+      <% unless address.archived_at %><%= button_to t("professionals.archive"), seller_professional_customer_professional_address_path(@customer, address), method: :patch, class: "min-h-11 underline" %><% end %>
+    </article>
+  <% end %>
+  <% if @addresses_pagy.pages > 1 %><nav aria-label="<%= t("pagination.label") %>"><%== @addresses_pagy.series_nav %></nav><% end %>
+  <%= form_with model: [:seller, @customer, ProfessionalAddress.new], class: "space-y-3" do |form| %>
+    <%= form.label :purpose, t("professionals.address_purpose"), class: "block" %>
+    <%= form.select :purpose, %w[delivery billing].map { |purpose| [t("professionals.functions.#{purpose}"), purpose] }, {}, class: "block w-full rounded-xl border p-3" %>
+    <%= form.label :address, t("professionals.address"), class: "block" %>
+    <%= form.text_area :address, required: true, maxlength: 2000, class: "block w-full rounded-xl border p-3" %>
+    <%= form.label :instructions, t("professionals.instructions"), class: "block" %>
+    <%= form.text_area :instructions, maxlength: 2000, class: "block w-full rounded-xl border p-3" %>
+    <%= form.submit t("professionals.add_address"), class: "min-h-11 rounded-full border border-emerald-900 px-5 py-2" %>
+  <% end %>
+  <h2 class="font-serif text-2xl"><%= t("professionals.accesses") %></h2>
+  <p><%= t("professionals.permissions_notice") %></p>
+  <% @accesses.each do |access| %>
+    <article class="space-y-2 break-words rounded-2xl border p-4">
+      <p><%= access.user.account_display_name %></p>
+      <% ProfessionalCustomerAccess::PERMISSIONS.each do |permission| %>
+        <p><%= t("professionals.#{permission}") %> : <%= t(access.allows?(permission) ? "professionals.allowed" : "professionals.denied") %></p>
+      <% end %>
+      <% unless access.revoked_at %><%= button_to t("professionals.revoke"), seller_professional_customer_professional_customer_access_path(@customer, access), method: :patch, class: "min-h-11 underline" %><% end %>
+    </article>
+  <% end %>
+  <% if @accesses_pagy.pages > 1 %><nav aria-label="<%= t("pagination.label") %>"><%== @accesses_pagy.series_nav %></nav><% end %>
+  <%= form_with url: seller_professional_customer_professional_customer_accesses_path(@customer), scope: :professional_customer_access, class: "space-y-3" do |form| %>
+    <%= form.label :account_email, t("professionals.account_email"), class: "block" %>
+    <%= form.email_field :account_email, required: true, maxlength: 254, class: "block w-full rounded-xl border p-3" %>
+    <% ProfessionalCustomerAccess::PERMISSIONS.each do |permission| %>
+      <div class="flex items-center gap-3"><%= form.check_box permission %><%= form.label permission, t("professionals.#{permission}") %></div>
+    <% end %>
+    <%= form.submit t("professionals.grant"), class: "min-h-11 rounded-full border border-emerald-900 px-5 py-2" %>
+  <% end %>
+  <h2 class="font-serif text-2xl"><%= t("orders.history") %></h2>
+  <% @events.each do |event| %>
+    <p class="break-words"><%= l(event.created_at.in_time_zone("Paris"), format: :short) %> · <%= t("professionals.audit.#{event.action}") %> · <%= t("professionals.records.#{event.record_type.underscore}") %> · <%= event.changed_fields.map { |field| t("professionals.fields.#{field}") }.join(", ") %></p>
+  <% end %>
+  <% if @events_pagy.pages > 1 %><nav aria-label="<%= t("pagination.label") %>"><%== @events_pagy.series_nav %></nav><% end %>
+</section>

@@ -1,0 +1,23 @@
+<% content_for :title, t("sessions.title") %>
+<section class="mx-auto w-full max-w-xl">
+  <h1 class="font-serif text-3xl font-semibold text-emerald-950"><%= t("sessions.title") %></h1>
+
+  <%= form_with url: session_url, class: "mt-6 space-y-5" do |form| %>
+    <div>
+      <%= form.label :email_address, t("sessions.email_address"), class: "block font-medium" %>
+      <%= form.email_field :email_address, required: true, autofocus: true, autocomplete: "username", value: params[:email_address], class: "mt-2 block w-full rounded-2xl border border-slate-300 px-4 py-3 focus:outline-2 focus:outline-emerald-800" %>
+    </div>
+
+    <div>
+      <%= form.label :password, t("sessions.password"), class: "block font-medium" %>
+      <%= form.password_field :password, required: true, autocomplete: "current-password", maxlength: 72, class: "mt-2 block w-full rounded-2xl border border-slate-300 px-4 py-3 focus:outline-2 focus:outline-emerald-800" %>
+    </div>
+
+    <div class="flex flex-wrap items-center gap-4">
+      <%= form.submit t("sessions.submit"), class: "min-h-11 rounded-full bg-emerald-900 px-5 py-2 font-semibold text-white hover:bg-emerald-800" %>
+      <%= link_to t("sessions.forgot_password"), new_password_path, class: "text-emerald-900 underline underline-offset-4" %>
+      <%= link_to t("sessions.assistance_link"), new_account_assistance_request_path, class: "text-emerald-900 underline underline-offset-4" %>
+    </div>
+  <% end %>
+  <p class="mt-6 text-slate-700"><%= t("registrations.no_account") %> <%= link_to t("registrations.title"), new_registration_path, class: "font-semibold text-emerald-900 underline underline-offset-4" %></p>
+</section>

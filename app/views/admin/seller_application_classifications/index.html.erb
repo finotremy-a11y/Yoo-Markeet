@@ -1,0 +1,26 @@
+<section class="mx-auto max-w-4xl space-y-6">
+  <header class="rounded-3xl bg-emerald-950 p-6 text-white sm:p-8">
+    <h1 class="font-serif text-3xl"><%= t("seller_applications.admin.classifications") %></h1>
+    <p class="mt-3 text-emerald-50"><%= t("seller_applications.admin.classifications_intro") %></p>
+  </header>
+  <section class="rounded-3xl border border-slate-200 bg-white p-5 shadow-sm sm:p-8">
+    <h2 class="font-serif text-2xl"><%= t("seller_applications.admin.add_classification") %></h2>
+    <% if @classification.errors.any? %><p role="alert" class="mt-3 text-red-800"><%= @classification.errors.full_messages.to_sentence %></p><% end %>
+    <%= form_with model: @classification, url: admin_seller_application_classifications_path, class: "mt-4 grid gap-4 sm:grid-cols-2" do |form| %>
+      <div><%= form.label :classification_type, t("seller_applications.admin.classification_type") %><%= form.select :classification_type, SellerApplicationClassification::TYPES.map { |type| [t("seller_applications.classification_types.#{type}"), type] }, { include_blank: t("seller_applications.select_option") }, { required: true, class: "mt-1 w-full rounded-xl border-slate-300" } %></div>
+      <div><%= form.label :name, t("seller_applications.admin.classification_name") %><%= form.text_field :name, required: true, maxlength: 120, class: "mt-1 w-full rounded-xl border-slate-300" %></div>
+      <div class="sm:col-span-2"><%= form.submit t("seller_applications.admin.add_classification"), class: "rounded-xl bg-emerald-800 px-5 py-3 font-semibold text-white" %></div>
+    <% end %>
+  </section>
+  <section class="space-y-3 rounded-3xl border border-slate-200 bg-white p-5 shadow-sm sm:p-8">
+    <% @classifications.each do |classification| %>
+      <%= form_with model: classification, url: admin_seller_application_classification_path(classification), class: "grid gap-3 rounded-2xl bg-slate-50 p-4 sm:grid-cols-[1fr_2fr_auto_auto] sm:items-end" do |form| %>
+        <p class="font-medium"><%= t("seller_applications.classification_types.#{classification.classification_type}") %></p>
+        <div><%= form.label :name, t("seller_applications.admin.classification_name") %><%= form.text_field :name, required: true, maxlength: 120, class: "mt-1 w-full rounded-xl border-slate-300" %></div>
+        <label class="flex items-center gap-2"><%= form.check_box :active %><%= t("seller_applications.admin.active") %></label>
+        <%= form.submit t("seller_applications.admin.save"), class: "rounded-xl border border-emerald-800 px-4 py-2 font-semibold text-emerald-900" %>
+      <% end %>
+    <% end %>
+    <% if @classifications.empty? %><p class="text-slate-600"><%= t("seller_applications.admin.no_classifications") %></p><% end %>
+  </section>
+</section>

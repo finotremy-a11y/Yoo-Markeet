@@ -1,0 +1,123 @@
+# Single source of truth for data retention (MATRICE_CONSERVATION.md, durations approved on 2026-11-12).
+# status: active => executed by RetentionPurgeJob; deferred => rule recorded, executed by the listed block;
+# handled_elsewhere => enforced by the named component.
+shared:
+  seller_application_rejected:
+    matrix_line: 5
+    duration_months: 12
+    trigger: rejection decision date
+    action: delete application, versions, events and documents
+    status: active
+  seller_application_abandoned:
+    matrix_line: 5
+    duration_months: 12
+    trigger: last event of a draft or changes_requested application
+    action: delete application, versions, events and documents
+    status: active
+  seller_application_accepted:
+    matrix_line: 4
+    duration_months: 60
+    duration: shop lifetime plus 5 years
+    trigger: end of the shop lifetime
+    action: delete documents, keep the decision (date, reason)
+    status: active
+  seller_scan_rejected_events:
+    matrix_line: 6
+    duration_months: 12
+    trigger: scan rejection event date
+    action: delete the event (the file is already purged immediately)
+    status: active
+  security_events:
+    matrix_line: 9
+    duration_months: 12
+    trigger: occurrence date
+    action: delete
+    status: active
+  platform_admin_access_logs:
+    matrix_line: 10
+    duration_months: 36
+    trigger: access date
+    action: delete
+    status: active
+  account_assistance_requests:
+    matrix_line: 12
+    duration_months: 12
+    trigger: closure date
+    action: delete
+    status: active
+  retention_purge_logs:
+    matrix_line: 9
+    duration_months: 12
+    trigger: run date
+    action: delete
+    status: active
+  account_closure:
+    matrix_line: 1
+    duration: immediate
+    status: handled_elsewhere
+    handled_by: AccountClosure
+  sessions_and_recovery_tokens:
+    matrix_line: 15
+    duration: recovery tokens 24 hours (approved plan), sessions revoked on account closure
+    status: handled_elsewhere
+    handled_by: PasswordsController and AccountClosure
+  orders:
+    matrix_line: 2
+    duration_months: 60
+    trigger: delivery, accepted cancellation or definitive refusal event
+    action: anonymize order and related operational history
+    status: active
+  order_payment_records:
+    matrix_line: 3
+    duration_months: 120
+    trigger: payment tracking event
+    action: delete the separate accounting record
+    status: active
+  invoices:
+    matrix_line: 3
+    duration_months: 120
+    status: deferred
+    deferred_to_block: 9
+  conversations:
+    matrix_line: 7
+    duration_months: 24
+    status: deferred
+    deferred_to_block: 12
+  message_attachments:
+    matrix_line: 8
+    duration_months: 24
+    status: deferred
+    deferred_to_block: 12
+  collaborator_permission_history:
+    matrix_line: 11
+    duration_months: 36
+    status: deferred
+    deferred_to_block: 10
+  export_files:
+    matrix_line: 13
+    duration: 24 hours
+    status: deferred
+    deferred_to_block: 14
+  invitations:
+    matrix_line: 14
+    duration: 24 hours (group), 7 days (collaborator), deletion within 30 days
+    status: deferred
+    deferred_to_block: 10
+  product_reports:
+    matrix_line: 12
+    duration_months: 12
+    trigger: report closure
+    action: delete the report
+    status: active
+  product_moderation_reviews:
+    matrix_line: 12
+    duration_months: 12
+    trigger: review closure
+    action: delete the ticket and attachments; retain decisions
+    status: active
+  moderation_decisions:
+    matrix_line: 12
+    duration_months: 36
+    trigger: closure of the measure or decision
+    action: anonymize the decision
+    status: active

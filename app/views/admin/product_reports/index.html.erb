@@ -1,0 +1,18 @@
+<section class="mx-auto w-full max-w-4xl space-y-6">
+  <h1 class="font-serif text-3xl font-semibold text-emerald-950"><%= t("reports.queue") %></h1>
+  <% unless @reports %>
+    <%= form_with url: access_queue_admin_product_reports_path, class: "space-y-3" do |form| %>
+      <%= form.label :access_reason, t("reviews.access_reason"), class: "block font-medium" %>
+      <%= form.text_field :access_reason, required: true, maxlength: 500, class: "w-full rounded-xl border p-3" %>
+      <%= form.submit t("reviews.open_queue"), class: "min-h-11 rounded-full bg-emerald-900 px-5 py-2 font-semibold text-white" %>
+    <% end %>
+  <% else %>
+    <% @reports.each do |report| %>
+      <article class="rounded-2xl bg-white p-5 shadow-sm">
+        <h2 class="font-serif text-xl"><%= link_to report.product.name, admin_product_report_path(report), class: "underline" %></h2>
+        <p><%= l(report.created_at, format: :short) %></p>
+      </article>
+    <% end %>
+    <% if @pagy.pages > 1 %><nav aria-label="<%= t("pagination.label") %>"><%== @pagy.series_nav %></nav><% end %>
+  <% end %>
+</section>

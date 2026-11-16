@@ -1,0 +1,2 @@
+class ProfessionalAddressPolicy < ProfessionalCustomerPolicy
+end

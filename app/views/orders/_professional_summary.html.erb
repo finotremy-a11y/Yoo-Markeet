@@ -1,0 +1,11 @@
+<% if professional %>
+  <section class="my-4 space-y-2 rounded-2xl border border-emerald-200 p-4">
+    <h2 class="break-words font-semibold"><%= professional.fetch("name") %></h2>
+    <% %w[commercial_terms payment_terms instructions].each do |field| %>
+      <p class="whitespace-pre-line break-words"><%= t("professionals.#{field}") %> : <%= professional[field] %></p>
+    <% end %>
+    <% professional.fetch("recipients", {}).each do |function, recipient| %>
+      <p class="break-words"><%= t("professionals.functions.#{function}") %> : <%= recipient.fetch("name") %> · <%= recipient.fetch("email_address") %></p>
+    <% end %>
+  </section>
+<% end %>

@@ -1,0 +1,2 @@
+class ProfessionalContactPolicy < ProfessionalCustomerPolicy
+end

@@ -1,0 +1,32 @@
+<section class="mx-auto w-full max-w-3xl rounded-3xl bg-white p-6 shadow-sm sm:p-8">
+  <h1 class="font-serif text-3xl font-semibold text-emerald-950"><%= t("fulfillment.point_form") %></h1>
+  <% if point.errors.any? %>
+    <div role="alert" class="mt-4 rounded-2xl bg-red-50 p-4 text-red-800">
+      <ul><% point.errors.full_messages.each do |message| %><li><%= message %></li><% end %></ul>
+    </div>
+  <% end %>
+  <%= form_with model: [ :seller, point ], class: "mt-6 space-y-4" do |form| %>
+    <div>
+      <%= form.label :name, t("fulfillment.name"), class: "block font-medium" %>
+      <%= form.text_field :name, required: true, maxlength: 200, class: "mt-2 block w-full rounded-xl border border-slate-300 p-3" %>
+    </div>
+    <div>
+      <%= form.label :mode, t("fulfillment.mode"), class: "block font-medium" %>
+      <%= form.select :mode, %w[pickup delivery].map { |mode| [ t("fulfillment.modes.#{mode}"), mode ] }, {}, class: "mt-2 block w-full rounded-xl border border-slate-300 p-3" %>
+    </div>
+    <div>
+      <%= form.label :location, t("fulfillment.location"), class: "block font-medium" %>
+      <%= form.text_area :location, required: true, maxlength: 2000, rows: 3, class: "mt-2 block w-full rounded-xl border border-slate-300 p-3" %>
+    </div>
+    <div>
+      <%= form.label :instructions, t("fulfillment.instructions"), class: "block font-medium" %>
+      <%= form.text_area :instructions, maxlength: 2000, rows: 3, class: "mt-2 block w-full rounded-xl border border-slate-300 p-3" %>
+    </div>
+    <div>
+      <%= form.label :fee_cents, t("fulfillment.fee_cents"), class: "block font-medium" %>
+      <%= form.number_field :fee_cents, required: true, min: 0, max: 2147483647, step: 1, class: "mt-2 block w-full rounded-xl border border-slate-300 p-3" %>
+    </div>
+    <div class="flex items-center gap-3"><%= form.check_box :active, class: "size-5 accent-emerald-800" %><%= form.label :active, t("fulfillment.active"), class: "font-medium" %></div>
+    <%= form.submit t("fulfillment.save"), class: "min-h-11 rounded-full bg-emerald-900 px-5 py-2 font-semibold text-white" %>
+  <% end %>
+</section>

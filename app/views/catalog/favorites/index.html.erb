@@ -1,0 +1,11 @@
+<section class="mx-auto w-full max-w-4xl space-y-6">
+  <h1 class="font-serif text-3xl font-semibold text-emerald-950"><%= t("discovery.favorites") %></h1>
+  <% @favorites.each do |favorite| %>
+    <article class="rounded-2xl bg-white p-5 shadow-sm">
+      <h2 class="font-serif text-xl"><%= link_to favorite.product.name, catalog_product_path(favorite.product), class: "underline" %></h2>
+      <p><%= favorite.product.shop.name %></p>
+      <%= button_to t("discovery.unfavorite"), catalog_product_favorite_path(favorite.product), method: :delete, class: "underline" %>
+    </article>
+  <% end %>
+  <% if @pagy.pages > 1 %><nav aria-label="<%= t("pagination.label") %>"><%== @pagy.series_nav %></nav><% end %>
+</section>

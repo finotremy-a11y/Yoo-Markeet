@@ -1,0 +1,65 @@
+class CheckoutsController < ApplicationController
+  around_action :without_tenant
+  before_action :require_checkout_enabled
+  before_action :require_verified_email
+  before_action :load_cart
+
+  def new
+    ActsAsTenant.with_tenant(@cart.shop) do
+      slots = policy_scope(FulfillmentSlot, policy_scope_class: AvailableFulfillmentSlotPolicy::Scope)
+        .includes(:fulfillment_point).order(:starts_at, :id)
+      @pagy, @slots = pagy(:offset, slots)
+    end
+  end
+
+  def create
+    response.headers["Cache-Control"] = "no-store"
+    ActsAsTenant.with_tenant(@cart.shop) do
+      @preview = if params[:review_token].present?
+        OrderSubmission.review!(actor: Current.user, cart_id: @cart.id, slot_id: params[:slot_id], token: params[:review_token])
+      else
+        OrderSubmission.prepare!(actor: Current.user, cart_id: @cart.id, slot_id: params[:slot_id])
+      end
+    end
+    items = @preview.fetch(:summary).fetch("items")
+    page = params[:page].presence || "1"
+    limit = Pagy::OPTIONS.fetch(:limit)
+    unless page.is_a?(String) && page.match?(/\A[1-9]\d{0,6}\z/) && page.to_i <= (items.size + limit - 1) / limit
+      raise OrderSubmission::InvalidConfirmation
+    end
+    @items_pagy, @items = pagy(:offset, items, limit: limit, client_limit: false)
+    digest = Digest::SHA256.hexdigest(@preview.fetch(:token))
+    progress = session[:order_review]
+    if params[:review_token].present?
+      raise OrderSubmission::InvalidConfirmation unless progress && progress["digest"] == digest &&
+        progress["cart_id"] == @cart.id && progress["pages"] == @items_pagy.pages &&
+        @items_pagy.page <= progress["visited"] + 1
+    else
+      raise OrderSubmission::InvalidConfirmation unless @items_pagy.page == 1
+      progress = { "digest" => digest, "cart_id" => @cart.id, "pages" => @items_pagy.pages, "visited" => 0 }
+    end
+    progress["visited"] = [ progress["visited"], @items_pagy.page ].max
+    session[:order_review] = progress
+    @review_complete = progress["visited"] == progress["pages"]
+  rescue OrderSubmission::Unavailable
+    redirect_to new_cart_checkout_path(@cart), alert: t("checkout.unavailable")
+  rescue OrderSubmission::Changed
+    redirect_to new_cart_checkout_path(@cart), alert: t("checkout.changed")
+  rescue OrderSubmission::InvalidConfirmation
+    redirect_to new_cart_checkout_path(@cart), alert: t("checkout.invalid_confirmation")
+  end
+
+  private
+    def require_checkout_enabled
+      head :not_found unless Rails.configuration.x.order_checkout_enabled
+    end
+
+    def load_cart
+      @cart = policy_scope(Cart).includes(:shop).find(params[:cart_id])
+      authorize @cart, :show?
+    end
+
+    def without_tenant(&block)
+      ActsAsTenant.without_tenant(&block)
+    end
+end

@@ -1,0 +1,13 @@
+<% content_for :title, t("passwords.new_title") %>
+<section class="mx-auto w-full max-w-xl">
+  <h1 class="text-3xl font-bold"><%= t("passwords.new_title") %></h1>
+
+  <%= form_with url: passwords_path, class: "mt-6 space-y-5" do |form| %>
+    <div>
+      <%= form.label :email_address, t("passwords.email_address"), class: "block font-medium" %>
+      <%= form.email_field :email_address, required: true, autofocus: true, autocomplete: "username", value: params[:email_address], class: "mt-2 block w-full rounded-md border border-slate-400 px-3 py-2 focus:outline-2 focus:outline-blue-700" %>
+    </div>
+
+    <%= form.submit t("passwords.submit_request"), class: "min-h-11 rounded-md bg-blue-700 px-5 py-2 font-semibold text-white hover:bg-blue-800" %>
+  <% end %>
+</section>

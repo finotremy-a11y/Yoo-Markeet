@@ -1,0 +1,9 @@
+<%= t("mailers.product_review.body", reference: @review.reference, product: @review.product.name) %>
+
+<%= t("reviews.events.#{@event.event_type}") %>
+<%= @event.message %>
+<% if @event.outcome.present? %><%= t("reviews.outcomes.#{@event.outcome}") %><% end %>
+<% if @event.deadline_on.present? %><%= t("reviews.deadline") %> : <%= l(@event.deadline_on) %><% end %>
+<% if @corrections %><%= t("moderation.corrections") %> : <%= @corrections.message %><% end %>
+
+<%= seller_moderation_review_url(@review) %>

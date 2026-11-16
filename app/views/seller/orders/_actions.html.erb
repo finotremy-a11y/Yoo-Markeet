@@ -1,0 +1,84 @@
+<section class="mx-auto mt-4 w-full max-w-3xl space-y-4 rounded-3xl bg-white p-6">
+  <% if @pending_price_proposal %>
+    <p><%= t("orders.workflow.proposal_pending") %></p>
+    <p><%= t("orders.workflow.proposal_details", product: @pending_price_proposal.order_item.product_name,
+      old: Money.new(@pending_price_proposal.old_unit_price_cents, "EUR").format,
+      new: Money.new(@pending_price_proposal.new_unit_price_cents, "EUR").format,
+      old_total: Money.new(@pending_price_proposal.old_line_total_cents, "EUR").format,
+      new_total: Money.new(@pending_price_proposal.new_line_total_cents, "EUR").format) %></p>
+  <% elsif order.submitted? && order.payment_status == "pending" && !pending_cancellation %>
+    <% @items.each do |item| %>
+      <%= form_with url: seller_order_events_path(order), class: "space-y-2" do |form| %>
+        <%= hidden_field_tag "order_event[action]", "propose_price_change" %>
+        <%= hidden_field_tag "order_event[idempotency_key]", SecureRandom.uuid %>
+        <%= hidden_field_tag "order_event[order_item_id]", item.id %>
+        <%= label_tag "price_#{item.id}", "#{t("orders.workflow.proposed_price")} · #{item.product_name}" %>
+        <%= text_field_tag "order_event[new_unit_price]", nil, id: "price_#{item.id}", required: true, inputmode: "decimal", class: "block rounded-lg border-slate-300" %>
+        <%= form.submit t("orders.workflow.propose_price_change"), class: "min-h-11 rounded-full border border-emerald-900 px-5 py-2" %>
+      <% end %>
+    <% end %>
+  <% end %>
+  <% if pending_cancellation %>
+    <p><%= t("orders.workflow.cancellation_pending") %></p>
+    <%= form_with url: seller_order_events_path(order) do |form| %>
+      <%= hidden_field_tag "order_event[action]", "accept_cancellation" %>
+      <%= hidden_field_tag "order_event[idempotency_key]", SecureRandom.uuid %>
+      <%= hidden_field_tag "order_event[cancellation_request_id]", pending_cancellation.id %>
+      <%= form.submit t("orders.workflow.accept_cancellation"), class: "min-h-11 rounded-full bg-emerald-900 px-5 py-2 font-semibold text-white" %>
+    <% end %>
+    <%= form_with url: seller_order_events_path(order), class: "space-y-2" do |form| %>
+      <%= hidden_field_tag "order_event[action]", "deny_cancellation" %>
+      <%= hidden_field_tag "order_event[idempotency_key]", SecureRandom.uuid %>
+      <%= hidden_field_tag "order_event[cancellation_request_id]", pending_cancellation.id %>
+      <%= label_tag "denial_reason", t("orders.workflow.denial_reason") %>
+      <%= text_area_tag "order_event[reason]", nil, id: "denial_reason", required: true, maxlength: 2000, class: "block w-full rounded-lg border-slate-300" %>
+      <%= form.submit t("orders.workflow.deny_cancellation"), class: "min-h-11 rounded-full border border-emerald-900 px-5 py-2" %>
+    <% end %>
+  <% end %>
+
+  <% if order.submitted? %>
+    <% unless @pending_price_proposal %>
+    <%= form_with url: seller_order_events_path(order), class: "space-y-2" do |form| %>
+      <%= hidden_field_tag "order_event[action]", "accept" %>
+      <%= hidden_field_tag "order_event[idempotency_key]", SecureRandom.uuid %>
+      <%= label_tag "fulfillment_at", t("orders.workflow.acceptance_time") %>
+      <%= datetime_local_field_tag "order_event[fulfillment_at]", Time.iso8601(order.summary.fetch("slot").fetch("starts_at")).ceil(3).in_time_zone("Paris").strftime("%Y-%m-%dT%H:%M:%S.%3N"), id: "fulfillment_at", required: true, step: 0.001, class: "block rounded-lg border-slate-300" %>
+      <%= form.submit t("orders.workflow.accept"), class: "min-h-11 rounded-full bg-emerald-900 px-5 py-2 font-semibold text-white" %>
+    <% end %>
+    <% end %>
+    <%= form_with url: seller_order_events_path(order), class: "space-y-2" do |form| %>
+      <%= hidden_field_tag "order_event[action]", "refuse" %>
+      <%= hidden_field_tag "order_event[idempotency_key]", SecureRandom.uuid %>
+      <%= label_tag "refusal_reason", t("orders.workflow.refusal_reason") %>
+      <%= select_tag "order_event[reason_code]", options_for_select(OrderWorkflow::REFUSAL_REASONS.map { |reason| [t("order_notifications.refusal_reasons.#{reason}"), reason] }), id: "refusal_reason", class: "block rounded-lg border-slate-300" %>
+      <%= label_tag "refusal_message", t("orders.workflow.other_message") %>
+      <%= text_area_tag "order_event[reason]", nil, id: "refusal_message", maxlength: 2000, class: "block w-full rounded-lg border-slate-300" %>
+      <%= form.submit t("orders.workflow.refuse"), class: "min-h-11 rounded-full border border-emerald-900 px-5 py-2" %>
+    <% end %>
+  <% end %>
+
+  <% action = case order.status
+     when "accepted" then "prepare"
+     when "preparing" then order.effective_fulfillment.dig("point", "mode") == "pickup" ? "mark_ready" : "dispatch"
+     when "ready", "in_delivery" then "deliver" unless pending_cancellation
+     end %>
+  <% if action %>
+    <%= button_to t("orders.workflow.#{action}"), seller_order_events_path(order),
+      params: { order_event: { action: action, idempotency_key: SecureRandom.uuid } },
+      class: "min-h-11 rounded-full bg-emerald-900 px-5 py-2 font-semibold text-white" %>
+  <% end %>
+
+  <% if order.payment_status == "pending" && !@pending_price_proposal %>
+    <%= button_to t("orders.workflow.mark_paid"), seller_order_events_path(order),
+      params: { order_event: { action: "mark_paid", idempotency_key: SecureRandom.uuid } },
+      class: "min-h-11 rounded-full border border-emerald-900 px-5 py-2" %>
+  <% elsif order.payment_status == "paid" %>
+    <%= form_with url: seller_order_events_path(order), class: "space-y-2" do |form| %>
+      <%= hidden_field_tag "order_event[action]", "correct_payment" %>
+      <%= hidden_field_tag "order_event[idempotency_key]", SecureRandom.uuid %>
+      <%= label_tag "correction_reason", t("orders.workflow.correction_reason") %>
+      <%= text_area_tag "order_event[reason]", nil, id: "correction_reason", required: true, maxlength: 2000, class: "block w-full rounded-lg border-slate-300" %>
+      <%= form.submit t("orders.workflow.correct_payment"), class: "min-h-11 rounded-full border border-emerald-900 px-5 py-2" %>
+    <% end %>
+  <% end %>
+</section>

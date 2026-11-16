@@ -1,0 +1,40 @@
+<%= render "details", order: @order, items: @items, items_pagy: @items_pagy, events: @events, events_pagy: @events_pagy, seller: false %>
+<% if Rails.configuration.x.order_checkout_enabled && @pending_fulfillment_proposal %>
+  <section class="mx-auto mt-4 w-full max-w-3xl space-y-3 rounded-3xl bg-white p-6">
+    <h2 class="font-serif text-2xl"><%= t("fulfillment.proposal_pending") %></h2>
+    <p><%= t("fulfillment.consent_notice") %></p>
+    <%= render "fulfillment_proposal", proposal: @pending_fulfillment_proposal %>
+    <% unless @pending_cancellation || @order.fulfillment_mode_change_blocked?(@pending_fulfillment_proposal.proposed_fulfillment.dig("point", "mode")) %>
+      <%= button_to t("fulfillment.accept_change"), order_fulfillment_proposal_decision_path(@order, @pending_fulfillment_proposal),
+        params: { decision: "accept", idempotency_key: SecureRandom.uuid }, class: "min-h-11 rounded-full bg-emerald-900 px-5 py-2 font-semibold text-white" %>
+    <% end %>
+    <%= button_to t("fulfillment.deny_change"), order_fulfillment_proposal_decision_path(@order, @pending_fulfillment_proposal),
+      params: { decision: "deny", idempotency_key: SecureRandom.uuid }, class: "min-h-11 rounded-full border border-emerald-900 px-5 py-2" %>
+  </section>
+<% end %>
+<% if Rails.configuration.x.order_checkout_enabled && @pending_price_proposal %>
+  <section class="mx-auto mt-4 w-full max-w-3xl space-y-3 rounded-3xl bg-white p-6">
+    <p><%= t("orders.workflow.proposal_details", product: @pending_price_proposal.order_item.product_name,
+      old: Money.new(@pending_price_proposal.old_unit_price_cents, "EUR").format,
+      new: Money.new(@pending_price_proposal.new_unit_price_cents, "EUR").format,
+      old_total: Money.new(@pending_price_proposal.old_line_total_cents, "EUR").format,
+      new_total: Money.new(@pending_price_proposal.new_line_total_cents, "EUR").format) %></p>
+    <p><%= t("orders.workflow.proposal_total", total: Money.new(@order.total_cents - @pending_price_proposal.old_line_total_cents + @pending_price_proposal.new_line_total_cents, "EUR").format) %></p>
+    <% unless @pending_cancellation %>
+      <%= button_to t("orders.workflow.accept_price_change"), order_price_proposal_decision_path(@order, @pending_price_proposal),
+        params: { decision: "accept", idempotency_key: SecureRandom.uuid }, class: "min-h-11 rounded-full bg-emerald-900 px-5 py-2 font-semibold text-white" %>
+    <% end %>
+    <%= button_to t("orders.workflow.deny_price_change"), order_price_proposal_decision_path(@order, @pending_price_proposal),
+      params: { decision: "deny", idempotency_key: SecureRandom.uuid }, class: "min-h-11 rounded-full border border-emerald-900 px-5 py-2" %>
+  </section>
+<% end %>
+<% if Rails.configuration.x.order_checkout_enabled && !Order::TERMINAL_STATUSES.include?(@order.status) %>
+  <section class="mx-auto mt-4 w-full max-w-3xl rounded-3xl bg-white p-6">
+    <% if @pending_cancellation %>
+      <p><%= t("orders.workflow.cancellation_pending") %></p>
+    <% else %>
+      <%= button_to t("orders.workflow.request_cancellation"), order_cancellation_request_path(@order),
+        params: { idempotency_key: SecureRandom.uuid }, class: "min-h-11 rounded-full bg-emerald-900 px-5 py-2 font-semibold text-white" %>
+    <% end %>
+  </section>
+<% end %>

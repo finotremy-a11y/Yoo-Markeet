@@ -1,0 +1,47 @@
+<section class="mx-auto max-w-4xl space-y-6">
+  <header class="rounded-3xl bg-emerald-950 p-6 text-white sm:p-8">
+    <p class="text-sm font-semibold uppercase tracking-wide text-emerald-200"><%= t("seller_applications.eyebrow") %></p>
+    <h1 class="mt-2 font-serif text-3xl"><%= t("seller_applications.show_title") %></h1>
+    <p class="mt-3"><%= t("seller_applications.status_label") %> : <span class="font-semibold"><%= t("seller_applications.statuses.#{@seller_application.status}") %></span></p>
+  </header>
+
+  <% if @version %>
+    <section class="space-y-4 rounded-3xl border border-slate-200 bg-white p-5 shadow-sm sm:p-8">
+      <h2 class="font-serif text-2xl"><%= t("seller_applications.current_version", number: @version.version_number) %></h2>
+      <dl class="grid gap-4 sm:grid-cols-2">
+        <% { business_name: @version.business_name, contact_name: @version.contact_name, contact_email: @version.contact_email, siret: @version.siret, legal_form: @version.legal_form&.name, activity: @version.activity&.name, city: @version.city, products_description: @version.products_description }.each do |field, value| %>
+          <div class="rounded-xl bg-slate-50 p-4">
+            <dt class="text-sm text-slate-600"><%= t("seller_applications.fields.#{field}") %></dt>
+            <dd class="mt-1 font-medium"><%= value.presence || t("seller_applications.not_provided") %></dd>
+          </div>
+        <% end %>
+      </dl>
+      <% if %w[draft changes_requested rejected].include?(@seller_application.status) %>
+        <%= link_to t("seller_applications.edit"), edit_seller_application_path, class: "inline-flex rounded-xl bg-emerald-800 px-5 py-3 font-semibold text-white" %>
+      <% end %>
+      <% if @seller_application.accepted? && @seller_application.shop&.closed_at.nil? %>
+        <h3 class="font-serif text-xl"><%= t("seller_applications.replace_documents_title") %></h3>
+        <% @version.documents.includes(file_attachment: :blob).select { |document| document.clean? && document.replaces_document_id.nil? }.each do |document| %>
+          <div class="rounded-xl bg-slate-50 p-4">
+            <p class="font-medium"><%= document.requirement_name %></p>
+            <%= form_with url: replace_seller_application_document_path(document), multipart: true, class: "mt-3 flex flex-wrap items-center gap-3" do |form| %>
+              <%= form.label :file, t("seller_applications.replacement_file"), class: "sr-only" %>
+              <%= form.file_field :file, required: true, accept: "application/pdf,image/jpeg,image/png" %>
+              <%= form.submit t("seller_applications.replace_document"), class: "min-h-11 rounded-xl bg-emerald-800 px-4 py-2 font-semibold text-white" %>
+            <% end %>
+          </div>
+        <% end %>
+      <% end %>
+    </section>
+  <% end %>
+
+  <section class="space-y-3 rounded-3xl border border-slate-200 bg-white p-5 shadow-sm sm:p-8">
+    <h2 class="font-serif text-2xl"><%= t("seller_applications.history_title") %></h2>
+    <% @seller_application.events.each do |event| %>
+      <article class="rounded-xl bg-slate-50 p-4">
+        <p class="font-semibold"><%= t("seller_applications.events.#{event.event_type}") %> · <%= l(event.occurred_at, format: :long) %></p>
+        <p class="mt-1 text-sm text-slate-700"><%= event.reason %></p>
+      </article>
+    <% end %>
+  </section>
+</section>

@@ -1,0 +1,804 @@
+fr:
+  app:
+    name: YooMarkeet
+  navigation:
+    label: Navigation principale
+    home: Accueil
+    sign_in: Se connecter
+    sign_out: Se déconnecter
+    account: Mon compte
+  home:
+    title: Bienvenue sur YooMarkeet
+    description: La plateforme dédiée aux producteurs locaux et à leurs clients arrive bientôt.
+  fulfillment:
+    mode_change_after_dispatch: Après expédition, le passage entre retrait et livraison est bloqué, même pour une proposition faite avant l’expédition. Les modalités actuelles restent en vigueur. Si la remise devient impossible, la boutique contacte individuellement l’acheteur pour convenir d’une solution, sans réaffectation ni annulation automatique.
+    delivery_preparation_resumed: La commande repasse en préparation. La boutique doit la marquer en livraison avant de confirmer la remise.
+    instructions: Consignes de remise
+    committed_configuration: Ce lieu ou créneau est déjà engagé. Créez une nouvelle option puis proposez le changement aux acheteurs concernés.
+    below_occupancy: ne peut pas être inférieure au nombre de commandes déjà engagées
+    affected_orders: Voir les commandes concernées
+    current_terms: Modalités précédentes
+    change_details: "Remise proposée : %{name} · %{location} · %{time} (heure de Paris)."
+    unchanged_fees: Les frais et le montant contractuels restent inchangés.
+    consent_notice: Les modalités actuelles restent en vigueur sans accord explicite. La disponibilité sera revérifiée lors de l’acceptation.
+    proposal_pending: Une proposition de remise attend la décision de l’acheteur.
+    change_reason: Motif du changement de remise
+    propose_change: Proposer cette remise
+    accept_change: Accepter cette remise
+    deny_change: Refuser cette remise
+    withdraw_change: Retirer la proposition de remise
+    incident_notice: Si la remise initiale devient impossible, contactez chaque acheteur concerné. Aucun déplacement ni annulation n’est automatique.
+    incident_message: Message individuel concernant la remise
+    contact_buyer: Contacter cet acheteur
+    proposal_statuses:
+      pending: En attente de consentement
+      accepted: Proposition acceptée
+      denied: Proposition refusée
+      withdrawn: Proposition retirée
+      voided: Proposition devenue sans objet
+    manage: Gérer les remises
+    title: Points de retrait et de livraison
+    new_point: Ajouter un point
+    point_form: Configurer un point de remise
+    view_point: Voir les créneaux
+    edit_point: Modifier le point
+    name: Nom du point
+    mode: Modalité
+    modes:
+      pickup: Retrait
+      delivery: Livraison
+    location: Adresse ou description du lieu
+    fee_cents: Frais de remise en centimes
+    fee_display: "Frais de remise : %{amount}"
+    active: Actif
+    inactive: Inactif
+    slots: Créneaux
+    time_zone: Les horaires sont exprimés à l’heure de Paris.
+    invalid_local_time: "n’existe pas ou est ambigu à l’heure de Paris ; choisissez un autre horaire."
+    new_slot: Ajouter un créneau
+    edit_slot: Modifier le créneau
+    starts_at: Début
+    ends_at: Fin
+    closes_at: Date limite de commande
+    capacity: Nombre maximum de commandes
+    save: Enregistrer
+    saved: Configuration enregistrée.
+  cart:
+    title: Mes paniers
+    shop_title: "Panier : %{shop}"
+    notice: Le panier ne réserve pas de stock. Les prix et disponibilités devront être vérifiés avant toute commande.
+    empty: Votre panier est vide.
+    view: Consulter le panier
+    quantity: Quantité
+    add: Ajouter au panier
+    update: Modifier la quantité
+    remove: Retirer
+    saved: Panier enregistré.
+    removed: Article retiré du panier.
+    invalid_item: Ce produit ou cette quantité ne peut pas être ajouté ou modifié. Vérifiez sa disponibilité et ses règles de quantité.
+  order_notifications_list:
+    title: Notifications de commande
+    empty: Aucune notification de commande.
+    received: "Reçue le %{time} (heure de Paris)"
+    contact_support: Contacter le support par e-mail
+  orders:
+    purchases: Mes achats
+    received: Commandes reçues
+    empty: Aucune commande.
+    number: "Commande n° %{number}"
+    view: Consulter la commande
+    buyer: Acheteur
+    payment: Règlement manuel
+    payment_statuses:
+      pending: En attente
+      paid: Payé
+    statuses:
+      submitted: En attente de validation
+      accepted: Acceptée
+      preparing: En préparation
+      ready: Prête
+      in_delivery: En livraison
+      delivered: Remise effectuée
+      refused: Refusée
+      cancelled: Annulée
+    confirmed_at: "Remise confirmée le %{time}, heure de Paris."
+    not_confirmed: L’heure et les modalités finales ne sont pas encore confirmées par la boutique.
+    items: Articles commandés
+    line_total: "Montant de la ligne : %{amount}"
+    quantity_rules: "Minimum à la commande : %{minimum} · pas : %{step}"
+    subtotal: Sous-total
+    fee: Frais de remise
+    total: Total
+    offline_payment: Le règlement est effectué hors site ; YooMarkeet ne traite aucun paiement.
+    return_notice: Pour un retour ou un remboursement après remise, contactez la boutique selon sa politique et les règles applicables. YooMarkeet ne réalise aucun remboursement.
+    history: Historique
+    workflow:
+      saved: Votre action a été enregistrée.
+      invalid: Cette action est impossible ou les informations sont invalides. Vérifiez l’état de la commande et réessayez.
+      request_cancellation: Demander l’annulation
+      cancellation_pending: La demande d’annulation est en attente de réponse.
+      acceptance_time: Heure finale de remise (heure de Paris)
+      accept: Accepter la commande et confirmer la remise
+      refuse: Refuser la commande
+      refusal_reason: Motif du refus
+      other_message: Message facultatif pour le motif « autre »
+      prepare: Commencer la préparation
+      mark_ready: Marquer prête
+      dispatch: Marquer en livraison
+      deliver: Confirmer la remise effectuée
+      accept_cancellation: Accepter l’annulation
+      deny_cancellation: Refuser l’annulation
+      denial_reason: Motif du refus d’annulation
+      mark_paid: Marquer le règlement payé
+      correct_payment: Corriger le règlement en attente
+      correction_reason: Motif de la correction
+      propose_price_change: Proposer un nouveau prix unitaire
+      proposed_price: Nouveau prix unitaire en euros
+      proposal_pending: Une proposition de prix attend la décision de l’acheteur.
+      proposal_details: "Pour %{product} : prix unitaire %{old} → %{new} ; montant de la ligne %{old_total} → %{new_total}."
+      proposal_total: "Total proposé : %{total}"
+      accept_price_change: Accepter ce nouveau prix
+      deny_price_change: Refuser ce nouveau prix
+    events:
+      propose_fulfillment_change: Changement de remise proposé
+      accept_fulfillment_change: Changement de remise accepté
+      deny_fulfillment_change: Changement de remise refusé
+      withdraw_fulfillment_change: Proposition de remise retirée
+      report_fulfillment_incident: Contact individuel concernant la remise
+      submit: Commande soumise
+      accept: Commande acceptée
+      prepare: Préparation commencée
+      mark_ready: Commande prête
+      dispatch: Commande en livraison
+      deliver: Remise effectuée
+      refuse: Commande refusée
+      request_cancellation: Annulation demandée
+      accept_cancellation: Annulation acceptée
+      deny_cancellation: Annulation refusée
+      mark_paid: Règlement marqué payé
+      correct_payment: Règlement corrigé en attente
+      propose_price_change: Modification de prix proposée
+      accept_price_change: Modification de prix acceptée
+      deny_price_change: Modification de prix refusée
+  checkout:
+    choose: Choisir une remise
+    choose_notice: Choisissez un point et un créneau disponibles. Les heures indiquées sont celles de Paris ; les modalités finales seront confirmées par la boutique.
+    no_slots: Aucun créneau disponible. Veuillez réessayer ultérieurement.
+    select: Choisir ce créneau
+    review: Vérifier ma commande
+    review_notice: Vérifiez les articles, le point et les frais avant de confirmer. Le stock sera réservé uniquement lors de la confirmation.
+    review_page: "Articles : page %{page} sur %{pages}"
+    review_all_pages: Consultez toutes les pages d’articles avant de confirmer.
+    previous: Articles précédents
+    next: Articles suivants
+    confirm: Confirmer la commande
+    change_choice: Choisir un autre créneau
+    submitted: Votre commande a été transmise à la boutique.
+    changed: Les informations de votre commande ont changé. Vérifiez-les et confirmez à nouveau.
+    unavailable: Un article ou le créneau choisi n’est plus disponible. Vérifiez votre panier ou choisissez une autre option.
+    invalid_confirmation: La confirmation est invalide. Vérifiez votre commande et confirmez à nouveau.
+  sessions:
+    title: Connexion
+    email_address: Adresse e-mail
+    password: Mot de passe
+    submit: Se connecter
+    forgot_password: Mot de passe oublié ?
+    assistance_link: Je n’ai plus accès à mon adresse e-mail
+  account_assistance:
+    title: Demande d’assistance pour retrouver l’accès
+    introduction: Si vous n’avez plus accès à l’adresse e-mail de votre compte et qu’aucune session n’est ouverte, laissez une adresse où nous pouvons vous répondre. Une personne habilitée vous indiquera la suite à donner.
+    safety_notice: Nous ne vous demanderons jamais votre mot de passe. Ne joignez aucun justificatif à cette demande.
+    contact_email: Adresse de contact
+    submit: Envoyer la demande
+  passwords:
+    new_title: Réinitialiser votre mot de passe
+    edit_title: Choisir un nouveau mot de passe
+    email_address: Adresse e-mail
+    password: Nouveau mot de passe
+    password_confirmation: Confirmer le nouveau mot de passe
+    submit_request: Envoyer les instructions
+    submit_update: Enregistrer le nouveau mot de passe
+  registrations:
+    title: Créer un compte
+    introduction: Votre adresse sera vérifiée avant l’accès aux actions réservées. Le compte non vérifié sera conservé pendant 30 jours après sa création.
+    email_address: Adresse e-mail
+    password: Mot de passe
+    password_confirmation: Confirmer le mot de passe
+    submit: Créer mon compte
+    no_account: Vous n’avez pas encore de compte ?
+    errors_header: "%{count} erreur(s) empêchent la création du compte."
+  accounts:
+    title: Mon compte
+    email_address: Adresse e-mail
+    unverified_notice: Tant que votre adresse n’est pas vérifiée, vous ne pouvez ni commander, ni candidater comme vendeur, ni devenir administrateur de groupe, ni accepter une invitation. Le lien expire après 24 heures; le délai de conservation de 30 jours ne peut pas être prolongé par un renvoi.
+    resend_verification: Renvoyer le lien de vérification
+    preferences_title: Préférences de communication
+    seller_application_link: Demander l’ouverture d’une boutique
+    seller_application_status: Consulter ma demande de boutique
+    seller_application_verification_required: Vérifiez votre adresse e-mail avant de déposer une demande de boutique.
+    admin_seller_applications: Examiner les demandes de boutique
+    manage_shop: Gérer ma boutique
+    service_emails: Recevoir les notifications de service
+    promotional_emails: J’accepte de recevoir des communications promotionnelles
+    promotional_requires_verification: La préférence promotionnelle sera disponible après la vérification de votre adresse.
+    save_preferences: Enregistrer mes préférences
+    secondary_email_title: Adresse secondaire
+    secondary_email_description: Cette adresse peut servir aux alertes et au contact uniquement. Elle ne permet jamais de récupérer l’accès au compte.
+    secondary_email_address: Adresse secondaire
+    secondary_email_status: "%{email} — %{status}"
+    secondary_email_pending: Confirmation en attente pour %{email}.
+    verified: vérifiée
+    pending: en attente de vérification
+    request_secondary_email: Confirmer cette adresse
+    remove_secondary_email: Supprimer l’adresse secondaire
+    email_change_title: Changer mon adresse principale
+    new_email_address: Nouvelle adresse e-mail
+    current_password: Mot de passe actuel
+    request_email_change: Demander le changement d’adresse
+    passkeys_title: Clés d’accès et authentification renforcée
+    add_passkey: Ajouter une clé d’accès
+    remove_passkey: Supprimer
+    default_passkey_name: Clé d’accès
+    generate_recovery_codes: Générer de nouveaux codes de récupération
+    recovery_codes_title: Codes de récupération
+    recovery_codes_warning: Ces codes ne seront affichés qu’une seule fois. Conservez-les dans un endroit sûr; chaque code ne peut être utilisé qu’une seule fois.
+    back_to_account: Retour à mon compte
+    password_title: Changer mon mot de passe
+    new_password: Nouveau mot de passe
+    new_password_confirmation: Confirmer le nouveau mot de passe
+    change_password: Enregistrer le nouveau mot de passe
+    close_title: Fermer mon compte
+    close_description: "La fermeture désactive immédiatement l’accès et anonymise l’adresse de connexion. Les commandes en cours doivent d’abord être résolues. Les dossiers vendeurs refusés ou abandonnés et leurs pièces restent conservés selon la matrice, notamment en cas de contestation. Les obligations de transfert et de conservation doivent être résolues avant la fermeture."
+    close_confirmation: Confirmer la fermeture définitive de votre compte ?
+    close_account: Fermer mon compte
+    admin_closure_blocked: Le compte administrateur global ne peut pas être fermé par ce parcours.
+    closed_display_name: Compte fermé
+  activerecord:
+    attributes:
+      shop:
+        name: Nom de la boutique
+        description: Présentation
+        contact_email: Adresse e-mail de contact
+        contact_phone: Téléphone
+        address_line_1: Adresse
+        address_line_2: Complément d’adresse
+        postal_code: Code postal
+        city: Commune
+        seller_application: Demande vendeur
+      product:
+        name: Nom du produit
+        description: Description
+        category: Catégorie
+        origin: Origine
+        unit: Unité
+        unit_code: Unité de vente
+        minimum_quantity: Quantité minimale
+        quantity_step: Pas de commande
+      fulfillment_point:
+        name: Nom du point
+        mode: Modalité
+        location: Lieu
+        fee_cents: Frais de remise
+      fulfillment_slot:
+        starts_at: Début
+        ends_at: Fin
+        closes_at: Date limite de commande
+        capacity: Capacité
+        fulfillment_point: Point de remise
+      shop_post:
+        body: Publication
+  shops:
+    title: Ma boutique
+    introduction: Ces informations sont publiées sur la page de votre boutique dès que vous publiez un produit. Indiquez uniquement les coordonnées et l’adresse que vous souhaitez rendre publiques.
+    edit: Modifier ma boutique
+    save: Enregistrer ma boutique
+    name: Nom de la boutique
+    description: Présentation
+    contact_email: Adresse e-mail de contact
+    contact_phone: Téléphone
+    address_line_1: Adresse
+    address_line_2: Complément d’adresse
+    postal_code: Code postal
+    city: Commune
+    close_title: Fermer ma boutique
+    close_description: La fermeture est définitive. Les commandes en cours doivent d’abord être résolues. Les justificatifs du dossier vendeur sont conservés selon la matrice.
+    close_confirmation: Confirmer la fermeture définitive de votre boutique ?
+    closed: Cette boutique est fermée.
+  products:
+    errors:
+      invalid: Les règles de prix ou de quantité ne sont pas valides.
+    title: Mes produits
+    manage: Gérer mes produits
+    new: Ajouter un produit
+    edit: Modifier
+    save: Enregistrer le produit
+    private_notice: Les fiches restent privées jusqu’à leur publication.
+    publication_notice: Vous pouvez publier directement vos fiches ou les garder privées. La publication rend également publiques les informations et coordonnées de votre boutique.
+    publish: Publier
+    unpublish: Retirer du catalogue
+    suspended: Cette fiche est masquée et ne peut pas être republiée tant que la suspension est active.
+    name: Nom du produit
+    description: Description
+    category: Catégorie
+    origin: Origine
+    unit: Unité
+    unit_code: Unité de vente
+    choose_unit: Choisir une unité
+    minimum_quantity: Quantité minimale
+    quantity_step: Pas de commande
+    historical_unit: "Unité historique conservée : %{unit} (à confirmer si nécessaire)."
+    unresolved_unit: "Unité historique : %{unit} — à confirmer."
+    unknown_unit: non renseignée
+    import_title: Importer des fiches CSV
+    import_format: "CSV UTF-8 séparé par des virgules. En-têtes obligatoires : name, unit, base_price. Facultatifs : description, category, origin, unit_code, minimum_quantity, quantity_step. Les fiches importées restent privées."
+    import_file: Fichier CSV (2 Mo maximum, 500 lignes)
+    import_submit: Importer les fiches
+    available: Produit disponible
+    pricing_title: Tarifs (en euros)
+    pricing_priority: Une seule règle s’applique, dans l’ordre indiqué par la priorité produit ; les prix ne se cumulent pas.
+    quantity_threshold: À partir de cette quantité
+    prices:
+      base: Tarif de base
+      individual: Tarif particulier
+      professional: Tarif professionnel
+      group: Tarif de groupe
+      quantity: Tarif par quantité
+      individual_quantity: Tarif particulier par quantité
+      professional_quantity: Tarif professionnel par quantité
+      group_quantity: Tarif de groupe par quantité
+  units:
+    piece: pièce
+    bunch: botte
+    basket: barquette
+    bottle: bouteille
+    jar: pot
+    bag: sachet
+    box: caisse
+    dozen: douzaine
+    kg: kg
+    g: g
+    L: L
+    mL: mL
+  inventory:
+    title: Stock
+    quantities: "Physique : %{on_hand} · réservé : %{reserved} · confirmé : %{allocated} · disponible : %{available}"
+    low_stock: Le stock disponible atteint le seuil d’alerte.
+    low_stock_threshold: Seuil de stock faible
+    save_threshold: Enregistrer le seuil
+    movement_type: Type de mouvement
+    quantity: Quantité
+    reason: Motif
+    record_movement: Enregistrer le mouvement
+    resolve_unit_first: Définissez une unité de vente contrôlée avant de gérer le stock.
+    history: Historique des mouvements
+    movements:
+      receipt: Entrée
+      correction: Correction
+      reservation: Réservation
+      allocation: Confirmation
+      release: Libération
+      fulfillment: Sortie à la remise
+  catalog:
+    title: Catalogue
+    shops_title: Boutiques
+    categories_title: Catégories
+    shop_search: Rechercher une boutique ou une commune
+    shop_products: Produits de la boutique
+    search: Rechercher un produit ou une boutique
+    search_submit: Rechercher
+    available: Disponible
+    unavailable: Indisponible
+  moderation:
+    title: Modération des produits
+    review: Examiner la fiche
+    confidentiality: Ne révélez ni l’identité du signalant ni les informations confidentielles d’un tiers. Demandez une correction si le problème est réparable sans risque immédiat ; suspendez la fiche en cas de risque sérieux ou d’infraction présumée.
+    measure: Mesure
+    category: Motif
+    reason: Explication
+    corrections: Corrections attendues
+    submit: Enregistrer la décision
+    history: Historique des décisions
+    measures:
+      correction_requested: Demander une correction
+      suspended: Masquer temporairement la fiche
+    categories:
+      incomplete_or_misleading: Fiche incomplète ou trompeuse
+      prohibited_or_risky: Produit interdit, réglementé sans informations requises ou présentant un risque sérieux
+      third_party_rights: Atteinte présumée aux droits d’un tiers
+      legal_or_platform_rules: Non-respect d’une règle légale ou du cahier
+  discovery:
+    favorites: Mes favoris
+    favorite: Ajouter aux favoris
+    unfavorite: Retirer des favoris
+    follow: Suivre cette boutique
+    unfollow: Ne plus suivre
+    feed: Publications des boutiques suivies
+    shop_posts: Publications de la boutique
+    manage_posts: Mes publications
+    public_posts_notice: Les publications sont publiques lorsque votre boutique apparaît dans le catalogue.
+    post_body: Votre publication
+    post_submit: Publier
+  local_search:
+    title: Boutiques près de moi
+    explanation: "Recherchez par commune ou utilisez le GPS facultatif. Votre position GPS sert uniquement à cette recherche et n’est pas enregistrée. Les distances sont approximatives, calculées depuis le centre des communes."
+    city: Commune
+    postal_code: Code postal (utile si plusieurs communes portent le même nom)
+    radius: Rayon en kilomètres (1 à 500)
+    search: Rechercher
+    use_gps: Utiliser ma position
+    gps_failure: La position n’est pas disponible. Vous pouvez rechercher par commune.
+    invalid: Recherche impossible. Vérifiez la commune, le code postal ou la position et le rayon. Le référentiel communal doit être disponible.
+    results: Boutiques trouvées
+    empty: Aucune boutique trouvée dans ce rayon.
+    previous: Page précédente
+    next: Page suivante
+  reports:
+    report: Signaler cette fiche
+    notice: Le signalement sera examiné confidentiellement et ne masque pas automatiquement la fiche.
+    submit: Envoyer le signalement
+    received: Votre signalement a été transmis pour examen.
+    invalid: Choisissez un motif valide et fournissez une explication.
+    queue: Signalements à examiner
+    reporter: Compte signalant
+    close: Clore le signalement
+    closed: Le signalement a été clos.
+  reviews:
+    request: Demande de révision
+    request_notice: Précisez votre motif ou les corrections réalisées. Votre fiche restera masquée pendant l’examen.
+    statement: Motif ou corrections réalisées
+    submit: Demander une révision
+    mine: Mes demandes de révision
+    queue: Révisions à traiter
+    reference: Référence
+    status: Statut
+    ack_deadline: Accusé de réception attendu avant le
+    deadline: Décision attendue avant le
+    new_deadline: Nouvelle échéance
+    paused: Le délai d’examen est suspendu en attendant vos informations.
+    additional_information: Informations complémentaires
+    send_information: Envoyer les informations
+    ask_information: Demander des informations
+    acknowledge: Accuser réception
+    extend: Informer d’une nouvelle échéance
+    urgent: Traitement prioritaire
+    change_priority: Modifier la priorité
+    overdue: Échéance dépassée
+    warning_due: "Échéance proche : informer le vendeur si le délai ne peut pas être tenu."
+    decision: Décision
+    record_decision: Enregistrer la décision
+    superseded_notice: Une nouvelle mesure remplace celle examinée par cette demande.
+    supersede: Clore cette demande remplacée
+    access_reason: Motif de consultation administrative
+    open_queue: Ouvrir la file
+    attachments: Éléments transmis
+    attach_file: "Ajouter un fichier PDF, JPEG ou PNG (15 Mo maximum)"
+    send_attachment: Transmettre le fichier
+    download_attachment: Télécharger le fichier contrôlé
+    attachment_queued: Le fichier a été transmis au contrôle de sécurité.
+    attachment_limit: Le nombre maximal de fichiers est atteint.
+    invalid_attachment: Le fichier doit être un PDF, JPEG ou PNG valide de 15 Mo maximum.
+    statuses:
+      received: Reçue
+      in_review: En cours d’examen
+      waiting_for_information: En attente d’informations
+      decided: Décision rendue
+      superseded: Remplacée par une nouvelle mesure
+    outcomes:
+      maintain: Maintien de la mesure
+      modify: Modification de la mesure
+      lift: Levée de la mesure
+    events:
+      submitted: Demande déposée
+      acknowledged: Accusé de réception
+      information_requested: Informations demandées
+      information_provided: Informations transmises
+      priority_changed: Priorité modifiée
+      deadline_extended: Échéance prolongée
+      deadline_notification_delivered: Information sur l’échéance envoyée
+      decided: Décision rendue
+      decision_corrections: Corrections attendues
+      superseded: Demande remplacée
+  email_verifications:
+    title: Vérifier mon adresse e-mail
+    confirmation: Confirmez que vous avez accès à l’adresse associée à ce compte.
+    confirm: Vérifier mon adresse
+  email_changes:
+    title: Confirmer ma nouvelle adresse
+    confirmation: Confirmez l’utilisation de %{email} comme nouvelle adresse principale.
+    confirm: Confirmer cette adresse
+  secondary_emails:
+    title: Confirmer l’adresse secondaire
+    confirmation: Confirmez que vous avez accès à %{email}.
+    confirm: Confirmer cette adresse
+  platform_mfa:
+    title: Vérification de l’administrateur
+    introduction: Confirmez votre identité avec une clé d’accès ou un code de récupération à usage unique.
+    use_passkey: Utiliser une clé d’accès
+    recovery_code: Code de récupération
+    use_recovery_code: Utiliser ce code
+    failure: La vérification a échoué. Recommencez ou utilisez un code de récupération valide.
+    cancelled: La demande de clé d’accès a été annulée.
+  seller_applications:
+    replace_documents_title: Remplacer un justificatif
+    replacement_file: Nouveau justificatif
+    replace_document: Remplacer
+    eyebrow: YooMarkeet · espace producteurs
+    form_title: Demander l’ouverture d’une boutique
+    form_intro: Présentez votre activité et les produits que vous souhaitez proposer. Votre dossier est accessible uniquement par vous et les personnes habilitées.
+    contact_section: Votre contact
+    contact_email_note: Adresse de contact vérifiée %{email}
+    business_section: Votre entreprise et votre activité
+    documents_title: Pièces justificatives
+    documents_intro: Seules les pièces correspondant à votre forme juridique et à votre activité sont demandées. Les fichiers ne sont accessibles qu’après un contrôle de sécurité concluant.
+    required_badge: (obligatoire)
+    optional_badge: (facultatif)
+    select_option: Sélectionner
+    save_draft: Enregistrer le dossier
+    back_to_account: Retour à mon compte
+    upload_document: Envoyer la pièce
+    download_document: Télécharger la pièce contrôlée
+    remove_document: Retirer
+    submit: Déposer ma demande
+    show_title: Ma demande de boutique
+    status_label: Statut
+    current_version: Version %{number}
+    not_provided: Non renseigné
+    edit: Modifier et déposer une nouvelle version
+    history_title: Historique du dossier
+    document_unavailable: Fichier indisponible
+    classification_types:
+      legal_form: Forme juridique
+      activity: Activité
+    statuses:
+      draft: Brouillon
+      under_review: À examiner
+      changes_requested: Informations complémentaires demandées
+      accepted: Acceptée
+      rejected: Refusée
+    scan_status:
+      pending: Contrôle de sécurité en cours
+      clean: Contrôle de sécurité réussi
+      rejected: Fichier refusé lors du contrôle de sécurité
+    events:
+      draft_created: Brouillon créé
+      submitted: Demande déposée
+      revision_submitted: Version corrigée déposée
+      information_requested: Informations complémentaires demandées
+      accepted: Demande acceptée
+      rejected: Demande refusée
+      document_scan_rejected: Une pièce n’a pas passé le contrôle de sécurité
+      application_updated: Dossier modifié
+      document_uploaded: Pièce déposée
+      document_removed: Pièce retirée
+      shop_closed: Boutique fermée
+    fields:
+      contact_name: Nom du contact
+      contact_email: Adresse e-mail de contact
+      contact_phone: Téléphone de contact (facultatif)
+      business_name: Raison sociale
+      legal_form: Forme juridique
+      activity: Activité principale
+      siret: SIRET (14 chiffres)
+      vat_number: Numéro de TVA (facultatif)
+      activity_description: Présentation de l’activité
+      address_line_1: Adresse
+      address_line_2: Complément d’adresse (facultatif)
+      postal_code: Code postal
+      city: Ville
+      products_description: Produits proposés
+    errors:
+      documents_not_ready: Les pièces requises doivent être présentes et avoir passé le contrôle de sécurité avant le dépôt.
+      file_type_invalid: Format de fichier refusé. Utilisez un PDF, un JPEG ou un PNG.
+      file_too_large: Le fichier dépasse la limite autorisée de 15 Mo.
+    admin:
+      eyebrow: Administration sécurisée · MFA requise
+      queue_title: Demandes de boutique
+      queue_intro: Les dossiers de brouillon ne sont pas transmis à l’administration. Chaque consultation est motivée et journalisée.
+      configuration: Configuration des demandes
+      classifications: Formes juridiques et activités
+      requirements: Pièces demandées
+      access_reason_title: Motif de consultation requis
+      access_reason_description: Indiquez la raison professionnelle de l’accès. Ce motif sera conservé dans la trace d’accès.
+      access_reason: Motif de consultation
+      open_queue: Consulter la file
+      open_dossier: Ouvrir le dossier
+      application_number: Demande #%{id}
+      review: Examiner
+      back_to_queue: Retour aux demandes
+      empty_queue: Aucune demande à examiner.
+      no_documents: Aucune pièce n’a été jointe.
+      accept: Accepter la demande
+      information_reason: Pièces ou informations à fournir et motif
+      request_information: Demander des compléments
+      rejection_reason: Motif du refus
+      reject: Refuser la demande
+      classifications_intro: Configurez les valeurs proposées aux demandeurs. Aucun type ou secteur n’est prérempli.
+      add_classification: Ajouter une valeur
+      classification_type: Catégorie
+      classification_name: Nom affiché
+      active: Active
+      save: Enregistrer
+      no_classifications: Aucun référentiel configuré.
+      requirements_intro: Définissez les pièces strictement nécessaires par forme juridique et activité. Un champ vide signifie que la règle s’applique à toutes les valeurs de cette catégorie.
+      add_requirement: Ajouter une pièce demandée
+      requirement_name: Nom de la pièce
+      requirement_description: Explication et éléments attendus
+      all_legal_forms: Toutes les formes juridiques
+      all_activities: Toutes les activités
+      required: Obligatoire
+      no_requirements: Aucune pièce justificative n’est actuellement configurée.
+  flash:
+    rate_limited: Trop de tentatives. Veuillez réessayer plus tard.
+    product_moderation:
+      recorded: La décision a été enregistrée et une notification sera envoyée.
+      invalid: Choisissez un motif et une mesure valides et indiquez l’explication et les corrections attendues.
+    discovery:
+      favorited: Produit ajouté à vos favoris.
+      unfavorited: Produit retiré de vos favoris.
+      followed: Vous suivez cette boutique.
+      unfollowed: Vous ne suivez plus cette boutique.
+      posted: Votre publication a été enregistrée.
+    reviews:
+      submitted: Votre demande a été enregistrée. La fiche reste masquée pendant l’examen.
+      provided: Vos informations ont été transmises.
+      updated: La demande a été mise à jour.
+      invalid: Cette action n’a pas pu être effectuée. Vérifiez le statut et les informations fournies.
+      access_reason_required: Indiquez un motif de consultation administrative valide.
+    sessions:
+      invalid_credentials: Adresse e-mail ou mot de passe incorrect.
+    passwords:
+      reset_instructions_sent: Si cette adresse correspond à un compte, un e-mail de réinitialisation a été envoyé.
+      reset_success: Votre mot de passe a été réinitialisé.
+      passwords_do_not_match: Les mots de passe ne correspondent pas.
+      invalid_reset_link: Ce lien de réinitialisation est invalide ou a expiré.
+    account_assistance:
+      received: Si une assistance est possible, une personne habilitée reviendra vers cette adresse.
+      invalid_email: Indiquez une adresse e-mail valide.
+      use_email_change: "Vous êtes connecté : utilisez le changement d’adresse e-mail depuis votre compte."
+    registrations:
+      instructions_sent: Si cette adresse peut être utilisée, un message de vérification va être envoyé.
+    accounts:
+      current_password_invalid: Le mot de passe actuel est incorrect.
+      password_changed: Votre mot de passe a été modifié. Reconnectez-vous.
+      updated: Vos préférences ont été enregistrées.
+      closed: Votre compte a été fermé.
+      closure_not_allowed: La fermeture de ce compte ne peut pas être effectuée par ce parcours.
+      seller_application_closure_blocked: La fermeture est impossible pendant l’examen d’une candidature ou tant que les responsabilités liées à une boutique acceptée ne sont pas résolues.
+      orders_pending: Vos commandes en cours doivent être résolues avant la fermeture du compte.
+      email_verification_required: Vérifiez votre adresse e-mail avant de poursuivre.
+    email_verifications:
+      instructions_sent: Si votre compte n’est pas encore vérifié, un lien de vérification va être envoyé.
+      confirmed: Votre adresse e-mail est vérifiée.
+      invalid_link: Ce lien de vérification est invalide ou a expiré.
+    email_changes:
+      verification_required: Vérifiez votre adresse actuelle avant de demander un changement.
+      unavailable: Cette adresse ne peut pas être utilisée ou la demande n’a pas pu être enregistrée.
+      instructions_sent: Un lien de confirmation a été envoyé à la nouvelle adresse.
+      confirmed: Votre nouvelle adresse principale est confirmée.
+      invalid_link: Ce lien de changement d’adresse est invalide ou a expiré.
+    secondary_emails:
+      unchanged: Cette adresse est déjà configurée.
+      enter_address: Saisissez une adresse secondaire à confirmer.
+      instructions_sent: Un lien de confirmation a été envoyé à l’adresse secondaire.
+      confirmed: Votre adresse secondaire est confirmée pour les alertes et le contact uniquement.
+      invalid_link: Ce lien de confirmation est invalide ou a expiré.
+      removed: Votre adresse secondaire a été supprimée.
+    shops:
+      created: Votre boutique a été créée.
+      updated: Votre boutique a été mise à jour.
+      closed: Votre boutique a été fermée.
+      closure_not_allowed: La fermeture de cette boutique ne peut pas être effectuée.
+      review_pending: Une demande de révision est en cours. Elle doit être résolue avant la fermeture de la boutique.
+      orders_pending: Les commandes en cours de cette boutique doivent être résolues avant sa fermeture.
+    products:
+      created: Votre produit a été enregistré.
+      updated: Votre produit a été mis à jour.
+      published: Votre produit est publié.
+      unpublished: Votre produit a été retiré du catalogue.
+      suspended: Cette fiche est suspendue et ne peut pas être publiée.
+      imported: "%{count} fiche(s) importée(s), dont %{unresolved} unité(s) à confirmer."
+      import_invalid: Le fichier est invalide. Vérifiez son format et ses lignes ; aucun produit n’a été importé.
+      import_rate_limited: Trop d’importations. Veuillez réessayer plus tard.
+    inventory:
+      updated: Seuil de stock enregistré.
+      movement_created: Mouvement de stock enregistré.
+      invalid: Opération de stock impossible. Vérifiez la quantité et le motif.
+    passkeys:
+      rate_limited: Trop de demandes de clé d’accès. Veuillez réessayer plus tard.
+      expired_challenge: La demande de clé d’accès a expiré. Recommencez.
+      invalid_credential: La clé d’accès n’a pas pu être vérifiée.
+      credential_already_registered: Cette clé d’accès est déjà rattachée à un compte.
+      last_admin_passkey: L’unique clé d’accès d’un administrateur global ne peut pas être supprimée.
+      removed: La clé d’accès a été supprimée.
+      required_before_recovery_codes: Enregistrez une clé d’accès avant de générer des codes de récupération.
+    platform_mfa:
+      invalid_factor: La vérification a échoué. Recommencez la connexion.
+    seller_applications:
+      replacement_pending: Un remplacement est déjà en cours pour ce justificatif.
+      draft_created: Votre dossier est prêt à être complété.
+      updated: Votre dossier a été enregistré.
+      submitted: Votre demande a été déposée.
+      not_editable: Ce dossier ne peut pas être modifié dans son état actuel.
+      document_queued: Votre fichier a été transmis au contrôle de sécurité. Il restera inaccessible tant que le contrôle n’aura pas réussi.
+      document_removed: La pièce a été retirée.
+      access_reason_required: Un motif valide est requis pour consulter ce dossier.
+      reason_required: Un motif obligatoire et valide est requis.
+      information_requested: La demande de compléments a été envoyée.
+      accepted: La demande a été acceptée et le droit vendeur a été activé.
+      rejected: La demande a été refusée et le motif a été communiqué.
+      documents_not_ready: Les pièces ne sont pas toutes disponibles après contrôle; aucune activation n’a été effectuée.
+      classification_created: La valeur a été ajoutée.
+      classification_updated: La valeur a été mise à jour.
+      requirement_created: La pièce demandée a été ajoutée.
+      requirement_updated: La pièce demandée a été mise à jour.
+  pagination:
+    label: Pagination
+  errors:
+    forbidden:
+      title: Accès non autorisé
+      message: Vous n’avez pas l’autorisation d’accéder à cette page.
+      home_link: Retour à l’accueil
+  mailers:
+    stock_low:
+      subject: Seuil de stock faible
+      body: "Le produit %{product} a atteint son seuil de stock faible : %{available} %{unit} disponibles."
+    product_moderation:
+      subject: Décision concernant une fiche YooMarkeet
+      body: "Une décision concerne votre fiche « %{product} »."
+    product_review:
+      subject: "Suivi de votre demande de révision %{reference}"
+      body: "Votre demande %{reference} concernant « %{product} » a été mise à jour."
+      receipt_subject: "Accusé de réception de votre demande %{reference}"
+      receipt_body: "Votre demande de révision %{reference} concernant « %{product} » a bien été reçue. Votre fiche reste masquée pendant son examen."
+    password_reset:
+      subject: Réinitialisation de votre mot de passe YooMarkeet
+      introduction: "Vous pouvez réinitialiser votre mot de passe en suivant ce lien :"
+      link: réinitialiser mon mot de passe
+      expiration: Ce lien expirera dans %{duration}.
+    account:
+      email_verification:
+        subject: Vérifiez votre adresse e-mail YooMarkeet
+        introduction: Confirmez votre adresse e-mail pour activer les actions réservées de votre compte.
+        link: Vérifier mon adresse
+        expiration: Ce lien est à usage unique et expirera dans 24 heures.
+      email_change_confirmation:
+        subject: Confirmez votre nouvelle adresse YooMarkeet
+        introduction: Confirmez votre nouvelle adresse e-mail principale.
+        link: Confirmer ma nouvelle adresse
+        expiration: Ce lien est à usage unique et expirera dans 24 heures. Votre adresse actuelle reste active jusque-là.
+      email_change_alert:
+        subject: Demande de changement de votre adresse YooMarkeet
+        message: Une demande de changement de l’adresse principale vers %{email} a été faite. Si vous n’êtes pas à l’origine de cette demande, sécurisez votre compte.
+      email_change_completed:
+        subject: Votre adresse YooMarkeet a été modifiée
+        message: Votre adresse principale a été modifiée vers %{email}. Si vous n’êtes pas à l’origine de cette demande, sécurisez votre compte.
+      secondary_email_confirmation:
+        subject: Confirmez votre adresse secondaire YooMarkeet
+        introduction: Confirmez cette adresse secondaire pour les alertes et le contact. Elle ne permet pas de récupérer l’accès au compte.
+        link: Confirmer mon adresse secondaire
+        expiration: Ce lien est à usage unique et expirera dans 24 heures.
+      secondary_email_alert:
+        subject: Modification de votre adresse secondaire YooMarkeet
+        message: Une demande de remplacement de l’adresse secondaire par %{email} a été faite. Cette adresse ne permet pas de récupérer l’accès au compte.
+      secondary_email_added:
+        subject: Une adresse secondaire a été ajoutée à votre compte YooMarkeet
+        message: Une adresse secondaire vient d’être confirmée sur votre compte. Elle ne permet pas de récupérer l’accès au compte.
+      platform_admin_recovery_alert:
+        subject: Récupération de l’accès administrateur YooMarkeet
+        message: L’accès administrateur de ce compte a été réinitialisé après un contrôle d’identité. Les sessions et anciens facteurs ont été révoqués. Si vous n’en êtes pas à l’origine, contactez immédiatement le responsable de la plateforme.
+      closure_confirmation:
+        subject: Fermeture de votre compte YooMarkeet
+        message: Votre compte YooMarkeet a été fermé. Les données conservées suivent les règles de conservation approuvées.
+    seller_applications:
+      received:
+        subject: Votre demande de boutique a bien été déposée
+        body: Votre demande de boutique YooMarkeet a été déposée et sera examinée.
+      information_requested:
+        subject: Des informations complémentaires sont nécessaires
+        body: L’équipe YooMarkeet vous demande des éléments complémentaires pour examiner votre dossier.
+      accepted:
+        subject: Votre demande de boutique a été acceptée
+        body: Votre demande de boutique a été acceptée. Votre accès vendeur est activé; la création de votre boutique suivra le parcours dédié.
+      rejected:
+        subject: Réponse à votre demande de boutique
+        body: Votre demande de boutique n’a pas été acceptée. Vous pouvez corriger le dossier et déposer une nouvelle version.

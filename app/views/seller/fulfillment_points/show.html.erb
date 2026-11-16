@@ -1,0 +1,24 @@
+<section class="mx-auto w-full max-w-4xl rounded-3xl bg-white p-6 shadow-sm sm:p-8">
+  <h1 class="font-serif text-3xl font-semibold text-emerald-950"><%= @point.name %></h1>
+  <p class="mt-3"><%= t("fulfillment.modes.#{@point.mode}") %> · <%= t(@point.active? ? "fulfillment.active" : "fulfillment.inactive") %></p>
+  <p class="mt-2 whitespace-pre-line"><%= @point.location %></p>
+  <p class="mt-2 whitespace-pre-line"><%= @point.instructions %></p>
+  <p class="mt-2"><%= t("fulfillment.fee_display", amount: Money.new(@point.fee_cents, "EUR").format) %></p>
+  <%= link_to t("fulfillment.edit_point"), edit_seller_fulfillment_point_path(@point), class: "mt-3 inline-block font-semibold text-emerald-900 underline" %>
+  <h2 class="mt-8 font-serif text-2xl"><%= t("fulfillment.slots") %></h2>
+  <p class="mt-2 text-sm text-slate-700"><%= t("fulfillment.time_zone") %></p>
+  <div class="mt-4 space-y-3">
+    <% @slots.each do |slot| %>
+      <article class="rounded-2xl border border-slate-200 p-4">
+        <p><%= l(slot.starts_at, format: :short) %> – <%= l(slot.ends_at, format: :short) %></p>
+        <p><%= t("fulfillment.closes_at") %> : <%= l(slot.closes_at, format: :short) %></p>
+        <p><%= t("fulfillment.capacity") %> : <%= slot.capacity %> · <%= t(slot.active? ? "fulfillment.active" : "fulfillment.inactive") %></p>
+        <%= link_to t("fulfillment.edit_slot"), edit_seller_fulfillment_point_fulfillment_slot_path(@point, slot), class: "mt-2 inline-block font-semibold text-emerald-900 underline" %>
+        <%= link_to t("fulfillment.affected_orders"), seller_orders_path(slot_id: slot.id), class: "mt-2 block font-semibold text-emerald-900 underline" %>
+      </article>
+    <% end %>
+  </div>
+  <% if @pagy.pages > 1 %><nav aria-label="<%= t("pagination.label") %>" class="mt-4"><%== @pagy.series_nav %></nav><% end %>
+  <h2 class="mt-8 font-serif text-2xl"><%= t("fulfillment.new_slot") %></h2>
+  <%= render "seller/fulfillment_slots/form", point: @point, slot: @slot %>
+</section>

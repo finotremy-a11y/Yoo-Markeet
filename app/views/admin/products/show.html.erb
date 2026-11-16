@@ -1,0 +1,32 @@
+<section class="mx-auto w-full max-w-3xl space-y-6 rounded-3xl bg-white p-6 shadow-sm sm:p-8">
+  <h1 class="font-serif text-3xl font-semibold text-emerald-950"><%= @product.name %></h1>
+  <p><%= @product.shop.name %></p>
+  <p><%= @product.description %></p>
+  <p class="rounded-2xl bg-amber-50 p-4"><%= t("moderation.confidentiality") %></p>
+  <%= form_with url: moderate_admin_product_path(@product), scope: :moderation, class: "space-y-4" do |form| %>
+    <div>
+      <%= form.label :measure, t("moderation.measure"), class: "block font-medium" %>
+      <%= form.select :measure, ProductModerationEvent::MEASURES.map { |value| [t("moderation.measures.#{value}"), value] }, {}, class: "w-full rounded-xl border p-3" %>
+    </div>
+    <div>
+      <%= form.label :category, t("moderation.category"), class: "block font-medium" %>
+      <%= form.select :category, ProductModerationEvent::CATEGORIES.map { |value| [t("moderation.categories.#{value}"), value] }, {}, class: "w-full rounded-xl border p-3" %>
+    </div>
+    <% %i[reason corrections].each do |field| %>
+      <div>
+        <%= form.label field, t("moderation.#{field}"), class: "block font-medium" %>
+        <%= form.text_area field, required: true, maxlength: 2000, class: "w-full rounded-xl border p-3" %>
+      </div>
+    <% end %>
+    <%= form.submit t("moderation.submit"), class: "min-h-11 rounded-full bg-emerald-900 px-5 py-2 font-semibold text-white" %>
+  <% end %>
+  <h2 class="font-serif text-2xl"><%= t("moderation.history") %></h2>
+  <% @moderation_events.each do |event| %>
+    <article class="rounded-xl border p-4">
+      <p><%= l(event.created_at, format: :short) %> — <%= t("moderation.measures.#{event.measure}") %></p>
+      <p><%= event.reason %></p>
+      <p><%= event.corrections %></p>
+    </article>
+  <% end %>
+  <% if @pagy.pages > 1 %><nav aria-label="<%= t("pagination.label") %>"><%== @pagy.series_nav %></nav><% end %>
+</section>

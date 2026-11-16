@@ -1,0 +1,14 @@
+<div class="space-y-2 break-words">
+  <p><%= t("fulfillment.current_terms") %></p>
+  <p><%= proposal.original_fulfillment.dig("point", "name") %> · <%= proposal.original_fulfillment.dig("point", "location") %></p>
+  <% if proposal.original_fulfillment["confirmed_at"] %>
+    <p><%= l(Time.iso8601(proposal.original_fulfillment.fetch("confirmed_at")).in_time_zone("Paris"), format: :short) %></p>
+  <% end %>
+  <p><%= t("fulfillment.change_details", name: proposal.proposed_fulfillment.dig("point", "name"),
+    location: proposal.proposed_fulfillment.dig("point", "location"),
+    time: l(proposal.final_fulfillment_at.in_time_zone("Paris"), format: :short)) %></p>
+  <p class="whitespace-pre-line"><%= proposal.proposed_fulfillment.dig("point", "instructions") %></p>
+  <p class="whitespace-pre-line"><%= proposal.reason %></p>
+  <p><%= t("fulfillment.proposal_statuses.#{proposal.status}") %></p>
+  <p><%= t("fulfillment.unchanged_fees") %></p>
+</div>

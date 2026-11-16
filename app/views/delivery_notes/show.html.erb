@@ -1,0 +1,23 @@
+<section class="mx-auto w-full max-w-3xl space-y-4 rounded-3xl bg-white p-6">
+  <h1 class="font-serif text-3xl"><%= t("professionals.delivery_note") %> · <%= @note.id %></h1>
+  <p class="font-bold"><%= t("professionals.draft_notice") %></p>
+  <p><%= t("professionals.document_page", page: @pagy.page, pages: @pagy.pages) %></p>
+  <p><%= l(@note.delivered_at.in_time_zone("Paris"), format: :short) %></p>
+  <%= render "orders/professional_summary", professional: @note.snapshot["professional"] %>
+  <% if (fulfillment = @note.snapshot["fulfillment"]) %>
+    <p><%= t("fulfillment.modes.#{fulfillment.fetch("point").fetch("mode")}") %> · <%= fulfillment.fetch("point").fetch("name") %></p>
+    <p class="whitespace-pre-line break-words"><%= fulfillment.fetch("point").fetch("location") %></p>
+    <p class="whitespace-pre-line break-words"><%= fulfillment.fetch("point")["instructions"] %></p>
+    <p><%= t("orders.confirmed_at", time: l(Time.iso8601(@note.snapshot.fetch("fulfillment_at")).in_time_zone("Paris"), format: :short)) %></p>
+  <% end %>
+  <% @items.each do |item| %>
+    <article class="break-words rounded-2xl border p-4">
+      <p><%= item.fetch("product_name") %> · <%= item.fetch("quantity") %> <%= UnitOfMeasure.label(item.fetch("unit_code")) %></p>
+      <p><%= Money.new(item.fetch("unit_price_cents"), "EUR").format %> · <%= Money.new(item.fetch("line_total_cents"), "EUR").format %></p>
+    </article>
+  <% end %>
+  <% if @pagy.pages > 1 %><nav aria-label="<%= t("pagination.label") %>"><%== @pagy.series_nav %></nav><% end %>
+  <p><%= t("orders.fee") %> : <%= Money.new(@note.snapshot.fetch("fee_cents"), "EUR").format %></p>
+  <p><%= t("orders.total") %> : <%= Money.new(@note.snapshot.fetch("total_cents"), "EUR").format %></p>
+  <p><%= t("professionals.html_draft_notice") %></p>
+</section>

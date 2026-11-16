@@ -1,0 +1,23 @@
+<section class="mx-auto w-full max-w-4xl space-y-6">
+  <h1 class="font-serif text-3xl font-semibold text-emerald-950"><%= t("reviews.queue") %></h1>
+  <% unless @reviews %>
+    <%= form_with url: access_queue_admin_moderation_reviews_path, class: "space-y-3" do |form| %>
+      <%= form.label :access_reason, t("reviews.access_reason"), class: "block font-medium" %>
+      <%= form.text_field :access_reason, required: true, maxlength: 500, class: "w-full rounded-xl border p-3" %>
+      <%= form.submit t("reviews.open_queue"), class: "min-h-11 rounded-full bg-emerald-900 px-5 py-2 font-semibold text-white" %>
+    <% end %>
+  <% else %>
+  <% @reviews.each do |review| %>
+    <article class="rounded-2xl bg-white p-5 shadow-sm">
+      <h2 class="font-serif text-xl"><%= link_to review.product.name, admin_moderation_review_path(review), class: "underline" %> — <%= review.shop.name %></h2>
+      <p><%= review.reference %> — <%= t("reviews.statuses.#{review.status}") %></p>
+      <% if review.urgent? %><p class="font-semibold text-red-800"><%= t("reviews.urgent") %></p><% end %>
+      <p><%= t("reviews.ack_deadline") %> : <%= l(review.acknowledgement_due_on) %></p>
+      <p><%= t("reviews.deadline") %> : <%= l(review.decision_due_on) %></p>
+      <% if review.acknowledgement_overdue? || review.decision_overdue? %><p class="font-semibold text-red-800"><%= t("reviews.overdue") %></p><% end %>
+      <% if review.deadline_warning_due? %><p class="font-semibold text-amber-800"><%= t("reviews.warning_due") %></p><% end %>
+    </article>
+  <% end %>
+  <% if @pagy.pages > 1 %><nav aria-label="<%= t("pagination.label") %>"><%== @pagy.series_nav %></nav><% end %>
+  <% end %>
+</section>

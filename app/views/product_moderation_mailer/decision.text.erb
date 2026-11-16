@@ -1,0 +1,6 @@
+<%= t("mailers.product_moderation.body", product: @product.name) %>
+
+<%= t("moderation.reason") %> : <%= @event.reason %>
+<%= t("moderation.corrections") %> : <%= @event.corrections %>
+
+<%= seller_products_url %>

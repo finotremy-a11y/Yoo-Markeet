@@ -1,0 +1,45 @@
+<% summary = @preview.fetch(:summary) %>
+<section class="mx-auto w-full max-w-3xl rounded-3xl bg-white p-6 shadow-sm sm:p-8">
+  <h1 class="font-serif text-3xl font-semibold text-emerald-950"><%= t("checkout.review") %></h1>
+  <p class="mt-3"><%= t("checkout.review_notice") %></p>
+  <%= render "orders/professional_summary", professional: summary["professional"] %>
+  <p class="mt-4"><%= t("fulfillment.modes.#{summary.fetch("point").fetch("mode")}") %> · <%= summary.fetch("point").fetch("name") %></p>
+  <p class="whitespace-pre-line"><%= summary.fetch("point").fetch("location") %></p>
+  <p class="whitespace-pre-line"><%= summary.dig("point", "instructions") %></p>
+  <p><%= l(Time.iso8601(summary.fetch("slot").fetch("starts_at")).in_time_zone("Paris"), format: :short) %> – <%= l(Time.iso8601(summary.fetch("slot").fetch("ends_at")).in_time_zone("Paris"), format: :short) %></p>
+  <% @items.each do |item| %>
+    <article class="mt-4 rounded-2xl border border-slate-200 p-4">
+      <h2 class="font-semibold"><%= item.fetch("name") %></h2>
+      <p><%= ExactQuantity.format(item.fetch("quantity")) %> <%= UnitOfMeasure.label(item.fetch("unit_code")) %> · <%= Money.new(item.fetch("unit_price_cents"), "EUR").format %></p>
+      <p><%= t("orders.line_total", amount: Money.new(item.fetch("line_total_cents"), "EUR").format) %></p>
+      <p class="text-sm text-slate-600"><%= t("orders.quantity_rules", minimum: ExactQuantity.format(item.fetch("minimum_quantity")), step: ExactQuantity.format(item.fetch("quantity_step"))) %></p>
+    </article>
+  <% end %>
+  <% if @items_pagy.pages > 1 %>
+    <p class="mt-4"><%= t("checkout.review_page", page: @items_pagy.page, pages: @items_pagy.pages) %></p>
+    <div class="mt-3 flex flex-wrap gap-3">
+      <% [ @items_pagy.page - 1, @items_pagy.page + 1 ].each do |page| %>
+        <% next unless page.between?(1, @items_pagy.pages) %>
+        <%= button_to t(page < @items_pagy.page ? "checkout.previous" : "checkout.next"), cart_checkout_path(@cart),
+          params: { slot_id: summary.fetch("slot_id"), review_token: @preview.fetch(:token), page: page },
+          form: { data: { turbo: false } }, class: "min-h-11 rounded-full border border-emerald-900 px-5 py-2" %>
+      <% end %>
+    </div>
+  <% end %>
+  <dl class="mt-6 space-y-2">
+    <div><dt class="inline font-semibold"><%= t("orders.subtotal") %> :</dt> <dd class="inline"><%= Money.new(summary.fetch("subtotal_cents"), "EUR").format %></dd></div>
+    <div><dt class="inline font-semibold"><%= t("orders.fee") %> :</dt> <dd class="inline"><%= Money.new(summary.fetch("fee_cents"), "EUR").format %></dd></div>
+    <div><dt class="inline font-semibold"><%= t("orders.total") %> :</dt> <dd class="inline"><%= Money.new(summary.fetch("total_cents"), "EUR").format %></dd></div>
+  </dl>
+  <p class="mt-3"><%= t("orders.offline_payment") %></p>
+  <% if @review_complete %>
+    <%= form_with url: orders_path, class: "mt-6" do |form| %>
+      <%= hidden_field_tag :cart_id, @cart.id %>
+      <%= hidden_field_tag :accepted_token, @preview.fetch(:token) %>
+      <%= form.submit t("checkout.confirm"), class: "min-h-11 rounded-full bg-emerald-900 px-5 py-2 font-semibold text-white" %>
+    <% end %>
+  <% else %>
+    <p class="mt-6"><%= t("checkout.review_all_pages") %></p>
+  <% end %>
+  <%= link_to t("checkout.change_choice"), new_cart_checkout_path(@cart), class: "mt-4 inline-block underline" %>
+</section>

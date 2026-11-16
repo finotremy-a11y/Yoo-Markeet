@@ -1,0 +1,38 @@
+<section class="mx-auto w-full max-w-3xl space-y-4 rounded-3xl bg-white p-6">
+  <h1 class="font-serif text-3xl"><%= t("professionals.cart_context") %></h1>
+  <p><%= t("professionals.permissions_notice") %></p>
+  <%= button_to t("professionals.individual"), cart_professional_context_path(@cart), method: :patch,
+    params: { professional_context: { professional_customer_id: "" } }, class: "min-h-11 underline" %>
+  <% @customers.each do |customer| %>
+    <%= button_to customer.name, cart_professional_context_path(@cart), method: :patch,
+      params: { professional_context: { professional_customer_id: customer.id } }, class: "min-h-11 rounded-full border px-5 py-2" %>
+  <% end %>
+  <% if @pagy.pages > 1 %><nav aria-label="<%= t("pagination.label") %>"><%== @pagy.series_nav %></nav><% end %>
+  <% if @customer %>
+    <h2 class="font-serif text-2xl"><%= @customer.name %></h2>
+    <p><%= t("professionals.choose_recipients") %></p>
+    <%= form_with url: cart_professional_context_path(@cart), method: :patch, scope: :professional_context, class: "space-y-4" do |form| %>
+      <%= form.hidden_field :professional_customer_id, value: @customer.id %>
+      <% %w[ordering delivery billing].each do |function| %>
+        <fieldset class="space-y-2 rounded-2xl border p-4">
+          <legend><%= t("professionals.functions.#{function}") %></legend>
+          <%= hidden_field_tag "professional_context[#{function}_contact_id]", @cart.public_send("#{function}_contact_id") %>
+          <%= radio_button_tag "professional_context[#{function}_contact_id]", "", @cart.public_send("#{function}_contact_id").nil?, id: "recipient_#{function}_none" %>
+          <%= label_tag "recipient_#{function}_none", t("professionals.no_recipient") %>
+          <% @contacts.each do |contact| %>
+            <% next unless contact.functions.include?(function) %>
+            <div class="flex items-center gap-3">
+              <%= radio_button_tag "professional_context[#{function}_contact_id]", contact.id,
+                @cart.public_send("#{function}_contact_id") == contact.id, id: "recipient_#{function}_#{contact.id}" %>
+              <%= label_tag "recipient_#{function}_#{contact.id}", contact.name %>
+            </div>
+          <% end %>
+        </fieldset>
+      <% end %>
+      <%= form.submit t("professionals.save"), class: "min-h-11 rounded-full bg-emerald-900 px-5 py-2 text-white" %>
+    <% end %>
+    <% if @contacts_pagy.pages > 1 %><nav aria-label="<%= t("pagination.label") %>"><%== @contacts_pagy.series_nav %></nav><% end %>
+  <% end %>
+  <%= link_to t("checkout.choose"), new_cart_checkout_path(@cart), class: "inline-flex min-h-11 items-center underline" %>
+  <%= link_to t("cart.view"), cart_path(@cart), class: "inline-flex min-h-11 items-center underline" %>
+</section>

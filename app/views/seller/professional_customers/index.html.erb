@@ -1,0 +1,11 @@
+<section class="mx-auto w-full max-w-3xl space-y-4 rounded-3xl bg-white p-6">
+  <h1 class="font-serif text-3xl"><%= t("professionals.title") %></h1>
+  <%= link_to t("professionals.new_customer"), new_seller_professional_customer_path, class: "inline-flex min-h-11 items-center underline" %>
+  <% @customers.each do |customer| %>
+    <article class="rounded-2xl border p-4">
+      <%= link_to customer.name, seller_professional_customer_path(customer), class: "font-semibold underline" %>
+      <% if customer.archived_at %><p><%= t("professionals.archived") %></p><% end %>
+    </article>
+  <% end %>
+  <% if @pagy.pages > 1 %><nav aria-label="<%= t("pagination.label") %>"><%== @pagy.series_nav %></nav><% end %>
+</section>

@@ -1,0 +1,86 @@
+fr:
+  order_notifications:
+    fulfillment_change_confirmed:
+      subject: Votre nouvelle remise est confirmée
+      body: Votre accord a été enregistré. La nouvelle remise est confirmée ; les frais sont inchangés.
+    propose_fulfillment_change:
+      subject: Nouvelle proposition de remise
+      body: La boutique propose une autre remise. Sans votre accord, les modalités actuelles restent en vigueur et les frais sont inchangés.
+    accept_fulfillment_change:
+      subject: Changement de remise accepté
+      body: L’acheteur a accepté la nouvelle remise. Elle est désormais confirmée ; les frais sont inchangés.
+    deny_fulfillment_change:
+      subject: Changement de remise refusé
+      body: L’acheteur a refusé la proposition. Les modalités actuelles restent en vigueur.
+    withdraw_fulfillment_change:
+      subject: Proposition de remise retirée
+      body: La boutique a retiré sa proposition. Les modalités actuelles restent en vigueur.
+    report_fulfillment_incident:
+      subject: Information importante concernant votre remise
+      body: La boutique vous contacte individuellement pour convenir d’une solution. Aucune réaffectation ni annulation n’est automatique.
+    propose_price_change:
+      subject: Proposition de modification de prix
+      body: La boutique propose un nouveau prix pour un article. Consultez votre commande ; aucun changement ne s’applique sans votre accord.
+    accept_price_change:
+      subject: Modification de prix acceptée
+      body: L’acheteur a accepté la modification de prix proposée. Consultez la commande.
+    deny_price_change:
+      subject: Modification de prix refusée
+      body: L’acheteur a refusé la modification de prix proposée. Les conditions initiales restent en vigueur.
+    fulfillment_confirmation: "Remise confirmée : %{time} ; mode : %{mode} ; point : %{name} ; lieu : %{location}."
+    submit:
+      subject: Nouvelle commande à examiner
+      body: Une commande individuelle attend votre décision dans votre espace sécurisé.
+    accept:
+      subject: Commande acceptée
+      body: Votre commande a été acceptée. Consultez votre espace sécurisé pour les détails.
+    prepare:
+      subject: Commande en préparation
+      body: Votre commande est en préparation.
+    mark_ready:
+      subject: Commande prête
+      body: Votre commande est prête. Consultez votre espace sécurisé pour les modalités.
+    dispatch:
+      subject: Commande en livraison
+      body: Votre commande est en livraison.
+    deliver:
+      subject: Commande remise
+      body: La remise de votre commande a été enregistrée.
+    refuse:
+      subject: Commande refusée
+      body: Votre commande a été refusée. Consultez votre espace sécurisé pour le motif.
+    request_cancellation:
+      subject: Demande d’annulation
+      body: Une demande d’annulation attend votre décision dans votre espace sécurisé.
+    accept_cancellation:
+      subject: Annulation acceptée
+      body: Votre demande d’annulation a été acceptée.
+    deny_cancellation:
+      subject: Annulation refusée
+      body: Votre demande d’annulation a été refusée. Consultez votre espace sécurisé pour le motif.
+    mark_paid:
+      subject: Règlement marqué comme payé
+      body: La boutique a marqué votre règlement comme payé. Aucun paiement n’a été effectué par YooMarkeet.
+    correct_payment:
+      subject: Suivi du règlement corrigé
+      body: La boutique a corrigé le suivi de votre règlement en attente. Aucun paiement ni remboursement n’a été effectué par YooMarkeet.
+    order_reminder_24:
+      subject: Rappel de commande en attente
+      body: Une commande attend votre décision depuis 24 heures. Consultez votre espace sécurisé.
+    order_unanswered_48:
+      subject: Commande toujours en attente
+      body: Votre commande attend toujours une réponse après 48 heures. Elle reste réservée.
+    cancellation_reminder_24:
+      subject: Rappel de demande d’annulation
+      body: Une demande d’annulation attend votre décision depuis 24 heures. Consultez votre espace sécurisé.
+    cancellation_unanswered_48:
+      subject: Demande d’annulation toujours en attente
+      body: Votre demande d’annulation attend toujours une réponse après 48 heures. La commande reste réservée.
+    support_email: "Vous pouvez contacter le support à %{address}."
+    support_unavailable: Les coordonnées du support ne sont pas encore disponibles.
+    refusal_reasons:
+      insufficient_stock: Motif — stock insuffisant ou rupture.
+      unavailable: Motif — produit ou prestation indisponible.
+      price_catalog: Motif — erreur de prix ou de catalogue.
+      preparation_fulfillment: Motif — problème de préparation ou de remise.
+      other: Motif — autre.

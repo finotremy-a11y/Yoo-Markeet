@@ -1,0 +1,21 @@
+<section class="mx-auto w-full max-w-3xl space-y-6 rounded-3xl bg-white p-6 shadow-sm sm:p-8">
+  <h1 class="font-serif text-3xl font-semibold text-emerald-950"><%= t("discovery.manage_posts") %></h1>
+  <p><%= t("discovery.public_posts_notice") %></p>
+  <% if @post.errors.any? %>
+    <div role="alert" class="rounded-xl bg-red-50 p-4 text-red-800">
+      <ul><% @post.errors.full_messages.each do |message| %><li><%= message %></li><% end %></ul>
+    </div>
+  <% end %>
+  <%= form_with model: @post, url: seller_posts_path, class: "space-y-4" do |form| %>
+    <%= form.label :body, t("discovery.post_body"), class: "block font-medium" %>
+    <%= form.text_area :body, required: true, maxlength: 2000, class: "block w-full rounded-xl border p-3" %>
+    <%= form.submit t("discovery.post_submit"), class: "min-h-11 rounded-full bg-emerald-900 px-5 py-2 font-semibold text-white" %>
+  <% end %>
+  <% @posts.each do |post| %>
+    <article class="rounded-xl border p-4">
+      <p class="text-sm text-slate-600"><%= l(post.created_at, format: :short) %></p>
+      <p class="whitespace-pre-line"><%= post.body %></p>
+    </article>
+  <% end %>
+  <% if @pagy.pages > 1 %><nav aria-label="<%= t("pagination.label") %>"><%== @pagy.series_nav %></nav><% end %>
+</section>

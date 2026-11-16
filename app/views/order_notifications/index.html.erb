@@ -1,0 +1,19 @@
+<section class="mx-auto w-full max-w-3xl rounded-3xl bg-white p-6 shadow-sm sm:p-8">
+  <h1 class="font-serif text-3xl font-semibold text-emerald-950"><%= t("order_notifications_list.title") %></h1>
+  <% if @notifications.empty? %><p class="mt-4"><%= t("order_notifications_list.empty") %></p><% end %>
+  <div class="mt-4 space-y-3">
+    <% @notifications.each do |notification| %>
+      <article class="rounded-2xl border border-slate-200 p-4">
+        <h2 class="font-semibold"><%= t("order_notifications.#{notification.kind}.subject") %></h2>
+        <p class="mt-2"><%= notification.message %></p>
+        <p class="mt-2 text-sm text-slate-600"><%= t("order_notifications_list.received", time: l(notification.created_at.in_time_zone("Paris"), format: :short)) %></p>
+        <% order_url = OrderNotification::SELLER_KINDS.include?(notification.kind) ? seller_order_path(notification.order_id) : order_path(notification.order_id) %>
+        <%= link_to t("orders.view"), order_url, class: "mt-2 inline-block font-semibold text-emerald-900 underline" %>
+        <% if OrderNotification::SUPPORT_KINDS.include?(notification.kind) && Rails.configuration.x.order_support_email.present? %>
+          <%= mail_to Rails.configuration.x.order_support_email, t("order_notifications_list.contact_support"), class: "mt-2 block font-semibold text-emerald-900 underline" %>
+        <% end %>
+      </article>
+    <% end %>
+  </div>
+  <% if @pagy.pages > 1 %><nav aria-label="<%= t("pagination.label") %>" class="mt-6"><%== @pagy.series_nav %></nav><% end %>
+</section>

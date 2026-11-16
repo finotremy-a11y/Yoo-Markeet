@@ -1,0 +1,24 @@
+<section class="mx-auto w-full max-w-3xl rounded-3xl bg-white p-6 shadow-sm sm:p-8">
+  <h1 class="font-serif text-3xl font-semibold text-emerald-950"><%= t("cart.shop_title", shop: @cart.shop.name) %></h1>
+  <p class="mt-3"><%= t("cart.notice") %></p>
+  <% if @items.empty? %><p class="mt-4"><%= t("cart.empty") %></p><% end %>
+  <div class="mt-4 space-y-3">
+    <% @items.each do |item| %>
+      <article class="rounded-2xl border border-slate-200 p-4">
+        <h2 class="font-serif text-xl"><%= item.product.name %></h2>
+        <p><%= item.product.unit_code.present? ? UnitOfMeasure.label(item.product.unit_code) : t("products.unresolved_unit", unit: item.product.unit.presence || t("products.unknown_unit")) %></p>
+        <%= form_with model: [ @cart, item ], class: "mt-3 space-y-2" do |form| %>
+          <%= form.label :quantity, t("cart.quantity"), class: "block font-medium" %>
+          <%= form.text_field :quantity, value: ExactQuantity.format(item.quantity), required: true, inputmode: "decimal", class: "block w-full rounded-xl border p-3" %>
+          <%= form.submit t("cart.update"), class: "min-h-11 rounded-full border border-emerald-900 px-5 py-2 font-semibold" %>
+        <% end %>
+        <%= button_to t("cart.remove"), cart_cart_item_path(@cart, item), method: :delete, class: "mt-3 underline" %>
+      </article>
+    <% end %>
+  </div>
+  <% if @pagy.pages > 1 %><nav aria-label="<%= t("pagination.label") %>" class="mt-6"><%== @pagy.series_nav %></nav><% end %>
+  <% if Rails.configuration.x.order_checkout_enabled %>
+    <%= link_to t("professionals.cart_context"), edit_cart_professional_context_path(@cart), class: "mt-6 inline-flex min-h-11 items-center underline" %>
+    <%= link_to t("checkout.choose"), new_cart_checkout_path(@cart), class: "mt-6 inline-flex min-h-11 items-center rounded-full bg-emerald-900 px-5 py-2 font-semibold text-white" %>
+  <% end %>
+</section>

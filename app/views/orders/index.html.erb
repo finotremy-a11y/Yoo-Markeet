@@ -1,0 +1,14 @@
+<section class="mx-auto w-full max-w-3xl rounded-3xl bg-white p-6 shadow-sm sm:p-8">
+  <h1 class="font-serif text-3xl font-semibold text-emerald-950"><%= t("orders.purchases") %></h1>
+  <% if @orders.empty? %><p class="mt-4"><%= t("orders.empty") %></p><% end %>
+  <div class="mt-4 space-y-3">
+    <% @orders.each do |order| %>
+      <article class="rounded-2xl border border-slate-200 p-4">
+        <h2 class="font-semibold"><%= t("orders.number", number: order.id) %> · <%= order.shop.name %></h2>
+        <p><%= t("orders.statuses.#{order.status}") %> · <%= Money.new(order.total_cents, "EUR").format %></p>
+        <%= link_to t("orders.view"), order_path(order), class: "mt-2 inline-block font-semibold text-emerald-900 underline" %>
+      </article>
+    <% end %>
+  </div>
+  <% if @pagy.pages > 1 %><nav aria-label="<%= t("pagination.label") %>" class="mt-6"><%== @pagy.series_nav %></nav><% end %>
+</section>

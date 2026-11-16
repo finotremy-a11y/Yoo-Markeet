@@ -1,0 +1,106 @@
+fr:
+  professionals:
+    title: Clients professionnels
+    new_customer: Ajouter un client professionnel
+    name: Nom de l’organisme
+    reference: Référence professionnelle
+    commercial_terms: Conditions commerciales
+    payment_terms: Conditions de règlement
+    instructions: Consignes
+    archived: Archivé
+    archive: Archiver
+    edit: Modifier la fiche
+    save: Enregistrer
+    saved: Informations professionnelles enregistrées.
+    contacts: Contacts
+    contact_name: Nom du contact
+    email_address: Adresse e-mail du contact
+    phone: Téléphone du contact
+    contact_not_access: La fonction d’un contact ne donne aucun accès au compte. Aucun document n’est envoyé automatiquement à ce contact.
+    add_contact: Ajouter le contact
+    addresses: Adresses
+    address: Adresse professionnelle
+    address_purpose: Usage de l’adresse
+    add_address: Ajouter l’adresse
+    accesses: Habilitations nominatives
+    account_email: Adresse vérifiée du compte personnel à habiliter
+    verified_account_required: Sélectionnez un compte personnel actif dont l’adresse principale est vérifiée.
+    permissions_notice: Les permissions sont indépendantes. Commander ne donne pas accès aux bons de livraison ou aux brouillons de facturation. Aucun accès aux commandes des autres contacts n’est accordé.
+    can_order: Commander pour cet organisme
+    can_view_deliveries: Consulter ses propres bons de livraison
+    can_view_invoice_drafts: Accéder aux brouillons de facturation (intégration à venir)
+    grant: Enregistrer explicitement les permissions
+    revoke: Révoquer les permissions
+    allowed: Autorisé
+    denied: Non autorisé
+    cart_context: Choisir le contexte particulier ou professionnel
+    individual: Achat personnel
+    choose_recipients: Choisissez les destinataires à conserver dans la commande. Leur sélection n’accorde aucun accès et ne déclenche aucun envoi.
+    no_recipient: Aucun destinataire sélectionné
+    invalid_context: Contexte ou destinataire indisponible. Vérifiez vos permissions et sélectionnez à nouveau.
+    delivery_note: Bon de livraison
+    draft_notice: BROUILLON — NON ÉMIS
+    document_page: "Page %{page} sur %{pages} — les totaux portent sur l’ensemble des lignes du bon."
+    html_draft_notice: Version HTML de travail, imprimable depuis le navigateur. Imprimez toutes les pages si le bon en comporte plusieurs. La génération PDF reste à réaliser ; ce document n’est pas une facture définitive.
+    functions:
+      ordering: Commande
+      delivery: Réception
+      accounting: Comptabilité
+      billing: Facturation
+    audit:
+      create: Création
+      update: Modification
+    records:
+      professional_customer: Fiche professionnelle
+      professional_contact: Contact professionnel
+      professional_address: Adresse professionnelle
+      professional_customer_access: Habilitation nominative
+    fields:
+      id: Identifiant
+      shop_id: Boutique
+      professional_customer_id: Organisme
+      user_id: Compte personnel
+      name: Nom
+      reference: Référence
+      commercial_terms: Conditions commerciales
+      payment_terms: Conditions de règlement
+      instructions: Consignes
+      archived_at: Archivage
+      email_address: Adresse e-mail
+      phone: Téléphone
+      functions: Fonctions
+      purpose: Usage
+      address: Adresse
+      can_order: Permission de commander
+      can_view_deliveries: Permission de consulter ses bons
+      can_view_invoice_drafts: Permission de consulter les brouillons de facturation
+      revoked_at: Révocation
+  activerecord:
+    models:
+      professional_customer: Client professionnel
+      professional_contact: Contact professionnel
+      professional_address: Adresse professionnelle
+      professional_customer_access: Habilitation nominative
+      delivery_note: Bon de livraison
+    attributes:
+      professional_customer:
+        name: Nom de l’organisme
+        reference: Référence
+        commercial_terms: Conditions commerciales
+        payment_terms: Conditions de règlement
+        instructions: Consignes
+      professional_contact:
+        name: Nom
+        email_address: Adresse e-mail
+        phone: Téléphone
+        functions: Fonctions
+        professional_customer: Organisme
+      professional_address:
+        purpose: Usage
+        address: Adresse
+        instructions: Consignes
+        professional_customer: Organisme
+      professional_customer_access:
+        user: Compte personnel
+        user_id: Compte personnel
+        professional_customer: Organisme

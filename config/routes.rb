@@ -1,0 +1,142 @@
+Rails.application.routes.draw do
+  resource :session
+  resource :registration, only: %i[new create]
+  resource :account, only: %i[show update destroy]
+  resources :order_notifications, only: :index
+  resources :delivery_notes, only: :show
+  resources :orders, only: %i[index show create] do
+    resource :cancellation_request, only: :create, controller: :order_cancellation_requests
+    resources :price_proposals, only: [] do
+      resource :decision, only: :create, controller: :order_price_proposal_decisions
+    end
+    resources :fulfillment_proposals, only: [] do
+      resource :decision, only: :create, controller: :order_fulfillment_proposal_decisions
+    end
+  end
+  resources :carts, only: %i[index show] do
+    resources :cart_items, only: %i[update destroy]
+    resource :checkout, only: %i[new create]
+    resource :professional_context, only: %i[edit update], controller: :professional_cart_contexts
+  end
+  resource :shop, only: %i[show create edit update] do
+    post :close
+  end
+  resources :shop_media, only: :show, path: "media"
+  resources :product_review_attachments, only: :show
+  resources :passwords, param: :token
+  resource :account_assistance_request, only: %i[new create]
+
+  post "account/resend_verification", to: "email_verifications#create", as: :resend_email_verification
+  get "email_verifications/:token", to: "email_verifications#show", as: :email_verification
+  patch "email_verifications/:token", to: "email_verifications#update", as: :confirm_email_verification
+  resources :email_changes, param: :token, only: %i[create show update]
+  post "secondary_email", to: "secondary_emails#create", as: :secondary_email
+  delete "secondary_email", to: "secondary_emails#destroy"
+  get "secondary_emails/:token", to: "secondary_emails#show", as: :secondary_email_confirmation
+  patch "secondary_emails/:token", to: "secondary_emails#update", as: :confirm_secondary_email
+  resources :passkeys, only: %i[create destroy] do
+    collection do
+      post :options
+    end
+  end
+  resource :mfa_recovery_codes, only: :create
+  resource :platform_mfa_session, only: %i[new create], controller: :platform_mfa_sessions
+  get "platform_mfa_session/options", to: "platform_mfa_sessions#options", as: :platform_mfa_options
+
+  resource :seller_application, only: %i[new create show edit update] do
+    post :submit, on: :collection
+  end
+  resources :seller_application_documents, only: %i[create show destroy] do
+    post :replace, on: :member
+  end
+
+  namespace :admin do
+    resources :product_reports, only: %i[index show] do
+      post :access_queue, on: :collection
+      post :close, on: :member
+    end
+    resources :moderation_reviews, only: %i[index show] do
+      post :access_queue, on: :collection
+      member do
+        post :acknowledge
+        post :request_information
+        post :prioritize
+        post :extend_deadline
+        post :decide
+        post :supersede
+      end
+    end
+    resources :products, only: %i[index show] do
+      post :access_queue, on: :collection
+      post :moderate, on: :member
+    end
+    resources :seller_applications, only: %i[index show] do
+      collection do
+        post :access_queue
+      end
+      member do
+        post :access
+        post :request_information
+        post :accept
+        post :reject
+      end
+    end
+    resources :seller_application_classifications, only: %i[index create update]
+    resources :seller_document_requirements, only: %i[index create update]
+  end
+  namespace :seller do
+    resources :professional_customers, only: %i[index new create show edit update] do
+      resources :professional_contacts, only: %i[create update]
+      resources :professional_addresses, only: %i[create update]
+      resources :professional_customer_accesses, only: %i[create update]
+    end
+    resources :orders, only: %i[index show] do
+      resources :events, only: :create, controller: :order_events
+    end
+    resources :fulfillment_points, only: %i[index new create show edit update] do
+      resources :fulfillment_slots, only: %i[create edit update]
+    end
+    resources :shop_media, only: %i[create show destroy], path: "media"
+    resources :posts, only: %i[index create]
+    resource :product_import, only: :create, controller: :product_imports
+    resources :moderation_reviews, only: %i[index show] do
+      post :provide_information, on: :member
+      resources :review_attachments, only: :create
+    end
+    resources :products, only: %i[index new create edit update] do
+      resource :moderation_review, only: :create, controller: :moderation_reviews
+      resources :stock_movements, only: :create, controller: :stock_movements
+      resource :inventory, only: :update, controller: :product_inventories
+      member do
+        post :publish
+        post :unpublish
+      end
+    end
+  end
+  namespace :catalog do
+    resource :local_search, only: %i[new create]
+    resources :categories, only: :index
+    resources :favorites, only: :index
+    resources :feed, only: :index
+    resources :products, only: %i[index show] do
+      resource :cart_item, only: :create, controller: "/cart_items"
+      resource :favorite, only: %i[create destroy]
+      resources :reports, only: :create, controller: :product_reports
+    end
+    resources :shops, only: %i[index show] do
+      resource :follow, only: %i[create destroy]
+      resources :posts, only: :index
+    end
+  end
+  # Define your application routes per the DSL in https://guides.rubyonrails.org/routing.html
+
+  # Reveal health status on /up that returns 200 if the app boots with no exceptions, otherwise 500.
+  # Can be used by load balancers and uptime monitors to verify that the app is live.
+  get "up" => "rails/health#show", as: :rails_health_check
+
+  # Render dynamic PWA files from app/views/pwa/* (remember to link manifest in application.html.erb)
+  # get "manifest" => "rails/pwa#manifest", as: :pwa_manifest
+  # get "service-worker" => "rails/pwa#service_worker", as: :pwa_service_worker
+
+  root "home#index"
+end

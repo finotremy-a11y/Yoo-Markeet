@@ -1,0 +1,35 @@
+<section class="mx-auto w-full max-w-4xl rounded-3xl bg-white p-6 shadow-sm sm:p-8">
+  <div class="flex flex-wrap items-center justify-between gap-4">
+    <h1 class="font-serif text-3xl font-semibold text-emerald-950"><%= t("products.title") %></h1>
+    <%= link_to t("products.new"), new_seller_product_path, class: "inline-flex min-h-11 items-center rounded-full bg-emerald-900 px-5 py-2 font-semibold text-white" %>
+  </div>
+  <p class="mt-3 text-slate-700"><%= t("products.publication_notice") %></p>
+  <details class="mt-5 rounded-2xl border border-slate-200 p-4">
+    <summary class="cursor-pointer font-semibold"><%= t("products.import_title") %></summary>
+    <p class="mt-2 text-sm text-slate-700"><%= t("products.import_format") %></p>
+    <%= form_with url: seller_product_import_path, multipart: true, class: "mt-3 flex flex-wrap items-end gap-3" do %>
+      <div>
+        <%= label_tag :file, t("products.import_file"), class: "block font-medium" %>
+        <%= file_field_tag :file, required: true, accept: ".csv,text/csv", class: "mt-2 block max-w-full" %>
+      </div>
+      <%= submit_tag t("products.import_submit"), class: "min-h-11 rounded-full border border-emerald-900 px-5 py-2 font-semibold" %>
+    <% end %>
+  </details>
+  <div class="mt-6 grid gap-4 sm:grid-cols-2">
+    <% @products.each do |product| %>
+      <article class="rounded-2xl border border-slate-200 p-4">
+        <h2 class="font-serif text-xl"><%= product.name %></h2>
+        <p class="mt-2 text-sm text-slate-700"><%= product.category %></p>
+        <%= link_to t("products.edit"), edit_seller_product_path(product), class: "mt-3 inline-flex font-semibold text-emerald-900 underline" %>
+        <% if product.moderation_status == "suspended" %>
+          <p class="mt-2 text-red-800"><%= t("products.suspended") %></p>
+        <% elsif product.published? %>
+          <%= button_to t("products.unpublish"), unpublish_seller_product_path(product), class: "mt-3 block underline" %>
+        <% else %>
+          <%= button_to t("products.publish"), publish_seller_product_path(product), class: "mt-3 block underline" %>
+        <% end %>
+      </article>
+    <% end %>
+  </div>
+  <% if @pagy.pages > 1 %><nav aria-label="<%= t("pagination.label") %>" class="mt-6"><%== @pagy.series_nav %></nav><% end %>
+</section>

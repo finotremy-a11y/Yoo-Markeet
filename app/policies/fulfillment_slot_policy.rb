@@ -1,0 +1,2 @@
+class FulfillmentSlotPolicy < FulfillmentPointPolicy
+end

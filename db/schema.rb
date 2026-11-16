@@ -1,0 +1,1104 @@
+# This file is auto-generated from the current state of the database. Instead
+# of editing this file, please use the migrations feature of Active Record to
+# incrementally modify your database, and then regenerate this schema definition.
+#
+# This file is the source Rails uses to define your schema when running `bin/rails
+# db:schema:load`. When creating a new database, `bin/rails db:schema:load` tends to
+# be faster and is potentially less error prone than running all of your
+# migrations from scratch. Old migrations may fail to apply correctly if those
+# migrations use external dependencies or application code.
+#
+# It's strongly recommended that you check this file into your version control system.
+
+ActiveRecord::Schema[8.1].define(version: 2026_11_16_113000) do
+  # These are extensions that must be enabled in order to support this database
+  enable_extension "pg_catalog.plpgsql"
+
+  create_table "account_assistance_requests", force: :cascade do |t|
+    t.string "contact_email", null: false
+    t.string "status", default: "received", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.datetime "closed_at"
+    t.index ["closed_at"], name: "index_account_assistance_requests_on_closed_at"
+    t.index ["contact_email", "created_at"], name: "idx_on_contact_email_created_at_fee5bbb86a"
+  end
+
+  create_table "account_email_deliveries", force: :cascade do |t|
+    t.bigint "user_id", null: false
+    t.string "purpose", null: false
+    t.datetime "created_at", null: false
+    t.index ["user_id", "purpose", "created_at"], name: "index_account_email_deliveries_for_rate_limit"
+    t.index ["user_id"], name: "index_account_email_deliveries_on_user_id"
+  end
+
+  create_table "active_storage_attachments", force: :cascade do |t|
+    t.string "name", null: false
+    t.string "record_type", null: false
+    t.bigint "record_id", null: false
+    t.bigint "blob_id", null: false
+    t.datetime "created_at", null: false
+    t.index ["blob_id"], name: "index_active_storage_attachments_on_blob_id"
+    t.index ["record_type", "record_id", "name", "blob_id"], name: "index_active_storage_attachments_uniqueness", unique: true
+  end
+
+  create_table "active_storage_blobs", force: :cascade do |t|
+    t.string "key", null: false
+    t.string "filename", null: false
+    t.string "content_type"
+    t.text "metadata"
+    t.string "service_name", null: false
+    t.bigint "byte_size", null: false
+    t.string "checksum"
+    t.datetime "created_at", null: false
+    t.index ["key"], name: "index_active_storage_blobs_on_key", unique: true
+  end
+
+  create_table "active_storage_variant_records", force: :cascade do |t|
+    t.bigint "blob_id", null: false
+    t.string "variation_digest", null: false
+    t.index ["blob_id", "variation_digest"], name: "index_active_storage_variant_records_uniqueness", unique: true
+  end
+
+  create_table "anonymized_moderation_decisions", force: :cascade do |t|
+    t.string "category", null: false
+    t.string "decision", null: false
+    t.integer "occurred_year", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+  end
+
+  create_table "cart_items", force: :cascade do |t|
+    t.bigint "shop_id", null: false
+    t.bigint "cart_id", null: false
+    t.bigint "product_id", null: false
+    t.decimal "quantity", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["cart_id", "product_id"], name: "index_cart_items_on_cart_id_and_product_id", unique: true
+    t.index ["cart_id"], name: "index_cart_items_on_cart_id"
+    t.index ["product_id"], name: "index_cart_items_on_product_id"
+    t.index ["shop_id"], name: "index_cart_items_on_shop_id"
+    t.check_constraint "quantity > 0::numeric AND quantity <= 999999999.999 AND quantity = trunc(quantity, 3) AND quantity <> 'NaN'::numeric", name: "cart_items_quantity_check"
+  end
+
+  create_table "carts", force: :cascade do |t|
+    t.bigint "shop_id", null: false
+    t.bigint "user_id", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.bigint "professional_customer_id"
+    t.bigint "ordering_contact_id"
+    t.bigint "delivery_contact_id"
+    t.bigint "billing_contact_id"
+    t.index ["billing_contact_id"], name: "index_carts_on_billing_contact_id"
+    t.index ["delivery_contact_id"], name: "index_carts_on_delivery_contact_id"
+    t.index ["id", "shop_id"], name: "index_carts_on_id_and_shop_id", unique: true
+    t.index ["ordering_contact_id"], name: "index_carts_on_ordering_contact_id"
+    t.index ["professional_customer_id"], name: "index_carts_on_professional_customer_id"
+    t.index ["shop_id", "user_id"], name: "index_carts_on_shop_id_and_user_id", unique: true
+    t.index ["shop_id"], name: "index_carts_on_shop_id"
+    t.index ["user_id"], name: "index_carts_on_user_id"
+    t.check_constraint "professional_customer_id IS NOT NULL OR ordering_contact_id IS NULL AND delivery_contact_id IS NULL AND billing_contact_id IS NULL", name: "carts_professional_contacts_check"
+  end
+
+  create_table "delivery_notes", force: :cascade do |t|
+    t.bigint "shop_id", null: false
+    t.bigint "order_id", null: false
+    t.bigint "order_event_id", null: false
+    t.bigint "professional_customer_id"
+    t.datetime "delivered_at", null: false
+    t.jsonb "snapshot", null: false
+    t.datetime "anonymized_at"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["order_event_id"], name: "index_delivery_notes_on_order_event_id", unique: true
+    t.index ["order_id"], name: "index_delivery_notes_on_order_id", unique: true
+    t.index ["professional_customer_id"], name: "index_delivery_notes_on_professional_customer_id"
+    t.index ["shop_id"], name: "index_delivery_notes_on_shop_id"
+  end
+
+  create_table "fulfillment_configuration_events", force: :cascade do |t|
+    t.bigint "shop_id", null: false
+    t.string "record_type", null: false
+    t.bigint "record_id", null: false
+    t.jsonb "changed_fields", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["shop_id", "record_type", "record_id"], name: "index_fulfillment_configuration_events_record"
+    t.index ["shop_id"], name: "index_fulfillment_configuration_events_on_shop_id"
+  end
+
+  create_table "fulfillment_points", force: :cascade do |t|
+    t.bigint "shop_id", null: false
+    t.string "mode", null: false
+    t.string "name", null: false
+    t.text "location", null: false
+    t.boolean "active", default: true, null: false
+    t.integer "fee_cents", default: 0, null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.text "instructions", default: "", null: false
+    t.index ["id", "shop_id"], name: "index_fulfillment_points_on_id_and_shop_id", unique: true
+    t.index ["shop_id", "active"], name: "index_fulfillment_points_on_shop_id_and_active"
+    t.index ["shop_id"], name: "index_fulfillment_points_on_shop_id"
+    t.check_constraint "fee_cents >= 0", name: "fulfillment_points_fee_nonnegative"
+    t.check_constraint "mode::text = ANY (ARRAY['pickup'::character varying::text, 'delivery'::character varying::text])", name: "fulfillment_points_mode_check"
+  end
+
+  create_table "fulfillment_slots", force: :cascade do |t|
+    t.bigint "shop_id", null: false
+    t.bigint "fulfillment_point_id", null: false
+    t.datetime "starts_at", null: false
+    t.datetime "ends_at", null: false
+    t.datetime "closes_at", null: false
+    t.integer "capacity", null: false
+    t.boolean "active", default: true, null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.integer "anonymized_occupancy_count", default: 0, null: false
+    t.index ["fulfillment_point_id"], name: "index_fulfillment_slots_on_fulfillment_point_id"
+    t.index ["id", "shop_id"], name: "index_fulfillment_slots_on_id_and_shop_id", unique: true
+    t.index ["shop_id", "fulfillment_point_id", "active", "closes_at"], name: "index_fulfillment_slots_on_availability"
+    t.index ["shop_id"], name: "index_fulfillment_slots_on_shop_id"
+    t.check_constraint "anonymized_occupancy_count >= 0", name: "fulfillment_slots_anonymized_occupancy_nonnegative"
+    t.check_constraint "capacity > 0", name: "fulfillment_slots_capacity_positive"
+    t.check_constraint "starts_at < ends_at", name: "fulfillment_slots_times_check"
+  end
+
+  create_table "mfa_recovery_codes", force: :cascade do |t|
+    t.bigint "user_id", null: false
+    t.string "code_digest", null: false
+    t.datetime "used_at"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["code_digest"], name: "index_mfa_recovery_codes_on_code_digest", unique: true
+    t.index ["user_id", "used_at"], name: "index_mfa_recovery_codes_on_user_id_and_used_at"
+    t.index ["user_id"], name: "index_mfa_recovery_codes_on_user_id"
+  end
+
+  create_table "municipalities", force: :cascade do |t|
+    t.string "code", null: false
+    t.string "name", null: false
+    t.jsonb "postal_codes", default: [], null: false
+    t.decimal "latitude", precision: 10, scale: 6, null: false
+    t.decimal "longitude", precision: 10, scale: 6, null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index "lower((name)::text)", name: "index_municipalities_on_lower_name"
+    t.index ["code"], name: "index_municipalities_on_code", unique: true
+    t.check_constraint "latitude >= '-90'::integer::numeric AND latitude <= 90::numeric AND longitude >= '-180'::integer::numeric AND longitude <= 180::numeric", name: "municipalities_coordinates_check"
+  end
+
+  create_table "order_cancellation_requests", force: :cascade do |t|
+    t.bigint "shop_id", null: false
+    t.bigint "order_id", null: false
+    t.bigint "requested_by_id"
+    t.string "status", default: "pending", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["created_at", "id"], name: "index_pending_cancellations_for_reminders", where: "((status)::text = 'pending'::text)"
+    t.index ["id", "shop_id", "order_id"], name: "index_cancellation_requests_on_identity", unique: true
+    t.index ["order_id"], name: "index_one_pending_cancellation_per_order", unique: true, where: "((status)::text = 'pending'::text)"
+    t.index ["order_id"], name: "index_order_cancellation_requests_on_order_id"
+    t.index ["requested_by_id"], name: "index_order_cancellation_requests_on_requested_by_id"
+    t.index ["shop_id"], name: "index_order_cancellation_requests_on_shop_id"
+    t.check_constraint "status::text = ANY (ARRAY['pending'::character varying::text, 'accepted'::character varying::text, 'denied'::character varying::text, 'closed_by_refusal'::character varying::text])", name: "order_cancellation_requests_status_check"
+  end
+
+  create_table "order_events", force: :cascade do |t|
+    t.bigint "shop_id", null: false
+    t.bigint "order_id", null: false
+    t.bigint "actor_id"
+    t.bigint "session_id"
+    t.bigint "order_cancellation_request_id"
+    t.string "actor_role", null: false
+    t.string "action", null: false
+    t.string "from_status"
+    t.string "to_status", null: false
+    t.string "reason_code"
+    t.text "reason"
+    t.string "idempotency_key"
+    t.jsonb "operation", default: {}, null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.datetime "notification_recorded_at"
+    t.bigint "order_price_proposal_id"
+    t.bigint "order_fulfillment_proposal_id"
+    t.index ["actor_id"], name: "index_order_events_on_actor_id"
+    t.index ["created_at", "id"], name: "index_order_events_pending_notifications", where: "(notification_recorded_at IS NULL)"
+    t.index ["id", "shop_id", "order_id"], name: "index_order_events_on_identity", unique: true
+    t.index ["order_cancellation_request_id"], name: "index_order_events_on_order_cancellation_request_id"
+    t.index ["order_fulfillment_proposal_id"], name: "index_order_events_on_order_fulfillment_proposal_id"
+    t.index ["order_id", "idempotency_key"], name: "index_order_events_on_operation_key", unique: true, where: "(idempotency_key IS NOT NULL)"
+    t.index ["order_id"], name: "index_order_events_on_order_id"
+    t.index ["order_price_proposal_id"], name: "index_order_events_on_order_price_proposal_id"
+    t.index ["shop_id"], name: "index_order_events_on_shop_id"
+    t.check_constraint "actor_role::text = ANY (ARRAY['buyer'::character varying::text, 'seller'::character varying::text])", name: "order_events_actor_role_check"
+  end
+
+  create_table "order_fulfillment_proposals", force: :cascade do |t|
+    t.bigint "shop_id", null: false
+    t.bigint "order_id", null: false
+    t.bigint "source_slot_id"
+    t.bigint "target_slot_id"
+    t.integer "source_revision", null: false
+    t.jsonb "original_fulfillment", null: false
+    t.jsonb "proposed_fulfillment", null: false
+    t.datetime "final_fulfillment_at", null: false
+    t.text "reason"
+    t.string "status", default: "pending", null: false
+    t.datetime "resolved_at"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["id", "shop_id", "order_id"], name: "index_fulfillment_proposals_identity", unique: true
+    t.index ["order_id"], name: "index_one_pending_fulfillment_proposal", unique: true, where: "((status)::text = 'pending'::text)"
+    t.index ["shop_id", "order_id"], name: "index_order_fulfillment_proposals_on_shop_id_and_order_id"
+    t.index ["shop_id"], name: "index_order_fulfillment_proposals_on_shop_id"
+    t.index ["source_slot_id"], name: "index_order_fulfillment_proposals_on_source_slot_id"
+    t.index ["target_slot_id"], name: "index_order_fulfillment_proposals_on_target_slot_id"
+    t.check_constraint "status::text = 'pending'::text AND resolved_at IS NULL OR status::text <> 'pending'::text AND resolved_at IS NOT NULL", name: "fulfillment_proposals_resolution"
+    t.check_constraint "status::text = ANY (ARRAY['pending'::character varying::text, 'accepted'::character varying::text, 'denied'::character varying::text, 'withdrawn'::character varying::text, 'voided'::character varying::text])", name: "fulfillment_proposals_status"
+  end
+
+  create_table "order_items", force: :cascade do |t|
+    t.bigint "shop_id", null: false
+    t.bigint "order_id", null: false
+    t.bigint "product_id", null: false
+    t.bigint "stock_reservation_id"
+    t.decimal "quantity", precision: 12, scale: 3, null: false
+    t.string "product_name", null: false
+    t.string "unit_code", null: false
+    t.decimal "minimum_quantity", precision: 12, scale: 3, null: false
+    t.decimal "quantity_step", precision: 12, scale: 3, null: false
+    t.integer "unit_price_cents", null: false
+    t.bigint "line_total_cents", null: false
+    t.jsonb "price_rule", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["id", "shop_id", "order_id"], name: "index_order_items_on_identity", unique: true
+    t.index ["order_id", "product_id"], name: "index_order_items_on_order_id_and_product_id", unique: true
+    t.index ["order_id"], name: "index_order_items_on_order_id"
+    t.index ["product_id"], name: "index_order_items_on_product_id"
+    t.index ["shop_id"], name: "index_order_items_on_shop_id"
+    t.index ["stock_reservation_id"], name: "index_order_items_on_stock_reservation_id"
+    t.index ["stock_reservation_id"], name: "index_order_items_on_unique_reservation", unique: true, where: "(stock_reservation_id IS NOT NULL)"
+    t.check_constraint "quantity > 0::numeric AND minimum_quantity > 0::numeric AND quantity_step > 0::numeric AND unit_price_cents >= 0 AND line_total_cents >= 0", name: "order_items_values_check"
+  end
+
+  create_table "order_notifications", force: :cascade do |t|
+    t.bigint "shop_id", null: false
+    t.bigint "order_id", null: false
+    t.bigint "order_event_id", null: false
+    t.bigint "recipient_id"
+    t.string "kind", null: false
+    t.datetime "email_delivered_at"
+    t.datetime "email_suppressed_at"
+    t.datetime "next_email_attempt_at"
+    t.integer "email_attempts", default: 0, null: false
+    t.string "last_email_error"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["next_email_attempt_at", "id"], name: "index_order_notifications_pending_email", where: "((email_delivered_at IS NULL) AND (email_suppressed_at IS NULL))"
+    t.index ["order_event_id", "recipient_id", "kind"], name: "index_order_notifications_on_event_recipient_kind", unique: true
+    t.index ["order_event_id"], name: "index_order_notifications_on_order_event_id"
+    t.index ["order_id"], name: "index_order_notifications_on_order_id"
+    t.index ["recipient_id", "created_at"], name: "index_order_notifications_on_recipient_id_and_created_at"
+    t.index ["recipient_id"], name: "index_order_notifications_on_recipient_id"
+    t.index ["shop_id"], name: "index_order_notifications_on_shop_id"
+    t.check_constraint "email_attempts >= 0 AND NOT (email_delivered_at IS NOT NULL AND email_suppressed_at IS NOT NULL)", name: "order_notifications_delivery_check"
+  end
+
+  create_table "order_payment_records", force: :cascade do |t|
+    t.bigint "shop_id", null: false
+    t.bigint "order_id", null: false
+    t.bigint "order_event_id", null: false
+    t.bigint "actor_id", null: false
+    t.bigint "session_id", null: false
+    t.string "action", null: false
+    t.string "from_payment_status", null: false
+    t.string "to_payment_status", null: false
+    t.text "reason"
+    t.datetime "occurred_at", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["actor_id"], name: "index_order_payment_records_on_actor_id"
+    t.index ["occurred_at", "id"], name: "index_order_payment_records_on_occurred_at_and_id"
+    t.index ["order_event_id"], name: "index_order_payment_records_on_order_event_id", unique: true
+    t.index ["shop_id", "order_id"], name: "index_order_payment_records_on_shop_id_and_order_id"
+    t.index ["shop_id"], name: "index_order_payment_records_on_shop_id"
+    t.check_constraint "action::text = 'mark_paid'::text AND from_payment_status::text = 'pending'::text AND to_payment_status::text = 'paid'::text AND reason IS NULL OR action::text = 'correct_payment'::text AND from_payment_status::text = 'paid'::text AND to_payment_status::text = 'pending'::text AND reason IS NOT NULL AND length(btrim(reason)) > 0", name: "order_payment_records_transition_check"
+  end
+
+  create_table "order_price_proposals", force: :cascade do |t|
+    t.bigint "shop_id", null: false
+    t.bigint "order_id", null: false
+    t.bigint "order_item_id", null: false
+    t.string "status", default: "pending", null: false
+    t.integer "old_unit_price_cents", null: false
+    t.integer "new_unit_price_cents", null: false
+    t.bigint "old_line_total_cents", null: false
+    t.bigint "new_line_total_cents", null: false
+    t.jsonb "old_price_rule", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["id", "shop_id", "order_id"], name: "index_order_price_proposals_on_identity", unique: true
+    t.index ["order_id"], name: "index_one_pending_price_proposal_per_order", unique: true, where: "((status)::text = 'pending'::text)"
+    t.index ["order_item_id"], name: "index_order_price_proposals_on_order_item_id"
+    t.index ["shop_id", "order_id"], name: "index_order_price_proposals_on_shop_id_and_order_id"
+    t.index ["shop_id"], name: "index_order_price_proposals_on_shop_id"
+    t.check_constraint "old_unit_price_cents >= 0 AND new_unit_price_cents >= 0 AND old_line_total_cents >= 0 AND new_line_total_cents >= 0 AND old_unit_price_cents <> new_unit_price_cents", name: "order_price_proposals_values_check"
+    t.check_constraint "status::text = ANY (ARRAY['pending'::character varying::text, 'accepted'::character varying::text, 'denied'::character varying::text, 'voided'::character varying::text])", name: "order_price_proposals_status_check"
+  end
+
+  create_table "orders", force: :cascade do |t|
+    t.bigint "shop_id", null: false
+    t.bigint "user_id"
+    t.bigint "fulfillment_slot_id"
+    t.string "submission_key"
+    t.string "summary_digest"
+    t.jsonb "summary", null: false
+    t.string "status", default: "submitted", null: false
+    t.string "payment_status", default: "pending", null: false
+    t.bigint "subtotal_cents", null: false
+    t.bigint "fee_cents", null: false
+    t.bigint "total_cents", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.datetime "confirmed_fulfillment_at"
+    t.jsonb "confirmed_fulfillment"
+    t.boolean "fulfillment_confirmation_required", default: true, null: false
+    t.datetime "anonymized_at"
+    t.integer "fulfillment_revision", default: 0, null: false
+    t.bigint "professional_customer_id"
+    t.index ["created_at", "id"], name: "index_submitted_orders_for_reminders", where: "((status)::text = 'submitted'::text)"
+    t.index ["fulfillment_slot_id"], name: "index_orders_on_fulfillment_slot_id"
+    t.index ["id", "shop_id"], name: "index_orders_on_id_and_shop_id", unique: true
+    t.index ["professional_customer_id"], name: "index_orders_on_professional_customer_id"
+    t.index ["shop_id", "fulfillment_slot_id", "status"], name: "index_orders_on_slot_status"
+    t.index ["shop_id", "user_id", "submission_key"], name: "index_orders_on_submission", unique: true
+    t.index ["shop_id"], name: "index_orders_on_shop_id"
+    t.index ["status", "id"], name: "index_orders_for_retention", where: "((anonymized_at IS NULL) AND ((status)::text = ANY (ARRAY[('delivered'::character varying)::text, ('cancelled'::character varying)::text])))"
+    t.index ["user_id"], name: "index_orders_on_user_id"
+    t.check_constraint "(confirmed_fulfillment_at IS NULL) = (confirmed_fulfillment IS NULL) AND (confirmed_fulfillment IS NULL OR jsonb_typeof(confirmed_fulfillment) = 'object'::text) AND ((status::text <> ALL (ARRAY['submitted'::character varying::text, 'refused'::character varying::text])) OR confirmed_fulfillment_at IS NULL) AND (NOT fulfillment_confirmation_required OR (status::text <> ALL (ARRAY['accepted'::character varying::text, 'preparing'::character varying::text, 'ready'::character varying::text, 'in_delivery'::character varying::text, 'delivered'::character varying::text])) OR confirmed_fulfillment_at IS NOT NULL)", name: "orders_confirmed_fulfillment_check"
+    t.check_constraint "(status::text = ANY (ARRAY['submitted'::character varying::text, 'accepted'::character varying::text, 'preparing'::character varying::text, 'ready'::character varying::text, 'in_delivery'::character varying::text, 'delivered'::character varying::text, 'refused'::character varying::text, 'cancelled'::character varying::text])) AND (payment_status::text = ANY (ARRAY['pending'::character varying::text, 'paid'::character varying::text]))", name: "orders_workflow_and_payment_states_check"
+    t.check_constraint "anonymized_at IS NULL AND user_id IS NOT NULL AND fulfillment_slot_id IS NOT NULL AND submission_key IS NOT NULL AND summary_digest IS NOT NULL OR anonymized_at IS NOT NULL AND user_id IS NULL AND fulfillment_slot_id IS NULL AND submission_key IS NULL AND summary_digest IS NULL", name: "orders_anonymization_identity_check"
+    t.check_constraint "fulfillment_revision >= 0", name: "orders_fulfillment_revision_nonnegative"
+    t.check_constraint "subtotal_cents >= 0 AND fee_cents >= 0 AND total_cents = (subtotal_cents + fee_cents)", name: "orders_totals_check"
+  end
+
+  create_table "platform_admin_access_logs", force: :cascade do |t|
+    t.bigint "actor_id", null: false
+    t.string "subject_type", null: false
+    t.string "subject_id", null: false
+    t.string "reason", null: false
+    t.datetime "created_at", null: false
+    t.index ["actor_id"], name: "index_platform_admin_access_logs_on_actor_id"
+    t.index ["subject_type", "subject_id", "created_at"], name: "index_platform_admin_access_logs_on_subject"
+  end
+
+  create_table "product_favorites", force: :cascade do |t|
+    t.bigint "shop_id", null: false
+    t.bigint "product_id", null: false
+    t.bigint "user_id", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["product_id"], name: "index_product_favorites_on_product_id"
+    t.index ["shop_id"], name: "index_product_favorites_on_shop_id"
+    t.index ["user_id", "product_id"], name: "index_product_favorites_on_user_id_and_product_id", unique: true
+    t.index ["user_id"], name: "index_product_favorites_on_user_id"
+  end
+
+  create_table "product_inventories", force: :cascade do |t|
+    t.bigint "shop_id", null: false
+    t.bigint "product_id", null: false
+    t.decimal "on_hand_quantity", precision: 12, scale: 3, default: "0.0", null: false
+    t.decimal "reserved_quantity", precision: 12, scale: 3, default: "0.0", null: false
+    t.decimal "allocated_quantity", precision: 12, scale: 3, default: "0.0", null: false
+    t.decimal "low_stock_threshold", precision: 12, scale: 3
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["id", "shop_id", "product_id"], name: "index_product_inventories_on_id_shop_and_product", unique: true
+    t.index ["id", "shop_id"], name: "index_product_inventories_on_id_and_shop_id", unique: true
+    t.index ["product_id"], name: "index_product_inventories_on_product_id", unique: true
+    t.index ["shop_id"], name: "index_product_inventories_on_shop_id"
+    t.check_constraint "(reserved_quantity + allocated_quantity) <= on_hand_quantity", name: "product_inventories_commitments_within_stock"
+    t.check_constraint "low_stock_threshold IS NULL OR low_stock_threshold >= 0::numeric", name: "product_inventories_threshold_nonnegative"
+    t.check_constraint "on_hand_quantity >= 0::numeric AND reserved_quantity >= 0::numeric AND allocated_quantity >= 0::numeric", name: "product_inventories_quantities_nonnegative"
+  end
+
+  create_table "product_moderation_events", force: :cascade do |t|
+    t.bigint "shop_id", null: false
+    t.bigint "product_id", null: false
+    t.bigint "actor_id", null: false
+    t.string "measure", null: false
+    t.string "category", null: false
+    t.text "reason", null: false
+    t.text "corrections", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.datetime "closed_at"
+    t.datetime "notification_delivered_at"
+    t.index ["actor_id"], name: "index_product_moderation_events_on_actor_id"
+    t.index ["closed_at"], name: "index_product_moderation_events_on_closed_at"
+    t.index ["notification_delivered_at"], name: "index_moderation_events_pending_notifications", where: "(notification_delivered_at IS NULL)"
+    t.index ["product_id", "created_at"], name: "index_product_moderation_events_on_product_id_and_created_at"
+    t.index ["product_id"], name: "index_product_moderation_events_on_product_id"
+    t.index ["shop_id"], name: "index_product_moderation_events_on_shop_id"
+  end
+
+  create_table "product_moderation_resolutions", force: :cascade do |t|
+    t.bigint "shop_id", null: false
+    t.bigint "product_id", null: false
+    t.bigint "product_moderation_review_id"
+    t.bigint "product_moderation_event_id", null: false
+    t.bigint "actor_id", null: false
+    t.string "category", null: false
+    t.string "outcome", null: false
+    t.text "reason", null: false
+    t.text "corrections"
+    t.datetime "decided_at", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["actor_id"], name: "index_product_moderation_resolutions_on_actor_id"
+    t.index ["decided_at"], name: "index_product_moderation_resolutions_on_decided_at"
+    t.index ["product_id"], name: "index_product_moderation_resolutions_on_product_id"
+    t.index ["product_moderation_event_id"], name: "idx_on_product_moderation_event_id_5f77a1ae54"
+    t.index ["product_moderation_review_id"], name: "index_moderation_resolutions_on_review", unique: true
+    t.index ["shop_id"], name: "index_product_moderation_resolutions_on_shop_id"
+  end
+
+  create_table "product_moderation_review_events", force: :cascade do |t|
+    t.bigint "shop_id", null: false
+    t.bigint "product_moderation_review_id", null: false
+    t.bigint "actor_id"
+    t.string "event_type", null: false
+    t.text "message"
+    t.string "outcome"
+    t.date "deadline_on"
+    t.datetime "occurred_at", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.datetime "notification_delivered_at"
+    t.index ["actor_id"], name: "index_product_moderation_review_events_on_actor_id"
+    t.index ["notification_delivered_at"], name: "index_review_events_pending_notifications", where: "((notification_delivered_at IS NULL) AND ((event_type)::text = ANY (ARRAY[('information_requested'::character varying)::text, ('decided'::character varying)::text])))"
+    t.index ["product_moderation_review_id", "id"], name: "index_review_events_history"
+    t.index ["product_moderation_review_id"], name: "index_review_events_on_review_id"
+    t.index ["shop_id"], name: "index_product_moderation_review_events_on_shop_id"
+  end
+
+  create_table "product_moderation_reviews", force: :cascade do |t|
+    t.bigint "shop_id", null: false
+    t.bigint "product_id", null: false
+    t.bigint "product_moderation_event_id", null: false
+    t.bigint "seller_id", null: false
+    t.string "reference", null: false
+    t.string "status", default: "received", null: false
+    t.text "statement", null: false
+    t.boolean "urgent", default: false, null: false
+    t.date "acknowledgement_due_on", null: false
+    t.datetime "acknowledged_at"
+    t.date "decision_due_on", null: false
+    t.datetime "information_requested_at"
+    t.datetime "decided_at"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.datetime "closed_at"
+    t.index ["closed_at"], name: "index_product_moderation_reviews_on_closed_at"
+    t.index ["product_id"], name: "index_open_product_moderation_reviews_on_product", unique: true, where: "((status)::text <> ALL (ARRAY[('decided'::character varying)::text, ('superseded'::character varying)::text]))"
+    t.index ["product_id"], name: "index_product_moderation_reviews_on_product_id"
+    t.index ["product_moderation_event_id"], name: "idx_on_product_moderation_event_id_ce06ddea07"
+    t.index ["reference"], name: "index_product_moderation_reviews_on_reference", unique: true
+    t.index ["seller_id"], name: "index_product_moderation_reviews_on_seller_id"
+    t.index ["shop_id", "status", "urgent", "decision_due_on"], name: "index_product_moderation_reviews_queue"
+    t.index ["shop_id"], name: "index_product_moderation_reviews_on_shop_id"
+    t.check_constraint "status::text = ANY (ARRAY['received'::character varying::text, 'waiting_for_information'::character varying::text, 'in_review'::character varying::text, 'decided'::character varying::text, 'superseded'::character varying::text])", name: "product_moderation_reviews_status_check"
+  end
+
+  create_table "product_price_rules", force: :cascade do |t|
+    t.bigint "shop_id", null: false
+    t.bigint "product_id", null: false
+    t.bigint "created_by_id", null: false
+    t.string "customer_type"
+    t.decimal "minimum_quantity", precision: 12, scale: 3
+    t.integer "price_cents", null: false
+    t.datetime "superseded_at"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["created_by_id"], name: "index_product_price_rules_on_created_by_id"
+    t.index ["product_id", "customer_type", "minimum_quantity"], name: "index_active_combined_price_rule", unique: true, where: "((customer_type IS NOT NULL) AND (minimum_quantity IS NOT NULL) AND (superseded_at IS NULL))"
+    t.index ["product_id", "customer_type"], name: "index_active_customer_price_rule", unique: true, where: "((customer_type IS NOT NULL) AND (minimum_quantity IS NULL) AND (superseded_at IS NULL))"
+    t.index ["product_id", "minimum_quantity"], name: "index_active_quantity_price_rule", unique: true, where: "((customer_type IS NULL) AND (minimum_quantity IS NOT NULL) AND (superseded_at IS NULL))"
+    t.index ["product_id"], name: "index_active_base_price_rule", unique: true, where: "((customer_type IS NULL) AND (minimum_quantity IS NULL) AND (superseded_at IS NULL))"
+    t.index ["product_id"], name: "index_product_price_rules_on_product_id"
+    t.index ["shop_id"], name: "index_product_price_rules_on_shop_id"
+    t.check_constraint "customer_type IS NULL OR (customer_type::text = ANY (ARRAY['individual'::character varying::text, 'professional'::character varying::text, 'group'::character varying::text]))", name: "product_price_rules_customer_type_check"
+    t.check_constraint "minimum_quantity IS NULL OR minimum_quantity > 0::numeric", name: "product_price_rules_minimum_quantity_check"
+    t.check_constraint "price_cents >= 0", name: "product_price_rules_price_nonnegative"
+  end
+
+  create_table "product_reports", force: :cascade do |t|
+    t.bigint "shop_id", null: false
+    t.bigint "product_id", null: false
+    t.bigint "reporter_id"
+    t.string "category", null: false
+    t.text "reason", null: false
+    t.datetime "closed_at"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["closed_at", "created_at"], name: "index_product_reports_on_closed_at_and_created_at"
+    t.index ["product_id"], name: "index_product_reports_on_product_id"
+    t.index ["reporter_id"], name: "index_product_reports_on_reporter_id"
+    t.index ["shop_id"], name: "index_product_reports_on_shop_id"
+  end
+
+  create_table "product_review_attachments", force: :cascade do |t|
+    t.bigint "shop_id", null: false
+    t.bigint "product_moderation_review_id", null: false
+    t.string "scan_status", default: "pending", null: false
+    t.string "scan_result"
+    t.datetime "scanned_at"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.bigint "blob_id"
+    t.index ["blob_id"], name: "index_product_review_attachments_on_blob_id", unique: true
+    t.index ["product_moderation_review_id"], name: "index_review_attachments_on_review"
+    t.index ["shop_id"], name: "index_product_review_attachments_on_shop_id"
+    t.check_constraint "(scan_status::text = 'rejected'::text) = (blob_id IS NULL)", name: "review_attachments_blob_status_check"
+    t.check_constraint "scan_status::text = ANY (ARRAY['pending'::character varying::text, 'clean'::character varying::text, 'rejected'::character varying::text])", name: "review_attachments_scan_status_check"
+  end
+
+  create_table "products", force: :cascade do |t|
+    t.bigint "shop_id", null: false
+    t.string "name", null: false
+    t.text "description"
+    t.string "category"
+    t.string "origin"
+    t.string "unit"
+    t.boolean "available", default: true, null: false
+    t.boolean "published", default: false, null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.string "moderation_status", default: "none", null: false
+    t.string "unit_code"
+    t.decimal "minimum_quantity", precision: 12, scale: 3
+    t.decimal "quantity_step", precision: 12, scale: 3
+    t.index ["id", "shop_id"], name: "index_products_on_id_and_shop_id", unique: true
+    t.index ["shop_id", "published"], name: "index_products_on_shop_id_and_published"
+    t.index ["shop_id"], name: "index_products_on_shop_id"
+    t.check_constraint "(minimum_quantity IS NULL OR minimum_quantity > 0::numeric) AND (quantity_step IS NULL OR quantity_step > 0::numeric)", name: "products_quantity_rules_positive"
+    t.check_constraint "moderation_status::text = ANY (ARRAY['none'::character varying::text, 'correction_requested'::character varying::text, 'suspended'::character varying::text])", name: "products_moderation_status_check"
+    t.check_constraint "unit_code IS NULL AND minimum_quantity IS NULL AND quantity_step IS NULL OR unit_code IS NOT NULL AND minimum_quantity > 0::numeric AND quantity_step > 0::numeric AND ((unit_code::text = ANY (ARRAY['piece'::character varying::text, 'bunch'::character varying::text, 'basket'::character varying::text, 'bottle'::character varying::text, 'jar'::character varying::text, 'bag'::character varying::text, 'box'::character varying::text, 'dozen'::character varying::text])) AND minimum_quantity = trunc(minimum_quantity) AND quantity_step = trunc(quantity_step) OR (unit_code::text = ANY (ARRAY['kg'::character varying::text, 'g'::character varying::text, 'L'::character varying::text, 'mL'::character varying::text])))", name: "products_quantity_configuration_consistency"
+    t.check_constraint "unit_code IS NULL OR (unit_code::text = ANY (ARRAY['piece'::character varying::text, 'bunch'::character varying::text, 'basket'::character varying::text, 'bottle'::character varying::text, 'jar'::character varying::text, 'bag'::character varying::text, 'box'::character varying::text, 'dozen'::character varying::text, 'kg'::character varying::text, 'g'::character varying::text, 'L'::character varying::text, 'mL'::character varying::text]))", name: "products_unit_code_check"
+  end
+
+  create_table "professional_addresses", force: :cascade do |t|
+    t.bigint "shop_id", null: false
+    t.bigint "professional_customer_id", null: false
+    t.string "purpose", null: false
+    t.text "address", null: false
+    t.text "instructions", default: "", null: false
+    t.datetime "archived_at"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["id", "shop_id", "professional_customer_id"], name: "index_professional_addresses_identity", unique: true
+    t.index ["professional_customer_id", "archived_at"], name: "idx_on_professional_customer_id_archived_at_50db7b05d5"
+    t.index ["professional_customer_id"], name: "index_professional_addresses_on_professional_customer_id"
+    t.index ["shop_id"], name: "index_professional_addresses_on_shop_id"
+    t.check_constraint "purpose::text = ANY (ARRAY['delivery'::character varying, 'billing'::character varying]::text[])", name: "professional_addresses_purpose_check"
+  end
+
+  create_table "professional_contacts", force: :cascade do |t|
+    t.bigint "shop_id", null: false
+    t.bigint "professional_customer_id", null: false
+    t.string "name", null: false
+    t.string "email_address", null: false
+    t.string "phone"
+    t.string "functions", default: [], null: false, array: true
+    t.datetime "archived_at"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["id", "shop_id", "professional_customer_id"], name: "index_professional_contacts_identity", unique: true
+    t.index ["professional_customer_id", "archived_at"], name: "idx_on_professional_customer_id_archived_at_1fb02218cb"
+    t.index ["professional_customer_id"], name: "index_professional_contacts_on_professional_customer_id"
+    t.index ["shop_id"], name: "index_professional_contacts_on_shop_id"
+    t.check_constraint "functions <@ ARRAY['ordering'::character varying, 'delivery'::character varying, 'accounting'::character varying, 'billing'::character varying] AND cardinality(functions) > 0", name: "professional_contacts_functions_check"
+  end
+
+  create_table "professional_customer_accesses", force: :cascade do |t|
+    t.bigint "shop_id", null: false
+    t.bigint "professional_customer_id", null: false
+    t.bigint "user_id", null: false
+    t.boolean "can_order", default: false, null: false
+    t.boolean "can_view_deliveries", default: false, null: false
+    t.boolean "can_view_invoice_drafts", default: false, null: false
+    t.datetime "revoked_at"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["professional_customer_id", "user_id"], name: "index_professional_accesses_customer_user", unique: true
+    t.index ["professional_customer_id"], name: "idx_on_professional_customer_id_0962c2cdd7"
+    t.index ["shop_id"], name: "index_professional_customer_accesses_on_shop_id"
+    t.index ["user_id", "revoked_at"], name: "index_professional_customer_accesses_on_user_id_and_revoked_at"
+    t.index ["user_id"], name: "index_professional_customer_accesses_on_user_id"
+  end
+
+  create_table "professional_customer_events", force: :cascade do |t|
+    t.bigint "shop_id", null: false
+    t.bigint "professional_customer_id", null: false
+    t.bigint "actor_id"
+    t.string "record_type", null: false
+    t.bigint "record_id", null: false
+    t.string "action", null: false
+    t.jsonb "changed_fields", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["actor_id"], name: "index_professional_customer_events_on_actor_id"
+    t.index ["professional_customer_id", "created_at"], name: "index_professional_events_customer_time"
+    t.index ["shop_id"], name: "index_professional_customer_events_on_shop_id"
+  end
+
+  create_table "professional_customers", force: :cascade do |t|
+    t.bigint "shop_id", null: false
+    t.string "name", null: false
+    t.string "reference"
+    t.text "commercial_terms", default: "", null: false
+    t.text "payment_terms", default: "", null: false
+    t.text "instructions", default: "", null: false
+    t.datetime "archived_at"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["id", "shop_id"], name: "index_professional_customers_on_id_and_shop_id", unique: true
+    t.index ["shop_id", "archived_at"], name: "index_professional_customers_on_shop_id_and_archived_at"
+    t.index ["shop_id"], name: "index_professional_customers_on_shop_id"
+  end
+
+  create_table "retention_holds", force: :cascade do |t|
+    t.string "record_type", null: false
+    t.bigint "record_id", null: false
+    t.string "reason", null: false
+    t.bigint "placed_by_id"
+    t.datetime "placed_at", null: false
+    t.datetime "released_at"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["placed_by_id"], name: "index_retention_holds_on_placed_by_id"
+    t.index ["record_type", "record_id"], name: "index_retention_holds_on_active_record", where: "(released_at IS NULL)"
+    t.check_constraint "released_at IS NOT NULL OR placed_by_id IS NOT NULL", name: "retention_holds_active_actor_required"
+  end
+
+  create_table "retention_purge_logs", force: :cascade do |t|
+    t.string "category", null: false
+    t.datetime "ran_at", null: false
+    t.integer "purged_count", default: 0, null: false
+    t.integer "held_count", default: 0, null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["category", "ran_at"], name: "index_retention_purge_logs_on_category_and_ran_at"
+    t.index ["ran_at"], name: "index_retention_purge_logs_on_ran_at"
+  end
+
+  create_table "security_events", force: :cascade do |t|
+    t.string "event_type", null: false
+    t.bigint "subject_user_id"
+    t.string "recorded_by", null: false
+    t.datetime "occurred_at", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["occurred_at"], name: "index_security_events_on_occurred_at"
+    t.index ["subject_user_id", "occurred_at"], name: "index_security_events_on_subject_user_id_and_occurred_at"
+  end
+
+  create_table "seller_application_classifications", force: :cascade do |t|
+    t.string "classification_type", null: false
+    t.string "name", null: false
+    t.boolean "active", default: true, null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["classification_type", "active"], name: "idx_on_classification_type_active_cb5b8d9da2"
+    t.index ["classification_type", "name"], name: "index_seller_application_classifications_on_type_and_name", unique: true
+  end
+
+  create_table "seller_application_documents", force: :cascade do |t|
+    t.bigint "seller_application_version_id", null: false
+    t.bigint "seller_document_requirement_id"
+    t.string "requirement_name", null: false
+    t.string "scan_status", default: "pending", null: false
+    t.string "scan_result"
+    t.datetime "scanned_at"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.bigint "replaces_document_id"
+    t.index ["replaces_document_id"], name: "index_seller_documents_on_replacement", unique: true, where: "(replaces_document_id IS NOT NULL)"
+    t.index ["seller_application_version_id"], name: "index_seller_documents_on_version"
+    t.index ["seller_document_requirement_id"], name: "idx_on_seller_document_requirement_id_badd096c06"
+    t.check_constraint "scan_status::text = ANY (ARRAY['pending'::character varying::text, 'clean'::character varying::text, 'rejected'::character varying::text])", name: "seller_application_documents_scan_status_check"
+  end
+
+  create_table "seller_application_events", force: :cascade do |t|
+    t.bigint "seller_application_id", null: false
+    t.bigint "seller_application_version_id"
+    t.bigint "actor_id"
+    t.string "event_type", null: false
+    t.string "from_status"
+    t.string "to_status"
+    t.text "reason"
+    t.datetime "occurred_at", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["actor_id"], name: "index_seller_application_events_on_actor_id"
+    t.index ["seller_application_id", "occurred_at"], name: "index_seller_application_events_on_application_and_time"
+    t.index ["seller_application_id"], name: "index_seller_application_events_on_seller_application_id"
+    t.index ["seller_application_version_id"], name: "idx_on_seller_application_version_id_e5cf5c8990"
+  end
+
+  create_table "seller_application_versions", force: :cascade do |t|
+    t.bigint "seller_application_id", null: false
+    t.integer "version_number", null: false
+    t.bigint "legal_form_id"
+    t.bigint "activity_id"
+    t.string "contact_name"
+    t.string "contact_email"
+    t.string "contact_phone"
+    t.string "business_name"
+    t.string "siret"
+    t.string "vat_number"
+    t.text "activity_description"
+    t.string "address_line_1"
+    t.string "address_line_2"
+    t.string "postal_code"
+    t.string "city"
+    t.text "products_description"
+    t.datetime "submitted_at"
+    t.jsonb "document_requirements_snapshot", default: [], null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["activity_id"], name: "index_seller_application_versions_on_activity_id"
+    t.index ["legal_form_id"], name: "index_seller_application_versions_on_legal_form_id"
+    t.index ["seller_application_id", "version_number"], name: "index_seller_application_versions_on_application_and_number", unique: true
+    t.index ["seller_application_id"], name: "index_seller_application_versions_on_seller_application_id"
+  end
+
+  create_table "seller_applications", force: :cascade do |t|
+    t.bigint "user_id", null: false
+    t.string "status", default: "draft", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["user_id"], name: "index_seller_applications_on_user_id", unique: true
+    t.check_constraint "status::text = ANY (ARRAY['draft'::character varying::text, 'under_review'::character varying::text, 'changes_requested'::character varying::text, 'accepted'::character varying::text, 'rejected'::character varying::text])", name: "seller_applications_status_check"
+  end
+
+  create_table "seller_document_requirements", force: :cascade do |t|
+    t.bigint "legal_form_id"
+    t.bigint "activity_id"
+    t.string "name", null: false
+    t.text "description", null: false
+    t.boolean "required", default: true, null: false
+    t.boolean "active", default: true, null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["activity_id"], name: "index_seller_document_requirements_on_activity_id"
+    t.index ["legal_form_id", "activity_id", "active"], name: "index_seller_document_requirements_on_scope_and_status"
+    t.index ["legal_form_id"], name: "index_seller_document_requirements_on_legal_form_id"
+  end
+
+  create_table "sessions", force: :cascade do |t|
+    t.bigint "user_id", null: false
+    t.string "user_agent"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.datetime "mfa_verified_at"
+    t.datetime "last_activity_at"
+    t.index ["user_id"], name: "index_sessions_on_user_id"
+  end
+
+  create_table "shop_follows", force: :cascade do |t|
+    t.bigint "shop_id", null: false
+    t.bigint "user_id", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["shop_id"], name: "index_shop_follows_on_shop_id"
+    t.index ["user_id", "shop_id"], name: "index_shop_follows_on_user_id_and_shop_id", unique: true
+    t.index ["user_id"], name: "index_shop_follows_on_user_id"
+  end
+
+  create_table "shop_media", force: :cascade do |t|
+    t.bigint "shop_id", null: false
+    t.bigint "product_id"
+    t.bigint "blob_id"
+    t.string "kind", null: false
+    t.string "scan_status", default: "pending", null: false
+    t.string "scan_result"
+    t.datetime "scanned_at"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.string "alt_text", limit: 200, null: false
+    t.index ["blob_id"], name: "index_shop_media_on_blob_id", unique: true
+    t.index ["product_id"], name: "index_shop_media_on_product_id"
+    t.index ["shop_id", "kind", "product_id", "scan_status"], name: "index_shop_media_on_limits"
+    t.index ["shop_id"], name: "index_shop_media_on_active_logo", unique: true, where: "(((kind)::text = 'logo'::text) AND ((scan_status)::text <> 'rejected'::text))"
+    t.index ["shop_id"], name: "index_shop_media_on_shop_id"
+    t.check_constraint "(kind::text = 'product_image'::text) = (product_id IS NOT NULL)", name: "shop_media_product_kind"
+    t.check_constraint "(scan_status::text = 'rejected'::text) = (blob_id IS NULL)", name: "shop_media_blob_status"
+    t.check_constraint "kind::text = ANY (ARRAY['logo'::character varying::text, 'shop_photo'::character varying::text, 'product_image'::character varying::text])", name: "shop_media_kind"
+    t.check_constraint "scan_status::text = ANY (ARRAY['pending'::character varying::text, 'clean'::character varying::text, 'rejected'::character varying::text])", name: "shop_media_scan_status"
+  end
+
+  create_table "shop_posts", force: :cascade do |t|
+    t.bigint "shop_id", null: false
+    t.text "body", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["shop_id", "created_at"], name: "index_shop_posts_on_shop_id_and_created_at"
+    t.index ["shop_id"], name: "index_shop_posts_on_shop_id"
+  end
+
+  create_table "shops", force: :cascade do |t|
+    t.bigint "user_id", null: false
+    t.bigint "seller_application_id", null: false
+    t.string "name", null: false
+    t.text "description"
+    t.string "contact_email"
+    t.string "contact_phone"
+    t.string "address_line_1"
+    t.string "address_line_2"
+    t.string "postal_code"
+    t.string "city"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.datetime "closed_at"
+    t.bigint "municipality_id"
+    t.index ["closed_at"], name: "index_shops_on_closed_at"
+    t.index ["municipality_id"], name: "index_shops_on_municipality_id"
+    t.index ["seller_application_id"], name: "index_shops_on_seller_application_id", unique: true
+    t.index ["user_id"], name: "index_shops_on_user_id", unique: true
+  end
+
+  create_table "stock_movements", force: :cascade do |t|
+    t.bigint "shop_id", null: false
+    t.bigint "product_id", null: false
+    t.bigint "product_inventory_id", null: false
+    t.bigint "stock_reservation_id"
+    t.bigint "actor_id"
+    t.string "movement_type", null: false
+    t.decimal "quantity", precision: 12, scale: 3, null: false
+    t.decimal "on_hand_delta", precision: 12, scale: 3, default: "0.0", null: false
+    t.string "reason", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["actor_id"], name: "index_stock_movements_on_actor_id"
+    t.index ["product_id"], name: "index_stock_movements_on_product_id"
+    t.index ["product_inventory_id"], name: "index_stock_movements_on_product_inventory_id"
+    t.index ["shop_id", "product_id", "created_at"], name: "index_stock_movements_on_shop_product_created"
+    t.index ["shop_id"], name: "index_stock_movements_on_shop_id"
+    t.index ["stock_reservation_id"], name: "index_stock_movements_on_stock_reservation_id"
+    t.check_constraint "(movement_type::text <> ALL (ARRAY['reservation'::character varying::text, 'allocation'::character varying::text, 'release'::character varying::text])) OR on_hand_delta = 0::numeric", name: "stock_movements_commitment_delta"
+    t.check_constraint "actor_id IS NOT NULL OR stock_reservation_id IS NOT NULL AND (movement_type::text = ANY (ARRAY['reservation'::character varying::text, 'allocation'::character varying::text, 'release'::character varying::text, 'fulfillment'::character varying::text]))", name: "stock_movements_anonymous_only_for_reservation"
+    t.check_constraint "movement_type::text <> 'correction'::text OR on_hand_delta <> 0::numeric AND abs(on_hand_delta) = quantity", name: "stock_movements_correction_delta"
+    t.check_constraint "movement_type::text <> 'fulfillment'::text OR on_hand_delta = (- quantity)", name: "stock_movements_fulfillment_delta"
+    t.check_constraint "movement_type::text <> 'receipt'::text OR on_hand_delta = quantity", name: "stock_movements_receipt_delta"
+    t.check_constraint "movement_type::text = ANY (ARRAY['receipt'::character varying::text, 'correction'::character varying::text, 'reservation'::character varying::text, 'allocation'::character varying::text, 'release'::character varying::text, 'fulfillment'::character varying::text])", name: "stock_movements_type_check"
+    t.check_constraint "quantity > 0::numeric", name: "stock_movements_quantity_positive"
+  end
+
+  create_table "stock_reservations", force: :cascade do |t|
+    t.bigint "shop_id", null: false
+    t.bigint "product_id", null: false
+    t.bigint "product_inventory_id", null: false
+    t.bigint "actor_id"
+    t.string "idempotency_key", null: false
+    t.decimal "quantity", precision: 12, scale: 3, null: false
+    t.string "status", default: "reserved", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["actor_id"], name: "index_stock_reservations_on_actor_id"
+    t.index ["id", "shop_id", "product_id"], name: "index_stock_reservations_on_id_shop_product", unique: true
+    t.index ["id", "shop_id"], name: "index_stock_reservations_on_id_and_shop_id", unique: true
+    t.index ["product_id"], name: "index_stock_reservations_on_product_id"
+    t.index ["product_inventory_id", "idempotency_key"], name: "index_stock_reservations_on_inventory_and_key", unique: true
+    t.index ["product_inventory_id"], name: "index_stock_reservations_on_product_inventory_id"
+    t.index ["shop_id", "product_id", "status"], name: "index_stock_reservations_on_shop_product_status"
+    t.index ["shop_id"], name: "index_stock_reservations_on_shop_id"
+    t.check_constraint "actor_id IS NOT NULL OR (status::text = ANY (ARRAY['released'::character varying::text, 'fulfilled'::character varying::text]))", name: "stock_reservations_anonymous_only_when_terminal"
+    t.check_constraint "quantity > 0::numeric", name: "stock_reservations_quantity_positive"
+    t.check_constraint "status::text = ANY (ARRAY['reserved'::character varying::text, 'allocated'::character varying::text, 'released'::character varying::text, 'fulfilled'::character varying::text])", name: "stock_reservations_status_check"
+  end
+
+  create_table "users", force: :cascade do |t|
+    t.string "email_address", null: false
+    t.string "password_digest", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.datetime "email_verified_at"
+    t.datetime "unverified_account_expires_at"
+    t.string "email_verification_token_digest"
+    t.datetime "email_verification_token_expires_at"
+    t.string "pending_email_address"
+    t.string "secondary_email_address"
+    t.datetime "secondary_email_verified_at"
+    t.string "pending_secondary_email_address"
+    t.string "secondary_email_token_digest"
+    t.datetime "secondary_email_token_expires_at"
+    t.string "email_change_token_digest"
+    t.datetime "email_change_token_expires_at"
+    t.boolean "service_email_notifications", default: true, null: false
+    t.boolean "promotional_emails_enabled", default: false, null: false
+    t.datetime "promotional_consent_at"
+    t.boolean "platform_admin", default: false, null: false
+    t.string "webauthn_user_handle"
+    t.datetime "account_closed_at"
+    t.boolean "seller", default: false, null: false
+    t.index ["email_address"], name: "index_users_on_email_address", unique: true
+    t.index ["email_change_token_digest"], name: "index_users_on_email_change_token_digest", unique: true, where: "(email_change_token_digest IS NOT NULL)"
+    t.index ["email_verification_token_digest"], name: "index_users_on_email_verification_token_digest", unique: true, where: "(email_verification_token_digest IS NOT NULL)"
+    t.index ["pending_email_address"], name: "index_users_on_pending_email_address", unique: true, where: "(pending_email_address IS NOT NULL)"
+    t.index ["platform_admin"], name: "index_users_on_platform_admin", unique: true, where: "(platform_admin = true)"
+    t.index ["secondary_email_token_digest"], name: "index_users_on_secondary_email_token_digest", unique: true, where: "(secondary_email_token_digest IS NOT NULL)"
+    t.index ["seller"], name: "index_users_on_seller"
+    t.index ["unverified_account_expires_at"], name: "index_users_on_unverified_account_expires_at"
+    t.index ["webauthn_user_handle"], name: "index_users_on_webauthn_user_handle", unique: true, where: "(webauthn_user_handle IS NOT NULL)"
+  end
+
+  create_table "webauthn_credentials", force: :cascade do |t|
+    t.bigint "user_id", null: false
+    t.string "credential_id", null: false
+    t.text "public_key", null: false
+    t.bigint "sign_count", default: 0, null: false
+    t.jsonb "transports", default: [], null: false
+    t.string "name", null: false
+    t.datetime "last_used_at"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["credential_id"], name: "index_webauthn_credentials_on_credential_id", unique: true
+    t.index ["user_id", "created_at"], name: "index_webauthn_credentials_on_user_id_and_created_at"
+    t.index ["user_id"], name: "index_webauthn_credentials_on_user_id"
+  end
+
+  add_foreign_key "account_email_deliveries", "users"
+  add_foreign_key "active_storage_attachments", "active_storage_blobs", column: "blob_id"
+  add_foreign_key "active_storage_variant_records", "active_storage_blobs", column: "blob_id"
+  add_foreign_key "cart_items", "carts", column: ["cart_id", "shop_id"], primary_key: ["id", "shop_id"], on_delete: :cascade
+  add_foreign_key "cart_items", "products", column: ["product_id", "shop_id"], primary_key: ["id", "shop_id"]
+  add_foreign_key "cart_items", "shops"
+  add_foreign_key "carts", "professional_contacts", column: ["billing_contact_id", "shop_id", "professional_customer_id"], primary_key: ["id", "shop_id", "professional_customer_id"]
+  add_foreign_key "carts", "professional_contacts", column: ["delivery_contact_id", "shop_id", "professional_customer_id"], primary_key: ["id", "shop_id", "professional_customer_id"]
+  add_foreign_key "carts", "professional_contacts", column: ["ordering_contact_id", "shop_id", "professional_customer_id"], primary_key: ["id", "shop_id", "professional_customer_id"]
+  add_foreign_key "carts", "professional_customers", column: ["professional_customer_id", "shop_id"], primary_key: ["id", "shop_id"]
+  add_foreign_key "carts", "shops"
+  add_foreign_key "carts", "users"
+  add_foreign_key "delivery_notes", "order_events", column: ["order_event_id", "shop_id", "order_id"], primary_key: ["id", "shop_id", "order_id"]
+  add_foreign_key "delivery_notes", "orders", column: ["order_id", "shop_id"], primary_key: ["id", "shop_id"]
+  add_foreign_key "delivery_notes", "professional_customers", column: ["professional_customer_id", "shop_id"], primary_key: ["id", "shop_id"]
+  add_foreign_key "delivery_notes", "shops"
+  add_foreign_key "fulfillment_configuration_events", "shops"
+  add_foreign_key "fulfillment_points", "shops"
+  add_foreign_key "fulfillment_slots", "fulfillment_points", column: ["fulfillment_point_id", "shop_id"], primary_key: ["id", "shop_id"]
+  add_foreign_key "fulfillment_slots", "shops"
+  add_foreign_key "mfa_recovery_codes", "users"
+  add_foreign_key "order_cancellation_requests", "orders", column: ["order_id", "shop_id"], primary_key: ["id", "shop_id"]
+  add_foreign_key "order_cancellation_requests", "shops"
+  add_foreign_key "order_cancellation_requests", "users", column: "requested_by_id"
+  add_foreign_key "order_events", "order_cancellation_requests", column: ["order_cancellation_request_id", "shop_id", "order_id"], primary_key: ["id", "shop_id", "order_id"], name: "fk_order_events_cancellation_identity"
+  add_foreign_key "order_events", "order_fulfillment_proposals", column: ["order_fulfillment_proposal_id", "shop_id", "order_id"], primary_key: ["id", "shop_id", "order_id"], name: "fk_order_events_fulfillment_proposal"
+  add_foreign_key "order_events", "order_price_proposals", column: ["order_price_proposal_id", "shop_id", "order_id"], primary_key: ["id", "shop_id", "order_id"], name: "fk_order_events_price_proposal_identity"
+  add_foreign_key "order_events", "orders", column: ["order_id", "shop_id"], primary_key: ["id", "shop_id"]
+  add_foreign_key "order_events", "shops"
+  add_foreign_key "order_events", "users", column: "actor_id"
+  add_foreign_key "order_fulfillment_proposals", "fulfillment_slots", column: ["source_slot_id", "shop_id"], primary_key: ["id", "shop_id"]
+  add_foreign_key "order_fulfillment_proposals", "fulfillment_slots", column: ["target_slot_id", "shop_id"], primary_key: ["id", "shop_id"]
+  add_foreign_key "order_fulfillment_proposals", "orders", column: ["order_id", "shop_id"], primary_key: ["id", "shop_id"]
+  add_foreign_key "order_fulfillment_proposals", "shops"
+  add_foreign_key "order_items", "orders", column: ["order_id", "shop_id"], primary_key: ["id", "shop_id"]
+  add_foreign_key "order_items", "products", column: ["product_id", "shop_id"], primary_key: ["id", "shop_id"]
+  add_foreign_key "order_items", "shops"
+  add_foreign_key "order_items", "stock_reservations", column: ["stock_reservation_id", "shop_id", "product_id"], primary_key: ["id", "shop_id", "product_id"]
+  add_foreign_key "order_notifications", "order_events", column: ["order_event_id", "shop_id", "order_id"], primary_key: ["id", "shop_id", "order_id"], name: "fk_order_notifications_event_identity", on_delete: :cascade
+  add_foreign_key "order_notifications", "orders", column: ["order_id", "shop_id"], primary_key: ["id", "shop_id"]
+  add_foreign_key "order_notifications", "shops"
+  add_foreign_key "order_notifications", "users", column: "recipient_id"
+  add_foreign_key "order_payment_records", "order_events", column: ["order_event_id", "shop_id", "order_id"], primary_key: ["id", "shop_id", "order_id"], name: "fk_order_payment_records_event_identity"
+  add_foreign_key "order_payment_records", "orders", column: ["order_id", "shop_id"], primary_key: ["id", "shop_id"]
+  add_foreign_key "order_payment_records", "shops"
+  add_foreign_key "order_payment_records", "users", column: "actor_id"
+  add_foreign_key "order_price_proposals", "order_items", column: ["order_item_id", "shop_id", "order_id"], primary_key: ["id", "shop_id", "order_id"], name: "fk_order_price_proposals_item_identity"
+  add_foreign_key "order_price_proposals", "orders", column: ["order_id", "shop_id"], primary_key: ["id", "shop_id"]
+  add_foreign_key "order_price_proposals", "shops"
+  add_foreign_key "orders", "fulfillment_slots", column: ["fulfillment_slot_id", "shop_id"], primary_key: ["id", "shop_id"]
+  add_foreign_key "orders", "professional_customers", column: ["professional_customer_id", "shop_id"], primary_key: ["id", "shop_id"]
+  add_foreign_key "orders", "shops"
+  add_foreign_key "orders", "users"
+  add_foreign_key "platform_admin_access_logs", "users", column: "actor_id"
+  add_foreign_key "product_favorites", "products"
+  add_foreign_key "product_favorites", "shops"
+  add_foreign_key "product_favorites", "users"
+  add_foreign_key "product_inventories", "products", column: ["product_id", "shop_id"], primary_key: ["id", "shop_id"]
+  add_foreign_key "product_inventories", "shops"
+  add_foreign_key "product_moderation_events", "products"
+  add_foreign_key "product_moderation_events", "shops"
+  add_foreign_key "product_moderation_events", "users", column: "actor_id"
+  add_foreign_key "product_moderation_resolutions", "product_moderation_events"
+  add_foreign_key "product_moderation_resolutions", "product_moderation_reviews"
+  add_foreign_key "product_moderation_resolutions", "products"
+  add_foreign_key "product_moderation_resolutions", "shops"
+  add_foreign_key "product_moderation_resolutions", "users", column: "actor_id"
+  add_foreign_key "product_moderation_review_events", "product_moderation_reviews"
+  add_foreign_key "product_moderation_review_events", "shops"
+  add_foreign_key "product_moderation_review_events", "users", column: "actor_id"
+  add_foreign_key "product_moderation_reviews", "product_moderation_events"
+  add_foreign_key "product_moderation_reviews", "products"
+  add_foreign_key "product_moderation_reviews", "shops"
+  add_foreign_key "product_moderation_reviews", "users", column: "seller_id"
+  add_foreign_key "product_price_rules", "products", column: ["product_id", "shop_id"], primary_key: ["id", "shop_id"]
+  add_foreign_key "product_price_rules", "shops"
+  add_foreign_key "product_price_rules", "users", column: "created_by_id"
+  add_foreign_key "product_reports", "products"
+  add_foreign_key "product_reports", "shops"
+  add_foreign_key "product_reports", "users", column: "reporter_id"
+  add_foreign_key "product_review_attachments", "active_storage_blobs", column: "blob_id"
+  add_foreign_key "product_review_attachments", "product_moderation_reviews"
+  add_foreign_key "product_review_attachments", "shops"
+  add_foreign_key "products", "shops"
+  add_foreign_key "professional_addresses", "professional_customers", column: ["professional_customer_id", "shop_id"], primary_key: ["id", "shop_id"]
+  add_foreign_key "professional_addresses", "shops"
+  add_foreign_key "professional_contacts", "professional_customers", column: ["professional_customer_id", "shop_id"], primary_key: ["id", "shop_id"]
+  add_foreign_key "professional_contacts", "shops"
+  add_foreign_key "professional_customer_accesses", "professional_customers", column: ["professional_customer_id", "shop_id"], primary_key: ["id", "shop_id"]
+  add_foreign_key "professional_customer_accesses", "shops"
+  add_foreign_key "professional_customer_accesses", "users"
+  add_foreign_key "professional_customer_events", "professional_customers", column: ["professional_customer_id", "shop_id"], primary_key: ["id", "shop_id"]
+  add_foreign_key "professional_customer_events", "shops"
+  add_foreign_key "professional_customer_events", "users", column: "actor_id"
+  add_foreign_key "professional_customers", "shops"
+  add_foreign_key "retention_holds", "users", column: "placed_by_id"
+  add_foreign_key "seller_application_documents", "seller_application_documents", column: "replaces_document_id"
+  add_foreign_key "seller_application_documents", "seller_application_versions"
+  add_foreign_key "seller_application_documents", "seller_document_requirements"
+  add_foreign_key "seller_application_events", "seller_application_versions"
+  add_foreign_key "seller_application_events", "seller_applications"
+  add_foreign_key "seller_application_events", "users", column: "actor_id"
+  add_foreign_key "seller_application_versions", "seller_application_classifications", column: "activity_id"
+  add_foreign_key "seller_application_versions", "seller_application_classifications", column: "legal_form_id"
+  add_foreign_key "seller_application_versions", "seller_applications"
+  add_foreign_key "seller_applications", "users"
+  add_foreign_key "seller_document_requirements", "seller_application_classifications", column: "activity_id"
+  add_foreign_key "seller_document_requirements", "seller_application_classifications", column: "legal_form_id"
+  add_foreign_key "sessions", "users"
+  add_foreign_key "shop_follows", "shops"
+  add_foreign_key "shop_follows", "users"
+  add_foreign_key "shop_media", "active_storage_blobs", column: "blob_id"
+  add_foreign_key "shop_media", "products", column: ["product_id", "shop_id"], primary_key: ["id", "shop_id"]
+  add_foreign_key "shop_media", "shops"
+  add_foreign_key "shop_posts", "shops"
+  add_foreign_key "shops", "municipalities"
+  add_foreign_key "shops", "seller_applications"
+  add_foreign_key "shops", "users"
+  add_foreign_key "stock_movements", "product_inventories", column: ["product_inventory_id", "shop_id", "product_id"], primary_key: ["id", "shop_id", "product_id"]
+  add_foreign_key "stock_movements", "products", column: ["product_id", "shop_id"], primary_key: ["id", "shop_id"]
+  add_foreign_key "stock_movements", "shops"
+  add_foreign_key "stock_movements", "stock_reservations", column: ["stock_reservation_id", "shop_id"], primary_key: ["id", "shop_id"]
+  add_foreign_key "stock_movements", "users", column: "actor_id"
+  add_foreign_key "stock_reservations", "product_inventories", column: ["product_inventory_id", "shop_id", "product_id"], primary_key: ["id", "shop_id", "product_id"]
+  add_foreign_key "stock_reservations", "products", column: ["product_id", "shop_id"], primary_key: ["id", "shop_id"]
+  add_foreign_key "stock_reservations", "shops"
+  add_foreign_key "stock_reservations", "users", column: "actor_id"
+  add_foreign_key "webauthn_credentials", "users"
+end

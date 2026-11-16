@@ -1,0 +1,143 @@
+require "test_helper"
+require "stringio"
+
+class Seller::ProductsControllerTest < ActionDispatch::IntegrationTest
+  setup do
+    @seller = users(:one)
+    application = SellerApplication.create!(user: @seller, status: "accepted")
+    @seller.update!(seller: true)
+    @shop = Shop.create!(user: @seller, seller_application: application, name: "Ferme")
+    sign_in_as(@seller)
+  end
+
+  test "a seller creates and edits a private product assigned to their shop" do
+    get new_seller_product_path
+    assert_response :success
+    post seller_products_path, params: { product: { name: "Tomates", category: "Légumes", shop_id: 0, published: true } }
+    assert_redirected_to seller_products_path
+    product = ActsAsTenant.with_tenant(@shop) { Product.find_by!(name: "Tomates") }
+    assert_equal @shop.id, product.shop_id
+    assert_not product.published?
+    get seller_products_path
+    assert_response :success
+    assert_select "h2", "Tomates"
+    patch seller_product_path(product), params: { product: { name: "Tomates anciennes", origin: "Albi" } }
+    assert_redirected_to seller_products_path
+    assert_equal "Tomates anciennes", ActsAsTenant.with_tenant(@shop) { product.reload.name }
+  end
+
+  test "a seller configures a canonical unit, exact order rules, and a cent-exact base price" do
+    post seller_products_path, params: {
+      product: { name: "Pois chiches", unit_code: "kg", minimum_quantity: "0,500", quantity_step: "0,250" },
+      pricing: { base: "3,25" }
+    }
+
+    assert_redirected_to seller_products_path
+    product = ActsAsTenant.with_tenant(@shop) { Product.find_by!(name: "Pois chiches") }
+    assert_equal "kg", product.unit_code
+    assert_equal "kg", product.unit
+    assert ActsAsTenant.with_tenant(@shop) { product.orderable_configuration? }
+    assert_equal 325, ActsAsTenant.with_tenant(@shop) { product.price_rules.active.sole.price_cents }
+  end
+
+  test "a seller can record an audited stock movement and configure a low-stock threshold" do
+    product = ActsAsTenant.with_tenant(@shop) do
+      Product.create!(name: "Miel", unit_code: "piece", minimum_quantity: 1, quantity_step: 1)
+    end
+
+    post seller_product_stock_movements_path(product), params: {
+      stock_movement: { movement_type: "receipt", quantity: "4", reason: "Réception fournisseur" }
+    }
+    assert_redirected_to edit_seller_product_path(product)
+    patch seller_product_inventory_path(product), params: {
+      product_inventory: { low_stock_threshold: "1" }
+    }
+    assert_redirected_to edit_seller_product_path(product)
+
+    ActsAsTenant.with_tenant(@shop) do
+      inventory = product.inventory
+      assert_equal BigDecimal("4"), inventory.on_hand_quantity
+      assert_equal BigDecimal("1"), inventory.low_stock_threshold
+      assert_equal "receipt", inventory.stock_movements.sole.movement_type
+    end
+  end
+
+  test "a seller imports CSV rows through the authorized product route" do
+    Tempfile.create([ "products", ".csv" ]) do |file|
+      file.write("name,unit,minimum_quantity,quantity_step,base_price\nHaricots,kg,0.5,0.25,4.20\n")
+      file.rewind
+      upload = Rack::Test::UploadedFile.new(file.path, "text/csv", true, original_filename: "products.csv")
+
+      post seller_product_import_path, params: { file: upload }
+
+      assert_redirected_to seller_products_path
+      assert_equal I18n.t("flash.products.imported", count: 1, unresolved: 0), flash[:notice], flash.to_hash.inspect
+      product = ActsAsTenant.with_tenant(@shop) { Product.find_by!(name: "Haricots") }
+      assert_not product.published?
+      assert_equal 420, ActsAsTenant.with_tenant(@shop) { product.price_rules.active.sole.price_cents }
+    end
+  end
+
+  test "a seller cannot read or modify another shop's product" do
+    other = users(:two)
+    application = SellerApplication.create!(user: other, status: "accepted")
+    other.update!(seller: true)
+    other_shop = Shop.create!(user: other, seller_application: application, name: "Autre ferme")
+    product = ActsAsTenant.with_tenant(other_shop) { Product.create!(name: "Privé") }
+
+    get edit_seller_product_path(product)
+    assert_response :not_found
+    patch seller_product_path(product), params: { product: { name: "Intrusion" } }
+    assert_response :not_found
+    assert_equal "Privé", ActsAsTenant.with_tenant(other_shop) { product.reload.name }
+    get seller_products_path
+    assert_response :success
+    assert_select "h2", text: "Privé", count: 0
+  end
+
+  test "a product cannot be queried without a tenant" do
+    assert_raises(ActsAsTenant::Errors::NoTenantSet) { Product.count }
+  end
+
+  test "a closed shop cannot manage products" do
+    @shop.update!(closed_at: Time.current)
+    get seller_products_path
+    assert_response :forbidden
+  end
+
+  test "product lists are paginated" do
+    ActsAsTenant.with_tenant(@shop) do
+      21.times { |index| Product.create!(name: format("Produit %02d", index)) }
+    end
+    get seller_products_path
+    assert_response :success
+    assert_select "article", count: 20
+    get seller_products_path(page: 2)
+    assert_response :success
+    assert_select "article", count: 1
+  end
+
+  test "a seller publishes directly and may withdraw the product" do
+    product = ActsAsTenant.with_tenant(@shop) { Product.create!(name: "Tomates") }
+    post publish_seller_product_path(product)
+    assert_redirected_to seller_products_path
+    assert ActsAsTenant.with_tenant(@shop) { product.reload.published? }
+    post unpublish_seller_product_path(product)
+    assert_redirected_to seller_products_path
+    assert_not ActsAsTenant.with_tenant(@shop) { product.reload.published? }
+  end
+
+  test "suspension prevents publication but not corrections" do
+    product = ActsAsTenant.with_tenant(@shop) { Product.create!(name: "Tomates", moderation_status: "suspended") }
+    post publish_seller_product_path(product)
+    assert_redirected_to seller_products_path
+    assert_equal I18n.t("flash.products.suspended"), flash[:alert]
+    patch seller_product_path(product), params: { product: { name: "Tomates corrigées", moderation_status: "none", published: true } }
+    assert_redirected_to seller_products_path
+    ActsAsTenant.with_tenant(@shop) do
+      assert_equal "Tomates corrigées", product.reload.name
+      assert_not product.published?
+      assert_equal "suspended", product.moderation_status
+    end
+  end
+end

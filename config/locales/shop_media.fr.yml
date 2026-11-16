@@ -1,0 +1,25 @@
+fr:
+  shop_media:
+    shop_title: Logo et photos de la boutique
+    product_title: Images du produit
+    notice: "JPEG ou PNG, 5 Mo maximum. Un logo, huit photos de boutique et huit images par produit au maximum. Les images sont contrôlées avant affichage. Supprimez les métadonnées personnelles de vos photos avant l’envoi."
+    kind: Type d’image
+    logo: Logo
+    photo: Photo de boutique
+    file: Fichier image
+    alt_text: Description de l’image pour les personnes qui ne la voient pas
+    upload: Envoyer l’image
+    remove: Supprimer l’image
+    preview: Aperçu de l’image
+    product_alt: "Image du produit %{name}"
+    shop_alt: "Image de la boutique %{name}"
+    queued: Image transmise au contrôle de sécurité.
+    removed: Image supprimée.
+    statuses:
+      pending: Contrôle en cours
+      clean: Contrôle réussi
+      rejected: Image refusée
+    errors:
+      invalid_upload: "Veuillez fournir une image JPEG ou PNG valide de 5 Mo maximum et sa description."
+      limit_reached: "Le nombre maximal d’images est atteint."
+      rate_limited: "Trop de téléversements. Réessayez plus tard."

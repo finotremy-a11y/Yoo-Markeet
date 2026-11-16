@@ -1,0 +1,69 @@
+<section class="mx-auto w-full max-w-3xl space-y-6 rounded-3xl bg-white p-6 shadow-sm sm:p-8">
+  <h1 class="font-serif text-3xl font-semibold text-emerald-950"><%= t("reviews.request") %> — <%= @review.product.name %></h1>
+  <p><%= t("reviews.reference") %> : <%= @review.reference %></p>
+  <p><%= t("reviews.status") %> : <%= t("reviews.statuses.#{@review.status}") %></p>
+  <p><%= t("reviews.statement") %> : <%= @review.statement %></p>
+  <h2 class="font-serif text-2xl"><%= t("reviews.attachments") %></h2>
+  <% @attachments.each do |attachment| %>
+    <p>
+      <%= t("shop_media.statuses.#{attachment.scan_status}") %>
+      <% if attachment.clean? %><%= link_to t("reviews.download_attachment"), product_review_attachment_path(attachment), class: "underline" %><% end %>
+    </p>
+  <% end %>
+  <p><%= t("reviews.ack_deadline") %> : <%= l(@review.acknowledgement_due_on) %></p>
+  <p><%= t("reviews.deadline") %> : <%= l(@review.decision_due_on) %></p>
+  <p class="rounded-xl bg-amber-50 p-4"><%= t("moderation.confidentiality") %></p>
+  <% unless @review.decided? || @review.superseded? %>
+    <% if @superseded_measure %>
+      <%= form_with url: supersede_admin_moderation_review_path(@review), class: "space-y-2" do |form| %>
+        <p><%= t("reviews.superseded_notice") %></p>
+        <%= form.label :message, t("moderation.reason"), class: "block font-medium" %>
+        <%= form.text_area :message, required: true, maxlength: 2000, class: "w-full rounded-xl border p-3" %>
+        <%= form.submit t("reviews.supersede"), class: "min-h-11 underline" %>
+      <% end %>
+    <% end %>
+    <% unless @review.acknowledged_at? %>
+      <%= button_to t("reviews.acknowledge"), acknowledge_admin_moderation_review_path(@review), class: "underline" %>
+    <% end %>
+    <% unless @review.waiting_for_information? %>
+      <%= form_with url: request_information_admin_moderation_review_path(@review), class: "space-y-2" do |form| %>
+        <%= form.label :message, t("reviews.additional_information"), class: "block font-medium" %>
+        <%= form.text_area :message, required: true, maxlength: 2000, class: "w-full rounded-xl border p-3" %>
+        <%= form.submit t("reviews.ask_information"), class: "underline" %>
+      <% end %>
+      <%= form_with url: extend_deadline_admin_moderation_review_path(@review), class: "space-y-2" do |form| %>
+        <%= form.label :deadline, t("reviews.new_deadline"), class: "block font-medium" %>
+        <%= form.date_field :deadline, required: true, class: "rounded-xl border p-3" %>
+        <%= form.label :message, t("moderation.reason"), class: "block font-medium" %>
+        <%= form.text_area :message, required: true, maxlength: 2000, class: "w-full rounded-xl border p-3" %>
+        <%= form.submit t("reviews.extend"), class: "underline" %>
+      <% end %>
+      <%= form_with url: decide_admin_moderation_review_path(@review), class: "space-y-2" do |form| %>
+        <%= form.label :outcome, t("reviews.decision"), class: "block font-medium" %>
+        <%= form.select :outcome, ProductModerationReviewWorkflow::OUTCOMES.map { |value| [t("reviews.outcomes.#{value}"), value] }, {}, class: "w-full rounded-xl border p-3" %>
+        <%= form.label :reason, t("moderation.reason"), class: "block font-medium" %>
+        <%= form.text_area :reason, required: true, maxlength: 2000, class: "w-full rounded-xl border p-3" %>
+        <%= form.label :corrections, t("moderation.corrections"), class: "block font-medium" %>
+        <%= form.text_area :corrections, maxlength: 2000, class: "w-full rounded-xl border p-3" %>
+        <%= form.submit t("reviews.record_decision"), class: "min-h-11 rounded-full bg-emerald-900 px-5 py-2 font-semibold text-white" %>
+      <% end %>
+    <% end %>
+    <%= form_with url: prioritize_admin_moderation_review_path(@review), class: "space-y-2" do |form| %>
+      <%= form.label :urgent, t("reviews.urgent"), class: "font-medium" %>
+      <%= form.check_box :urgent, checked: @review.urgent? %>
+      <%= form.label :message, t("moderation.reason"), class: "block font-medium" %>
+      <%= form.text_area :message, required: true, maxlength: 2000, class: "w-full rounded-xl border p-3" %>
+      <%= form.submit t("reviews.change_priority"), class: "underline" %>
+    <% end %>
+  <% end %>
+  <h2 class="font-serif text-2xl"><%= t("moderation.history") %></h2>
+  <% @events.each do |event| %>
+    <article class="rounded-xl border p-4">
+      <p><%= l(event.occurred_at, format: :short) %> — <%= t("reviews.events.#{event.event_type}") %></p>
+      <% if event.event_type == "decided" %><p><%= t("reviews.outcomes.#{event.outcome}") %></p><% end %>
+      <p class="whitespace-pre-line"><%= event.message %></p>
+      <% if event.deadline_on %><p><%= t("reviews.deadline") %> : <%= l(event.deadline_on) %></p><% end %>
+    </article>
+  <% end %>
+  <% if @pagy.pages > 1 %><nav aria-label="<%= t("pagination.label") %>"><%== @pagy.series_nav %></nav><% end %>
+</section>

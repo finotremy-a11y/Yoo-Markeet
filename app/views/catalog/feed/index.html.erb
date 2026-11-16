@@ -1,0 +1,12 @@
+<section class="mx-auto w-full max-w-4xl space-y-6">
+  <h1 class="font-serif text-3xl font-semibold text-emerald-950"><%= t("discovery.feed") %></h1>
+  <% @posts.each do |post| %>
+    <article class="rounded-2xl bg-white p-5 shadow-sm">
+      <h2 class="font-serif text-xl"><%= link_to post.shop.name, catalog_shop_path(post.shop), class: "underline" %></h2>
+      <p class="text-sm text-slate-600"><%= l(post.created_at, format: :short) %></p>
+      <p class="whitespace-pre-line"><%= post.body %></p>
+      <%= button_to t("discovery.unfollow"), catalog_shop_follow_path(post.shop), method: :delete, class: "underline" %>
+    </article>
+  <% end %>
+  <% if @pagy.pages > 1 %><nav aria-label="<%= t("pagination.label") %>"><%== @pagy.series_nav %></nav><% end %>
+</section>

@@ -1,0 +1,9 @@
+<section class="mx-auto w-full max-w-3xl space-y-6 rounded-3xl bg-white p-6 shadow-sm sm:p-8">
+  <h1 class="font-serif text-3xl font-semibold text-emerald-950"><%= t("reports.queue") %> — <%= @report.product.name %></h1>
+  <p><%= t("reports.reporter") %> : <%= @report.reporter&.account_display_name || t("accounts.closed_display_name") %></p>
+  <p><%= t("moderation.category") %> : <%= t("moderation.categories.#{@report.category}") %></p>
+  <p class="whitespace-pre-line"><%= @report.reason %></p>
+  <p class="rounded-xl bg-amber-50 p-4"><%= t("moderation.confidentiality") %></p>
+  <%= link_to t("moderation.review"), admin_product_path(@report.product), class: "underline" %>
+  <% unless @report.closed_at? %><%= button_to t("reports.close"), close_admin_product_report_path(@report), class: "underline" %><% end %>
+</section>

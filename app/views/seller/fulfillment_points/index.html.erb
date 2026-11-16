@@ -1,0 +1,14 @@
+<section class="mx-auto w-full max-w-4xl rounded-3xl bg-white p-6 shadow-sm sm:p-8">
+  <h1 class="font-serif text-3xl font-semibold text-emerald-950"><%= t("fulfillment.title") %></h1>
+  <%= link_to t("fulfillment.new_point"), new_seller_fulfillment_point_path, class: "mt-4 inline-flex min-h-11 items-center rounded-full bg-emerald-900 px-5 py-2 font-semibold text-white" %>
+  <div class="mt-6 grid gap-4 sm:grid-cols-2">
+    <% @points.each do |point| %>
+      <article class="rounded-2xl border border-slate-200 p-4">
+        <h2 class="font-serif text-xl"><%= point.name %></h2>
+        <p><%= t("fulfillment.modes.#{point.mode}") %> · <%= t(point.active? ? "fulfillment.active" : "fulfillment.inactive") %></p>
+        <%= link_to t("fulfillment.view_point"), seller_fulfillment_point_path(point), class: "mt-3 inline-block font-semibold text-emerald-900 underline" %>
+      </article>
+    <% end %>
+  </div>
+  <% if @pagy.pages > 1 %><nav aria-label="<%= t("pagination.label") %>" class="mt-6"><%== @pagy.series_nav %></nav><% end %>
+</section>

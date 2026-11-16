@@ -1,0 +1,46 @@
+<article class="mx-auto w-full max-w-3xl space-y-4 rounded-3xl bg-white p-6 shadow-sm sm:p-8">
+  <h1 class="font-serif text-3xl font-semibold text-emerald-950"><%= @product.name %></h1>
+  <div class="grid gap-3 sm:grid-cols-2">
+    <% @media.each do |image| %>
+      <%= image_tag shop_medium_path(image), alt: image.alt_text, class: "max-h-80 w-full rounded-2xl object-contain" %>
+    <% end %>
+  </div>
+  <p><%= link_to @product.shop.name, catalog_shop_path(@product.shop), class: "underline" %> · <%= @product.shop.city %></p>
+  <p class="whitespace-pre-line"><%= @product.description %></p>
+  <dl class="space-y-2">
+    <div><dt class="font-semibold"><%= t("products.category") %></dt><dd><%= @product.category %></dd></div>
+    <div><dt class="font-semibold"><%= t("products.origin") %></dt><dd><%= @product.origin %></dd></div>
+    <div><dt class="font-semibold"><%= t("products.unit") %></dt><dd><%= @product.unit_code.present? ? UnitOfMeasure.label(@product.unit_code) : t("products.unresolved_unit", unit: @product.unit.presence || t("products.unknown_unit")) %></dd></div>
+    <% if @orderable_configuration %>
+      <div><dt class="font-semibold"><%= t("products.minimum_quantity") %></dt><dd><%= ExactQuantity.format(@product.minimum_quantity) %></dd></div>
+      <div><dt class="font-semibold"><%= t("products.quantity_step") %></dt><dd><%= ExactQuantity.format(@product.quantity_step) %></dd></div>
+      <% if @price %><div><dt class="font-semibold"><%= t("products.prices.individual") %></dt><dd><%= Money.new(@price.price_cents, "EUR").format %></dd></div><% end %>
+    <% end %>
+  </dl>
+  <p><%= @product.available? && (!@inventory || @inventory.available_quantity.positive?) ? t("catalog.available") : t("catalog.unavailable") %></p>
+  <% if authenticated? %>
+    <% if @product.available? && @orderable_configuration %>
+      <%= form_with url: catalog_product_cart_item_path(@product), scope: :cart_item, class: "mt-4 space-y-3" do |form| %>
+        <%= form.label :quantity, t("cart.quantity"), class: "block font-medium" %>
+        <%= form.text_field :quantity, value: ExactQuantity.format(@product.minimum_quantity), required: true, inputmode: "decimal", class: "w-full rounded-xl border p-3" %>
+        <%= form.submit t("cart.add"), class: "min-h-11 rounded-full bg-emerald-900 px-5 py-2 font-semibold text-white" %>
+      <% end %>
+    <% end %>
+    <% if @favorited %>
+      <%= button_to t("discovery.unfavorite"), catalog_product_favorite_path(@product), method: :delete, class: "underline" %>
+    <% else %>
+      <%= button_to t("discovery.favorite"), catalog_product_favorite_path(@product), class: "underline" %>
+    <% end %>
+    <details class="mt-4">
+      <summary class="cursor-pointer font-medium underline"><%= t("reports.report") %></summary>
+      <p class="mt-2"><%= t("reports.notice") %></p>
+      <%= form_with url: catalog_product_reports_path(@product), class: "mt-3 space-y-3" do |form| %>
+        <%= form.label :category, t("moderation.category"), class: "block font-medium" %>
+        <%= form.select :category, ProductModerationEvent::CATEGORIES.map { |value| [t("moderation.categories.#{value}"), value] }, {}, class: "w-full rounded-xl border p-3" %>
+        <%= form.label :reason, t("moderation.reason"), class: "block font-medium" %>
+        <%= form.text_area :reason, required: true, maxlength: 2000, class: "w-full rounded-xl border p-3" %>
+        <%= form.submit t("reports.submit"), class: "min-h-11 rounded-full border border-emerald-900 px-5 py-2" %>
+      <% end %>
+    </details>
+  <% end %>
+</article>

@@ -1,0 +1,110 @@
+<section class="mx-auto w-full max-w-3xl rounded-3xl bg-white p-6 shadow-sm sm:p-8">
+  <h1 class="font-serif text-3xl font-semibold text-emerald-950"><%= t("products.title") %></h1>
+  <p class="mt-3 text-slate-700"><%= t("products.private_notice") %></p>
+  <% if product.errors.any? %>
+    <div role="alert" class="mt-4 rounded-2xl bg-red-50 p-4 text-red-800">
+      <ul><% product.errors.full_messages.each do |message| %><li><%= message %></li><% end %></ul>
+    </div>
+  <% end %>
+  <%= form_with model: [ :seller, product ], class: "mt-6 space-y-4" do |form| %>
+    <% %i[name description category origin].each do |field| %>
+      <div>
+        <%= form.label field, t("products.#{field}"), class: "block font-medium" %>
+        <% if field == :description %>
+          <%= form.text_area field, rows: 4, maxlength: 10000, class: "mt-2 block w-full rounded-2xl border border-slate-300 px-4 py-3" %>
+        <% else %>
+          <%= form.text_field field, required: field == :name, maxlength: 200, class: "mt-2 block w-full rounded-2xl border border-slate-300 px-4 py-3" %>
+        <% end %>
+      </div>
+    <% end %>
+    <% if product.unit.present? %>
+      <p class="rounded-xl bg-slate-50 p-3 text-sm text-slate-700"><%= t("products.historical_unit", unit: product.unit) %></p>
+    <% end %>
+    <div>
+      <%= form.label :unit_code, t("products.unit_code"), class: "block font-medium" %>
+      <%= form.select :unit_code, options_for_select(UnitOfMeasure.codes.map { |code| [UnitOfMeasure.label(code), code] }, product.unit_code), { include_blank: t("products.choose_unit") }, required: true, class: "mt-2 block w-full rounded-2xl border border-slate-300 px-4 py-3" %>
+    </div>
+    <% %i[minimum_quantity quantity_step].each do |field| %>
+      <div>
+        <%= form.label field, t("products.#{field}"), class: "block font-medium" %>
+        <%= form.text_field field, inputmode: "decimal", required: true, class: "mt-2 block w-full rounded-2xl border border-slate-300 px-4 py-3" %>
+      </div>
+    <% end %>
+    <div class="flex items-center gap-3">
+      <%= form.check_box :available, class: "size-5 accent-emerald-800" %>
+      <%= form.label :available, t("products.available"), class: "font-medium" %>
+    </div>
+    <fieldset class="space-y-4 rounded-2xl border border-slate-200 p-4">
+      <legend class="px-2 font-semibold"><%= t("products.pricing_title") %></legend>
+      <% ProductPricing::PRICE_SCOPES.keys.each do |key| %>
+        <div class="grid gap-3 sm:grid-cols-2">
+          <div>
+            <%= label_tag "pricing_#{key}", t("products.prices.#{key}"), class: "block font-medium" %>
+            <%= text_field_tag "pricing[#{key}]", @pricing_values[key], id: "pricing_#{key}", inputmode: "decimal", placeholder: "0,00", class: "mt-2 block w-full rounded-2xl border border-slate-300 px-4 py-3" %>
+          </div>
+          <% if key.in?(%w[quantity individual_quantity professional_quantity group_quantity]) %>
+            <div>
+              <%= label_tag "pricing_#{key}_minimum_quantity", t("products.quantity_threshold"), class: "block font-medium" %>
+              <%= text_field_tag "pricing[#{key}_minimum_quantity]", @pricing_values["#{key}_minimum_quantity"], id: "pricing_#{key}_minimum_quantity", inputmode: "decimal", class: "mt-2 block w-full rounded-2xl border border-slate-300 px-4 py-3" %>
+            </div>
+          <% end %>
+        </div>
+      <% end %>
+      <p class="text-sm text-slate-600"><%= t("products.pricing_priority") %></p>
+    </fieldset>
+    <%= form.submit t("products.save"), class: "min-h-11 rounded-full bg-emerald-900 px-5 py-2 font-semibold text-white" %>
+  <% end %>
+  <% if product.persisted? %>
+    <h2 class="mt-8 font-serif text-2xl"><%= t("inventory.title") %></h2>
+    <% if @inventory.persisted? %>
+      <p class="mt-2"><%= t("inventory.quantities", on_hand: ExactQuantity.format(@inventory.on_hand_quantity), reserved: ExactQuantity.format(@inventory.reserved_quantity), allocated: ExactQuantity.format(@inventory.allocated_quantity), available: ExactQuantity.format(@inventory.available_quantity)) %></p>
+      <% if @inventory.low_stock? %><p role="status" class="mt-2 text-amber-900"><%= t("inventory.low_stock") %></p><% end %>
+    <% end %>
+    <% if product.unit_code.blank? %>
+      <p class="mt-3 text-amber-900"><%= t("inventory.resolve_unit_first") %></p>
+    <% else %>
+      <%= form_with model: @inventory, url: seller_product_inventory_path(product), method: :patch, class: "mt-3 space-y-3" do |form| %>
+        <%= form.label :low_stock_threshold, t("inventory.low_stock_threshold"), class: "block font-medium" %>
+        <%= form.text_field :low_stock_threshold, value: @inventory.low_stock_threshold && ExactQuantity.format(@inventory.low_stock_threshold), inputmode: "decimal", class: "w-full rounded-xl border p-3" %>
+        <%= form.submit t("inventory.save_threshold"), class: "min-h-11 rounded-full border border-emerald-900 px-5 py-2" %>
+      <% end %>
+      <%= form_with url: seller_product_stock_movements_path(product), scope: :stock_movement, class: "mt-4 space-y-3" do |form| %>
+        <%= form.label :movement_type, t("inventory.movement_type"), class: "block font-medium" %>
+        <%= form.select :movement_type, %w[receipt correction].map { |type| [t("inventory.movements.#{type}"), type] }, {}, class: "w-full rounded-xl border p-3" %>
+        <%= form.label :quantity, t("inventory.quantity"), class: "block font-medium" %>
+        <%= form.text_field :quantity, required: true, inputmode: "decimal", class: "w-full rounded-xl border p-3" %>
+        <%= form.label :reason, t("inventory.reason"), class: "block font-medium" %>
+        <%= form.text_field :reason, required: true, maxlength: 500, class: "w-full rounded-xl border p-3" %>
+        <%= form.submit t("inventory.record_movement"), class: "min-h-11 rounded-full bg-emerald-900 px-5 py-2 font-semibold text-white" %>
+      <% end %>
+    <% end %>
+    <h3 class="mt-5 font-semibold"><%= t("inventory.history") %></h3>
+    <ol class="mt-2 space-y-2">
+      <% @stock_movements.each do |movement| %>
+        <li class="rounded-xl border p-3"><%= l(movement.created_at, format: :short) %> · <%= t("inventory.movements.#{movement.movement_type}") %> · <%= ExactQuantity.format(movement.quantity) %> · <%= movement.reason %></li>
+      <% end %>
+    </ol>
+    <% if @movement_pagy.pages > 1 %><nav aria-label="<%= t("pagination.label") %>" class="mt-4"><%== @movement_pagy.series_nav %></nav><% end %>
+    <h2 class="mt-8 font-serif text-2xl"><%= t("shop_media.product_title") %></h2>
+    <%= render "seller/shop_media/form", media: @shop_media, product: product %>
+    <% if product.moderation_status == "suspended" %>
+      <h2 class="mt-8 font-serif text-2xl"><%= t("reviews.request") %></h2>
+      <p class="mt-2"><%= t("reviews.request_notice") %></p>
+      <%= form_with url: seller_product_moderation_review_path(product), class: "mt-3 space-y-3" do |form| %>
+        <%= form.label :statement, t("reviews.statement"), class: "block font-medium" %>
+        <%= form.text_area :statement, required: true, maxlength: 2000, class: "w-full rounded-xl border p-3" %>
+        <%= form.submit t("reviews.submit"), class: "min-h-11 rounded-full bg-emerald-900 px-5 py-2 font-semibold text-white" %>
+      <% end %>
+      <%= link_to t("reviews.mine"), seller_moderation_reviews_path, class: "mt-3 inline-block underline" %>
+    <% end %>
+    <h2 class="mt-8 font-serif text-2xl"><%= t("moderation.history") %></h2>
+    <% @moderation_events.each do |event| %>
+      <article class="mt-3 rounded-xl border p-4">
+        <p><%= l(event.created_at, format: :short) %> — <%= t("moderation.measures.#{event.measure}") %></p>
+        <p><%= t("moderation.reason") %> : <%= event.reason %></p>
+        <p><%= t("moderation.corrections") %> : <%= event.corrections %></p>
+      </article>
+    <% end %>
+    <% if @events_pagy.pages > 1 %><nav aria-label="<%= t("pagination.label") %>" class="mt-4"><%== @events_pagy.series_nav %></nav><% end %>
+  <% end %>
+</section>

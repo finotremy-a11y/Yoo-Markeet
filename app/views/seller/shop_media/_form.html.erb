@@ -1,0 +1,26 @@
+<p class="mt-2 text-sm text-slate-700"><%= t("shop_media.notice") %></p>
+<%= form_with url: seller_shop_media_path, multipart: true, class: "mt-3 space-y-3" do |form| %>
+  <% if product %>
+    <%= form.hidden_field :product_id, value: product.id %>
+    <%= form.hidden_field :kind, value: "product_image" %>
+  <% else %>
+    <%= form.label :kind, t("shop_media.kind"), class: "block font-medium" %>
+    <%= form.select :kind, [[t("shop_media.logo"), "logo"], [t("shop_media.photo"), "shop_photo"]], {}, class: "rounded-xl border p-3" %>
+  <% end %>
+  <%= form.label :file, t("shop_media.file"), class: "block font-medium" %>
+  <%= form.file_field :file, accept: "image/png,image/jpeg", required: true, class: "block w-full" %>
+  <%= form.label :alt_text, t("shop_media.alt_text"), class: "block font-medium" %>
+  <%= form.text_field :alt_text, required: true, maxlength: 200, class: "w-full rounded-xl border p-3" %>
+  <%= form.submit t("shop_media.upload"), class: "min-h-11 rounded-full bg-emerald-900 px-5 py-2 font-semibold text-white" %>
+<% end %>
+<div class="mt-4 grid gap-3 sm:grid-cols-2">
+  <% media.each do |image| %>
+    <article class="rounded-xl border p-3">
+      <% if image.clean? %>
+        <%= image_tag seller_shop_medium_path(image), alt: image.alt_text, class: "max-h-48 w-full object-contain" %>
+      <% end %>
+      <p><%= t("shop_media.statuses.#{image.scan_status}") %></p>
+      <%= button_to t("shop_media.remove"), seller_shop_medium_path(image), method: :delete, class: "underline" %>
+    </article>
+  <% end %>
+</div>
