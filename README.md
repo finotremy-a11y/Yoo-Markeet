@@ -2,7 +2,7 @@
 
 ## Stack and setup
 
-The project targets Ruby 4.0.9 (`.ruby-version`) and Rails 8.1.4.1; gem versions are locked in `Gemfile.lock`. The GitHub Actions workflow uses `.ruby-version` and runs the Rails tests, RuboCop, Brakeman, Bundler Audit, and Importmap Audit. PostgreSQL is required for application and system tests. Set `CHROME_BIN` and `SE_CHROMEDRIVER` to a browser and driver with matching major versions; `CHROME_NO_SANDBOX=1` is available only for constrained local environments. The verified local pair is Chromium 149 with ChromeDriver 149. Google Chrome 157 is also installed in this environment and is not compatible with that driver.
+The project targets Ruby 4.0.9 (`.ruby-version`) and Rails 8.1.4.1; gem versions are locked in `Gemfile.lock`. The GitHub Actions workflow uses `.ruby-version` and runs the Rails tests, RuboCop, Brakeman, Bundler Audit, and Importmap Audit. PostgreSQL is required for application and system tests. Set `CHROME_BIN` and `SE_CHROMEDRIVER` to a browser and driver with matching major versions; `CHROME_NO_SANDBOX=1` is available only for constrained local environments. The verified local pair is Google Chrome 157.0.8103.38 with ChromeDriver 157.0.8103.78, using Selenium 4.52.0 and Capybara 3.40.0.
 
 ```sh
 bin/setup
@@ -17,8 +17,10 @@ bin/importmap audit
 For the verified local browser pair, run:
 
 ```sh
-CHROME_BIN=/usr/bin/chromium-browser SE_CHROMEDRIVER=/usr/bin/chromedriver CHROME_NO_SANDBOX=1 bin/rails test:system
+CHROME_BIN=/opt/google/chrome/chrome SE_CHROMEDRIVER=/absolute/path/to/chromedriver CHROME_NO_SANDBOX=1 PARALLEL_WORKERS=1 bin/rails test:system --seed 39918
 ```
+
+The Selenium-only profile disables Chrome's password saving and compromised-password UI: these browser-owned overlays intercept native clicks after fixture logins without appearing in DOM screenshots. This does not disable application authentication, MFA or Turbo. Keep real WebDriver clicks and assertions on destination URLs and persisted selections; do not replace them with JavaScript clicks or retries. Run browser suites and Rails database tests sequentially, not against the same test database concurrently. The additional browser acceptance seeds are `18456` and `72831`.
 
 ## Cross-cutting conventions (block 2)
 
@@ -217,6 +219,10 @@ A confirmed general group announcement is also published in the real group conve
 The private personal inbox projects trusted account/security, order/delivery/billing, stock, message and moderation sources without copying secrets or duplicating existing emails. Optional group in-app alerts have a persistent delivered/suppressed decision: enabling them later does not resurrect older suppressed alerts. Reading a conversation marks only notices for displayed, currently authorised messages as read. Essential order notifications continue for suspended buyers with personal order access.
 
 Messaging moderation provides confidential reports, motivated/MFA-audited examination and hiding, account/group suspension and reactivation, and private review support. Suspended accounts receive restricted sessions for their own decisions, service inbox, review support and personal order history, not ordinary conversations or commerce actions. A suspended group retains read-only history for its still-authorised members. No suspension cancels orders, changes fees/stock/payment, transfers representation or restores revoked invitations. Existing moderation retention rules and dispute holds remain applicable. Monitor moderation delivery states and review requests; uncertain SMTP outcomes require investigation, not blind replay. A general operator retry/reconciliation interface is not delivered by the personal inbox.
+
+Platform administrators can reconcile uncertain email deliveries at `/admin/communication_deliveries` for communications, messages, communication moderation notices, durable password-change and stock notices, orders, and groups. Live MFA and a motivated, session-bound ten-minute grant are required. The queue shows only metadata; reads and decisions are audited. Confirm acceptance only with external evidence, or explicitly attest non-delivery before requesting a replay. For a multi-address email, that evidence must cover all addresses before a replay. Record an incident reference, not addresses, message content, or raw SMTP diagnostics.
+
+The service rechecks permissions, MFA, and the attempt number. Workers claim a durable `sending` state before transport, recheck current eligibility, and allow at most five attempts. Dispatchers recover pending records, including attested replays whose queued job was lost; abandoned claims become `unknown` after 15 minutes and are never automatically resent. Duplicate jobs cannot send a claimed or completed record. Monitor queue lag and pending/unknown counts using IDs and normalized error codes. Drain old delivery workers before migrating to the new states and resume only the new workers. SMTP/provider evidence, proxy/APM log checks, ClamD deployment checks and exhaustive accessibility/load acceptance still require staging; local tests are not proof of those checks or of Twilio integration.
 
 Phone contact preparation uses non-deterministic Active Record encryption, with `active_record_encryption.primary_key` and `active_record_encryption.key_derivation_salt` in Rails encrypted credentials. Generate and manage deployment keys through the normal secret-management procedure; never copy the synthetic keys from the test environment. Without configured encryption, the phone form is unavailable and a forged write fails explicitly without saving plaintext. Saved numbers are masked in the UI and never prefilled; replacing a number increments its revision and invalidates its verification/current consent. Saving a phone number neither verifies it nor enables SMS. No phone/contact/consent/SMS-trace purge has been enabled. Twilio is selected, but provider-specific verification and SMS delivery remain blocked pending approval of full costs, data-processing/residency conditions and budget; no account, credit, expenditure or real SMS is authorised yet. See the provider assessment in `PLAN_DEVELOPPEMENT.md`.
 

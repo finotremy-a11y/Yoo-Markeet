@@ -34,34 +34,22 @@ class CommunicationDeliveryJob < ApplicationJob
     end
 
     def deliver_email(reference)
-      claimed = claim_email(reference.id)
-      return unless claimed
+      attempt = NotificationEmailAttempt.claim(reference)
+      return unless attempt
 
       ActsAsTenant.without_tenant do
         CommunicationRecipient.transaction do
           user, _author, communication, recipient = lock_context(reference)
-          return unless recipient&.status == "unknown"
+          return unless NotificationEmailAttempt.current?(recipient, attempt)
           unless eligible?(user, communication, recipient) && user.alert_email_addresses.any?
             suppress!(recipient, suppression_reason(user, communication, recipient))
             return
           end
 
-          CommunicationMailer.notice(recipient.id).deliver_now
-          recipient.update!(status: "sent", delivered_at: Time.current, last_error_code: nil)
-        rescue StandardError => error
-          recipient&.update!(status: "unknown", last_error_code: error.class.name.first(120))
-          Rails.logger.error("Communication delivery uncertain recipient_id=#{reference.id}")
+          NotificationEmailAttempt.deliver(recipient, sent: { delivered_at: Time.current }) do
+            CommunicationMailer.notice(recipient.id).deliver_now
+          end
         end
-      end
-    end
-
-    def claim_email(recipient_id)
-      CommunicationRecipient.transaction do
-        recipient = CommunicationRecipient.lock.find_by(id: recipient_id)
-        return false unless recipient&.pending?
-
-        recipient.update!(status: "unknown", attempts: recipient.attempts + 1, last_error_code: nil)
-        true
       end
     end
 

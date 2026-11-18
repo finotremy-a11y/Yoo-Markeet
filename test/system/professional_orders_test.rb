@@ -20,7 +20,8 @@ class ProfessionalOrdersSystemTest < ApplicationSystemTestCase
   end
 
   test "seller manages a professional file and buyer chooses historical recipients on mobile" do
-    page.driver.browser.manage.window.resize_to(375, 812)
+    page.driver.browser.manage.window.resize_to(375, 955)
+    assert_equal 812, page.evaluate_script("window.innerHeight")
     sign_in(@seller)
     visit shop_path
     click_link "Clients professionnels"
@@ -43,13 +44,18 @@ class ProfessionalOrdersSystemTest < ApplicationSystemTestCase
     %w[ordering delivery billing].each { |function| choose "recipient_#{function}_#{@contact.id}" }
     click_button "Enregistrer"
     click_link "Choisir une remise"
+    assert_current_path new_cart_checkout_path(@cart)
     click_button "Choisir ce créneau"
+    assert_current_path cart_checkout_path(@cart)
+    assert_text I18n.l(@slot.starts_at.in_time_zone("Paris"), format: :short)
     assert_text @customer.name
     assert_text "Destinataire initial"
     assert_text "3,52"
     click_button "Confirmer la commande"
     assert_text "En attente de validation"
     order = ActsAsTenant.with_tenant(@shop) { Order.sole }
+    assert_equal @slot.id, order.fulfillment_slot_id
+    assert_equal @slot.id, order.summary.fetch("slot_id")
     ActsAsTenant.with_tenant(@shop) do
       @contact.update!(name: "Contact remplacé", email_address: "replacement@example.com")
       deliver_professional_order(order)
@@ -75,7 +81,8 @@ class ProfessionalOrdersSystemTest < ApplicationSystemTestCase
       @contact.update!(name: "Contact remplacé")
     end
     Current.reset
-    page.driver.browser.manage.window.resize_to(375, 812)
+    page.driver.browser.manage.window.resize_to(375, 955)
+    assert_equal 812, page.evaluate_script("window.innerHeight")
     sign_in(@seller)
     visit seller_professional_customer_path(@customer)
     assert_no_horizontal_overflow
@@ -99,6 +106,7 @@ class ProfessionalOrdersSystemTest < ApplicationSystemTestCase
 
     sign_in(@buyer)
     click_link "Brouillons de facturation"
+    assert_current_path invoice_drafts_path
     assert_no_horizontal_overflow
     draft_link = find_link("Préparation interne #{draft.id}", exact: true)
     draft_link.click
@@ -145,5 +153,6 @@ class ProfessionalOrdersSystemTest < ApplicationSystemTestCase
       fill_in "Mot de passe", with: "password"
       click_button "Se connecter"
       assert_text "Se déconnecter"
+      assert_text user.email_address
     end
 end

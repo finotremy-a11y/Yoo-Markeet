@@ -14,7 +14,7 @@ class HomeControllerTest < ActionDispatch::IntegrationTest
   end
 
   test "signed-in users see the account navigation" do
-    sign_in_as(User.take)
+    sign_in_as(users(:one))
 
     get root_path
 

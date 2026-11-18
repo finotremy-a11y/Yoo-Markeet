@@ -3,7 +3,7 @@
   <%= form_with url: access_admin_communication_moderation_events_path, class: "space-y-2" do |form| %>
     <%= form.label :access_reason, t("communication_moderation.reason") %>
     <%= form.text_area :access_reason, required: true, maxlength: 500, class: "block w-full rounded-xl border p-3" %>
-    <%= form.submit t("communication_moderation.access"), class: "min-h-11 rounded-full border px-5 py-2" %>
+    <%= form.submit t("communication_moderation.access"), class: "min-h-11 w-full rounded-full border px-5 py-2 sm:w-auto" %>
   <% end %>
   <%= link_to t("communication_moderation.reports"), admin_message_reports_path, class: "inline-flex min-h-11 items-center underline" %>
   <% @events.each do |event| %>
@@ -19,6 +19,6 @@
     <%= form.select :moderation_action, %w[hide_message suspend_account reactivate_account suspend_group reactivate_group].map { |action| [t("communication_moderation.actions.#{action}"), action] }, {}, class: "block min-h-11 w-full rounded-xl border p-3" %>
     <%= form.label :reason, t("communication_moderation.reason") %>
     <%= form.text_area :reason, required: true, maxlength: 500, class: "block w-full rounded-xl border p-3" %>
-    <%= form.submit t("communication_moderation.submit"), class: "min-h-11 rounded-full border px-5 py-2", data: { turbo_submits_with: t("messaging.sending") } %>
+    <%= form.submit t("communication_moderation.submit"), class: "min-h-11 w-full rounded-full border px-5 py-2 sm:w-auto", data: { turbo_submits_with: t("messaging.sending") } %>
   <% end %>
 </section>

@@ -139,6 +139,28 @@ class GroupWorkflowTest < ActiveSupport::TestCase
     assert_equal 3, ActionMailer::Base.deliveries.size
   end
 
+  test "group recovery enqueues pending mail but never retries an interrupted delivery" do
+    group = create_active_group
+    Current.session = @seller_session
+    GroupWorkflow.invite!(actor: @seller, group:, email: @invitee.email_address,
+      role: "primary", consent_attributes: consent_attributes)
+    token = delivered_token
+    Current.session = @invitee_session
+    GroupWorkflow.accept_invitation!(actor: @invitee, token:)
+    pending, interrupted = group.group_notifications.where(kind: "primary_replaced").order(:id).first(2)
+    interrupted.update!(email_status: "sending", email_attempts: 1, email_attempted_at: 20.minutes.ago)
+
+    clear_enqueued_jobs
+    assert_enqueued_with(job: GroupNotificationDispatchJob, args: [ pending.shop_id, pending.id ]) do
+      GroupNotificationRecoveryJob.perform_now
+    end
+    assert_equal "unknown", interrupted.reload.email_status
+    refute enqueued_jobs.any? { |job| job[:job] == GroupNotificationDispatchJob && job[:args] == [ interrupted.shop_id, interrupted.id ] }
+    assert_no_difference "ActionMailer::Base.deliveries.size" do
+      GroupNotificationDispatchJob.perform_now(interrupted.shop_id, interrupted.id)
+    end
+  end
+
   test "a member joins only after accepting their nominative invitation" do
     group = create_active_group
     Current.session = @buyer_session

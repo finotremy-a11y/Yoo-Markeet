@@ -3,8 +3,10 @@
 # Table name: order_notifications
 #
 #  id                    :bigint           not null, primary key
+#  email_attempted_at    :datetime
 #  email_attempts        :integer          default(0), not null
 #  email_delivered_at    :datetime
+#  email_status          :string           default("pending"), not null
 #  email_suppressed_at   :datetime
 #  kind                  :string           not null
 #  last_email_error      :string
@@ -18,6 +20,7 @@
 #
 # Indexes
 #
+#  index_order_notifications_on_email_status_and_id          (email_status,id)
 #  index_order_notifications_on_event_recipient_kind         (order_event_id,recipient_id,kind) UNIQUE
 #  index_order_notifications_on_order_event_id               (order_event_id)
 #  index_order_notifications_on_order_id                     (order_id)
@@ -55,7 +58,8 @@ class OrderNotification < ApplicationRecord
   after_create :record_personal_notification
 
   scope :pending_email, ->(at = Time.current) {
-    where(email_delivered_at: nil, email_suppressed_at: nil).where("next_email_attempt_at IS NULL OR next_email_attempt_at <= ?", at)
+    where(email_status: "pending", email_attempts: ...NotificationEmailAttempt::LIMIT, email_delivered_at: nil, email_suppressed_at: nil)
+      .where("next_email_attempt_at IS NULL OR next_email_attempt_at <= ?", at)
   }
 
   def self.source_action_for(kind)
@@ -125,7 +129,7 @@ class OrderNotification < ApplicationRecord
     end
 
     def only_allow_delivery_updates
-      allowed = %w[email_delivered_at email_suppressed_at next_email_attempt_at email_attempts last_email_error updated_at]
+      allowed = %w[email_delivered_at email_suppressed_at next_email_attempt_at email_attempts email_status email_attempted_at last_email_error updated_at]
       return if (changes_to_save.keys - allowed).empty?
 
       prevent_changes

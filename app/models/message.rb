@@ -1,3 +1,37 @@
+# == Schema Information
+#
+# Table name: messages
+#
+#  id              :bigint           not null, primary key
+#  body            :text             not null
+#  idempotency_key :string           not null
+#  published_at    :datetime
+#  status          :string           default("published"), not null
+#  created_at      :datetime         not null
+#  updated_at      :datetime         not null
+#  author_id       :bigint           not null
+#  conversation_id :bigint           not null
+#  order_id        :bigint
+#  weekly_offer_id :bigint
+#
+# Indexes
+#
+#  index_messages_on_author_id                                (author_id)
+#  index_messages_on_author_id_and_created_at                 (author_id,created_at)
+#  index_messages_on_conversation_and_weekly_offer            (conversation_id,weekly_offer_id) UNIQUE WHERE (weekly_offer_id IS NOT NULL)
+#  index_messages_on_conversation_id                          (conversation_id)
+#  index_messages_on_conversation_id_and_published_at_and_id  (conversation_id,published_at,id)
+#  index_messages_on_order_id                                 (order_id)
+#  index_messages_on_weekly_offer_id                          (weekly_offer_id)
+#  messages_idempotency                                       (conversation_id,author_id,idempotency_key) UNIQUE
+#
+# Foreign Keys
+#
+#  fk_rails_...  (author_id => users.id)
+#  fk_rails_...  (conversation_id => conversations.id)
+#  fk_rails_...  (order_id => orders.id)
+#  fk_rails_...  (weekly_offer_id => weekly_offers.id)
+#
 class Message < ApplicationRecord
   belongs_to :conversation
   belongs_to :author, class_name: "User"

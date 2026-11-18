@@ -11,6 +11,8 @@ class CommunicationDeliveryReconciliationEventPolicy < ApplicationPolicy
     def resolve
       return scope.none unless CommunicationDeliveryReconciliationEventPolicy.new(user, nil).index?
 
+      return scope if scope.is_a?(ActiveRecord::Relation) && NotificationEmailSource::FAMILIES.value?(scope.klass.name)
+
       scope.where(channel: "email", status: "unknown",
         communication_id: Communication.where(status: "confirmed").select(:id))
     end

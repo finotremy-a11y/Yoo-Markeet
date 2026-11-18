@@ -10,6 +10,7 @@
 #  email_verification_token_digest     :string
 #  email_verification_token_expires_at :datetime
 #  email_verified_at                   :datetime
+#  moderation_suspended_at             :datetime
 #  password_digest                     :string           not null
 #  pending_email_address               :string
 #  pending_secondary_email_address     :string
@@ -26,18 +27,24 @@
 #  webauthn_user_handle                :string
 #  created_at                          :datetime         not null
 #  updated_at                          :datetime         not null
+#  moderation_decision_id              :bigint
 #
 # Indexes
 #
 #  index_users_on_email_address                    (email_address) UNIQUE
 #  index_users_on_email_change_token_digest        (email_change_token_digest) UNIQUE WHERE (email_change_token_digest IS NOT NULL)
 #  index_users_on_email_verification_token_digest  (email_verification_token_digest) UNIQUE WHERE (email_verification_token_digest IS NOT NULL)
+#  index_users_on_moderation_decision_id           (moderation_decision_id)
 #  index_users_on_pending_email_address            (pending_email_address) UNIQUE WHERE (pending_email_address IS NOT NULL)
 #  index_users_on_platform_admin                   (platform_admin) UNIQUE WHERE (platform_admin = true)
 #  index_users_on_secondary_email_token_digest     (secondary_email_token_digest) UNIQUE WHERE (secondary_email_token_digest IS NOT NULL)
 #  index_users_on_seller                           (seller)
 #  index_users_on_unverified_account_expires_at    (unverified_account_expires_at)
 #  index_users_on_webauthn_user_handle             (webauthn_user_handle) UNIQUE WHERE (webauthn_user_handle IS NOT NULL)
+#
+# Foreign Keys
+#
+#  fk_rails_...  (moderation_decision_id => communication_moderation_events.id)
 #
 <% password_digest = BCrypt::Password.create("password") %>
 

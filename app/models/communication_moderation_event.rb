@@ -1,3 +1,43 @@
+# == Schema Information
+#
+# Table name: communication_moderation_events
+#
+#  id                     :bigint           not null, primary key
+#  action                 :string           not null
+#  anonymized_at          :datetime
+#  changeset              :jsonb            not null
+#  closed_at              :datetime
+#  occurred_at            :datetime         not null
+#  reason                 :string(500)      not null
+#  created_at             :datetime         not null
+#  updated_at             :datetime         not null
+#  actor_id               :bigint
+#  group_id               :bigint
+#  message_id             :bigint
+#  message_report_id      :bigint
+#  review_conversation_id :bigint
+#  subject_user_id        :bigint
+#
+# Indexes
+#
+#  communication_moderation_events_retention                   (closed_at,anonymized_at)
+#  communication_moderation_events_review                      (review_conversation_id) UNIQUE WHERE (review_conversation_id IS NOT NULL)
+#  idx_on_review_conversation_id_cb50974866                    (review_conversation_id)
+#  index_communication_moderation_events_on_actor_id           (actor_id)
+#  index_communication_moderation_events_on_group_id           (group_id)
+#  index_communication_moderation_events_on_message_id         (message_id)
+#  index_communication_moderation_events_on_message_report_id  (message_report_id)
+#  index_communication_moderation_events_on_subject_user_id    (subject_user_id)
+#
+# Foreign Keys
+#
+#  fk_rails_...  (actor_id => users.id)
+#  fk_rails_...  (group_id => groups.id)
+#  fk_rails_...  (message_id => messages.id)
+#  fk_rails_...  (message_report_id => message_reports.id)
+#  fk_rails_...  (review_conversation_id => conversations.id) ON DELETE => nullify
+#  fk_rails_...  (subject_user_id => users.id)
+#
 class CommunicationModerationEvent < ApplicationRecord
   ACTIONS = %w[hide_message suspend_account reactivate_account suspend_group reactivate_group dismiss_report resolve_report uphold_review grant_review].freeze
 

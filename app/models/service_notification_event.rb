@@ -1,3 +1,31 @@
+# == Schema Information
+#
+# Table name: service_notification_events
+#
+#  id                   :bigint           not null, primary key
+#  email_attempted_at   :datetime
+#  email_attempts       :integer          default(0), not null
+#  email_status         :string           default("not_applicable"), not null
+#  event_key            :string           not null
+#  kind                 :string           not null
+#  last_error_code      :string
+#  created_at           :datetime         not null
+#  updated_at           :datetime         not null
+#  product_inventory_id :bigint
+#  user_id              :bigint           not null
+#
+# Indexes
+#
+#  index_service_notification_events_on_email_status_and_id   (email_status,id)
+#  index_service_notification_events_on_event_key             (event_key) UNIQUE
+#  index_service_notification_events_on_product_inventory_id  (product_inventory_id)
+#  index_service_notification_events_on_user_id               (user_id)
+#
+# Foreign Keys
+#
+#  fk_rails_...  (product_inventory_id => product_inventories.id) ON DELETE => cascade
+#  fk_rails_...  (user_id => users.id) ON DELETE => cascade
+#
 class ServiceNotificationEvent < ApplicationRecord
   KINDS = %w[email_verification_requested email_change_requested secondary_email_requested password_reset_requested password_changed stock_low].freeze
   ACCOUNT_PURPOSES = {

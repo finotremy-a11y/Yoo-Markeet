@@ -46,6 +46,29 @@ class ConversationsControllerTest < ActionDispatch::IntegrationTest
     assert_includes response.body, "&lt;script&gt;"
   end
 
+  test "conversation index query count is independent of the number of displayed threads" do
+    sign_in_as(@recipient)
+    get conversations_path
+    assert_response :success
+
+    short_list_queries = count_index_queries
+    assert_select "article", count: 1
+
+    now = Time.current
+    19.times do |index|
+      conversation = Conversation.create!(created_by: @buyer, scope_kind: "direct", subject: "Thread #{index}")
+      conversation.conversation_participants.create!(user: @recipient, joined_at: now)
+    end
+    private_thread = Conversation.create!(created_by: @outsider, scope_kind: "direct", subject: "Revoked thread")
+    private_thread.conversation_participants.create!(user: @recipient, joined_at: now - 1.day, revoked_at: now)
+
+    full_page_queries = count_index_queries
+    assert_select "article", count: 20
+    assert_includes response.body, "Private subject"
+    assert_not_includes response.body, "Revoked thread"
+    assert_equal short_list_queries, full_page_queries
+  end
+
   test "private subjects and bodies are absent from actual SQL and message email instrumentation" do
     sign_in_as(@buyer)
     output = StringIO.new
@@ -75,4 +98,15 @@ class ConversationsControllerTest < ActionDispatch::IntegrationTest
     ActiveRecord::Base.logger = previous_logger
     ActiveSupport::Notifications.unsubscribe(subscriber) if subscriber
   end
+
+  private
+    def count_index_queries
+      count = 0
+      counter = lambda do |_name, _start, _finish, _id, payload|
+        count += 1 unless payload[:cached] || %w[SCHEMA TRANSACTION].include?(payload[:name])
+      end
+      ActiveSupport::Notifications.subscribed(counter, "sql.active_record") { get conversations_path }
+      assert_response :success
+      count
+    end
 end

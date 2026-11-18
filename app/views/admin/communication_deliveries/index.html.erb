@@ -1,31 +1,45 @@
 <section class="mx-auto w-full max-w-4xl space-y-5 rounded-3xl bg-white p-5 shadow-sm sm:p-8">
   <h1 class="font-serif text-3xl font-semibold"><%= t("communication_delivery_operations.title") %></h1>
   <p><%= t("communication_delivery_operations.access_notice") %></p>
-  <%= form_with url: access_admin_communication_deliveries_path, class: "space-y-3" do |form| %>
+  <nav aria-label="<%= t("communication_delivery_operations.families_label") %>" class="flex flex-wrap gap-3">
+    <%= link_to t("communication_delivery_operations.families.communication"), admin_communication_deliveries_path, class: "underline" %>
+    <% NotificationEmailSource::FAMILIES.each_key do |family| %>
+      <%= link_to t("communication_delivery_operations.families.#{family}"), admin_communication_deliveries_path(family:), class: "underline" %>
+    <% end %>
+  </nav>
+  <%= form_with url: access_admin_communication_deliveries_path(family: @family), class: "space-y-3" do |form| %>
     <%= form.label :access_reason, t("communication_delivery_operations.access_reason"), class: "block" %>
     <%= form.text_field :access_reason, required: true, maxlength: 500, class: "block w-full rounded-xl border p-3" %>
-    <%= form.submit t("communication_delivery_operations.grant_access"), class: "min-h-11 rounded-full border border-emerald-900 px-5 py-2" %>
+    <%= form.submit t("communication_delivery_operations.grant_access"), class: "min-h-11 w-full rounded-full border border-emerald-900 px-5 py-2 sm:w-auto" %>
   <% end %>
   <% if @deliveries.empty? %>
     <p><%= t("communication_delivery_operations.empty") %></p>
   <% else %>
     <% @deliveries.each do |delivery| %>
       <article class="space-y-3 rounded-2xl border p-4">
-        <h2 class="break-words font-semibold"><%= delivery.communication.subject %></h2>
+        <% attempts = @source ? @source.attempts(delivery) : delivery.attempts %>
+        <% error_code = @source ? @source.error_code(delivery) : delivery.last_error_code %>
+        <h2 class="break-words font-semibold"><%= t("communication_delivery_operations.families.#{@family || "communication"}") %></h2>
         <p><%= t("communication_delivery_operations.record", id: delivery.id, channel: t("notification_preferences.channels.email"),
-          attempts: delivery.attempts, error: delivery.last_error_code || t("communication_delivery_operations.no_error_code")) %></p>
+          attempts:, error: error_code || t("communication_delivery_operations.no_error_code")) %></p>
         <p><%= t("communication_delivery_operations.unknown_warning") %></p>
-        <%= form_with url: reconcile_admin_communication_delivery_path(delivery), class: "space-y-2" do |form| %>
+        <%= form_with url: reconcile_admin_communication_delivery_path(delivery, family: @family),
+          namespace: "email_#{@family}_#{delivery.id}", class: "space-y-2" do |form| %>
+          <%= form.hidden_field :attempt, value: attempts, id: nil %>
           <%= form.label :reason, t("communication_delivery_operations.reason"), class: "block" %>
           <%= form.text_field :reason, required: true, maxlength: 500, class: "block w-full rounded-xl border p-3" %>
+          <div class="flex items-start gap-2">
+            <%= form.check_box :non_delivery_confirmed, class: "mt-1" %>
+            <%= form.label :non_delivery_confirmed, t("communication_delivery_operations.confirm_non_delivery") %>
+          </div>
           <div class="flex flex-col gap-2 sm:flex-row">
             <%= form.button t("communication_delivery_operations.confirm_sent"),
               name: "action_kind", value: "confirm_delivered",
-              class: "min-h-11 rounded-full border border-emerald-900 px-5 py-2" %>
+              class: "min-h-11 w-full rounded-full border border-emerald-900 px-5 py-2 sm:w-auto" %>
             <%= form.button t("communication_delivery_operations.replay"),
               name: "action_kind", value: "replay_confirmed_not_delivered",
               data: { turbo_confirm: t("communication_delivery_operations.replay_confirm") },
-              class: "min-h-11 rounded-full border border-orange-800 px-5 py-2" %>
+              class: "min-h-11 w-full rounded-full border border-orange-800 px-5 py-2 sm:w-auto" %>
           </div>
         <% end %>
       </article>

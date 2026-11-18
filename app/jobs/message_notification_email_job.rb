@@ -6,20 +6,15 @@ class MessageNotificationEmailJob < ApplicationJob
       reference = MessageNotification.find_by(id: notification_id)
       return unless reference
 
-      claimed = reference.with_lock do
-        next false unless reference.status == "pending"
-
-        reference.update!(status: "unknown", attempts: reference.attempts + 1)
-        true
-      end
-      return unless claimed
+      attempt = NotificationEmailAttempt.claim(reference)
+      return unless attempt
 
       MessageNotification.transaction do
         recipient = User.lock("FOR NO KEY UPDATE").find(reference.recipient_id)
         conversation = reference.message.conversation
         MessageWorkflow.lock_context!(conversation)
         notification = MessageNotification.lock.find_by(id: notification_id)
-        return unless notification && notification.status == "unknown"
+        return unless NotificationEmailAttempt.current?(notification, attempt)
 
         category = conversation.scope_kind == "group" ? "group_announcements" : "direct_messages"
         allowed = if notification.attachment_failure?
@@ -40,16 +35,12 @@ class MessageNotificationEmailJob < ApplicationJob
           notification.update!(status: "failed", last_error_code: "NoVerifiedAddress")
           return
         end
-        begin
+        NotificationEmailAttempt.deliver(notification, sent: { email_delivered_at: Time.current }) do
           if notification.attachment_failure?
             MessageAttachmentFailureMailer.failure(notification.message_id).deliver_now
           else
             MessageMailer.notice(notification, recipient.alert_email_addresses).deliver_now
           end
-          notification.update!(status: "sent", email_delivered_at: Time.current, last_error_code: nil)
-        rescue StandardError => error
-          notification.update!(status: "unknown", last_error_code: error.class.name.first(120))
-          Rails.logger.error("Message notification delivery uncertain notification_id=#{notification.id}")
         end
       end
     end

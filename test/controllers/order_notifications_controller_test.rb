@@ -22,10 +22,10 @@ class OrderNotificationsControllerTest < ActionDispatch::IntegrationTest
       seller_session = Current.session
       Current.session = @buyer.sessions.create!
       preview = OrderSubmission.prepare!(actor: @buyer, cart_id: cart.id, slot_id: slot.id)
-      order = OrderSubmission.call(actor: @buyer, accepted_token: preview.fetch(:token))
+      @order = OrderSubmission.call(actor: @buyer, accepted_token: preview.fetch(:token))
       OrderNotificationDispatchJob.perform_now
       Current.session = seller_session
-      OrderWorkflow.call(order_id: order.id, actor: @seller, action: "refuse",
+      OrderWorkflow.call(order_id: @order.id, actor: @seller, action: "refuse",
         reason_code: "other", reason: '<script id="evil">Private reason</script>', idempotency_key: "refuse")
     end
     OrderNotificationDispatchJob.perform_now
@@ -84,4 +84,37 @@ class OrderNotificationsControllerTest < ActionDispatch::IntegrationTest
     assert_includes response.body, I18n.t("order_notifications.support_unavailable")
     assert_not_includes notification.message, "support@example.com"
   end
+
+  test "order notification query count does not grow with the number of notifications" do
+    sign_in_as(@buyer)
+    one_record_queries = count_order_notification_queries
+    assert_select "article", count: 1
+
+    seller_session = @seller.sessions.first
+    ActsAsTenant.with_tenant(@shop) do
+      19.times do |index|
+        event = OrderEvent.create!(shop: @shop, order: @order, actor: @seller, actor_role: "seller",
+          action: "refuse", from_status: "submitted", to_status: "refused", operation: {},
+          idempotency_key: "load-profile:#{index}", session_id: seller_session.id)
+        OrderNotificationRecorder.call(event:, kind: "refuse")
+      end
+    end
+
+    twenty_record_queries = count_order_notification_queries
+    assert_select "article", count: 20
+    assert_equal one_record_queries, twenty_record_queries
+  end
+
+  private
+    def count_order_notification_queries
+      count = 0
+      subscriber = lambda do |_name, _start, _finish, _id, payload|
+        count += 1 unless payload[:cached] || %w[SCHEMA TRANSACTION].include?(payload[:name])
+      end
+      ActiveSupport::Notifications.subscribed(subscriber, "sql.active_record") do
+        get order_notifications_path
+      end
+      assert_response :success
+      count
+    end
 end

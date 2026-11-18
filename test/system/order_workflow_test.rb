@@ -44,7 +44,8 @@ class OrderWorkflowSystemTest < ApplicationSystemTestCase
         closes_at: 1.day.from_now, capacity: 1)
     end
     Current.reset
-    page.driver.browser.manage.window.resize_to(375, 812)
+    page.driver.browser.manage.window.resize_to(375, 955)
+    assert_equal 812, page.evaluate_script("window.innerHeight")
 
     sign_in(buyer)
     visit cart_path(cart)
@@ -162,5 +163,6 @@ class OrderWorkflowSystemTest < ApplicationSystemTestCase
       fill_in "Mot de passe", with: "password"
       click_button "Se connecter"
       assert_text "Se déconnecter"
+      assert_text user.email_address
     end
 end

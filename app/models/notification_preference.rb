@@ -1,3 +1,26 @@
+# == Schema Information
+#
+# Table name: notification_preferences
+#
+#  id         :bigint           not null, primary key
+#  category   :string           not null
+#  channel    :string           not null
+#  enabled    :boolean          not null
+#  revision   :integer          default(0), not null
+#  created_at :datetime         not null
+#  updated_at :datetime         not null
+#  user_id    :bigint           not null
+#
+# Indexes
+#
+#  index_notification_preferences_on_id_and_user_id         (id,user_id) UNIQUE
+#  index_notification_preferences_on_user_category_channel  (user_id,category,channel) UNIQUE
+#  index_notification_preferences_on_user_id                (user_id)
+#
+# Foreign Keys
+#
+#  fk_rails_...  (user_id => users.id)
+#
 class NotificationPreference < ApplicationRecord
   CHANNELS_BY_CATEGORY = {
     "direct_messages" => %w[email].freeze,

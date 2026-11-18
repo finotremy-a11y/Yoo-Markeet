@@ -1,3 +1,47 @@
+# == Schema Information
+#
+# Table name: personal_notifications
+#
+#  id                            :bigint           not null, primary key
+#  kind                          :string           not null
+#  read_at                       :datetime
+#  source_key                    :string           not null
+#  created_at                    :datetime         not null
+#  updated_at                    :datetime         not null
+#  communication_recipient_id    :bigint
+#  group_notification_id         :bigint
+#  message_notification_id       :bigint
+#  moderation_event_id           :bigint
+#  order_notification_id         :bigint
+#  security_event_id             :bigint
+#  service_notification_event_id :bigint
+#  user_id                       :bigint           not null
+#
+# Indexes
+#
+#  index_personal_notifications_on_communication_recipient_id     (communication_recipient_id)
+#  index_personal_notifications_on_group_notification_id          (group_notification_id)
+#  index_personal_notifications_on_message_notification_id        (message_notification_id)
+#  index_personal_notifications_on_moderation_event_id            (moderation_event_id)
+#  index_personal_notifications_on_order_notification_id          (order_notification_id)
+#  index_personal_notifications_on_security_event_id              (security_event_id)
+#  index_personal_notifications_on_service_notification_event_id  (service_notification_event_id)
+#  index_personal_notifications_on_user_id                        (user_id)
+#  index_personal_notifications_on_user_id_and_read_at            (user_id,read_at)
+#  index_personal_notifications_on_user_id_and_source_key         (user_id,source_key) UNIQUE
+#  personal_notifications_inbox                                   (user_id,created_at,id)
+#
+# Foreign Keys
+#
+#  fk_rails_...  (communication_recipient_id => communication_recipients.id) ON DELETE => cascade
+#  fk_rails_...  (group_notification_id => group_notifications.id) ON DELETE => cascade
+#  fk_rails_...  (message_notification_id => message_notifications.id) ON DELETE => cascade
+#  fk_rails_...  (moderation_event_id => communication_moderation_events.id) ON DELETE => cascade
+#  fk_rails_...  (order_notification_id => order_notifications.id) ON DELETE => cascade
+#  fk_rails_...  (security_event_id => security_events.id) ON DELETE => cascade
+#  fk_rails_...  (service_notification_event_id => service_notification_events.id) ON DELETE => cascade
+#  fk_rails_...  (user_id => users.id) ON DELETE => cascade
+#
 class PersonalNotification < ApplicationRecord
   SOURCES = {
     "order_notification" => "OrderNotification",

@@ -27,6 +27,20 @@ class PersonalNotificationsControllerTest < ActionDispatch::IntegrationTest
     assert_select "article", count: 0
   end
 
+  test "inbox query count does not grow with the number of notifications" do
+    short_list_queries = count_inbox_queries
+    assert_select "article", count: 1
+
+    19.times do |index|
+      ServiceNotificationEvent.record_account!(user: @user, kind: "email_verification_requested",
+        event_key: "load-profile:#{index}")
+    end
+
+    full_page_queries = count_inbox_queries
+    assert_select "article", count: 20
+    assert_equal short_list_queries, full_page_queries
+  end
+
   test "read action only accepts owned notifications and ignores injected attributes" do
     patch personal_notification_path(@other_notification)
     assert_response :not_found
@@ -73,4 +87,15 @@ class PersonalNotificationsControllerTest < ActionDispatch::IntegrationTest
     Current.reset
     ActsAsTenant.current_tenant = nil
   end
+
+  private
+    def count_inbox_queries
+      count = 0
+      subscriber = lambda do |_name, _start, _finish, _id, payload|
+        count += 1 unless payload[:cached] || %w[SCHEMA TRANSACTION].include?(payload[:name])
+      end
+      ActiveSupport::Notifications.subscribed(subscriber, "sql.active_record") { get personal_notifications_path }
+      assert_response :success
+      count
+    end
 end

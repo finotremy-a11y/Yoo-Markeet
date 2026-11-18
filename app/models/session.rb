@@ -5,6 +5,7 @@
 #  id               :bigint           not null, primary key
 #  last_activity_at :datetime
 #  mfa_verified_at  :datetime
+#  restricted       :boolean          default(FALSE), not null
 #  user_agent       :string
 #  created_at       :datetime         not null
 #  updated_at       :datetime         not null

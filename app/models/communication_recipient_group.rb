@@ -1,3 +1,29 @@
+# == Schema Information
+#
+# Table name: communication_recipient_groups
+#
+#  id                         :bigint           not null, primary key
+#  membership_joined_at       :datetime         not null
+#  created_at                 :datetime         not null
+#  updated_at                 :datetime         not null
+#  communication_recipient_id :bigint           not null
+#  group_id                   :bigint           not null
+#  shop_id                    :bigint           not null
+#
+# Indexes
+#
+#  idx_on_communication_recipient_id_9a2da7f1b8                 (communication_recipient_id)
+#  index_communication_recipient_groups_on_group_id             (group_id)
+#  index_communication_recipient_groups_on_recipient_and_group  (communication_recipient_id,group_id) UNIQUE
+#  index_communication_recipient_groups_on_shop_id              (shop_id)
+#
+# Foreign Keys
+#
+#  fk_rails_...  ([communication_recipient_id, shop_id] => communication_recipients[id, shop_id])
+#  fk_rails_...  ([group_id, shop_id] => groups[id, shop_id])
+#  fk_rails_...  (communication_recipient_id => communication_recipients.id)
+#  fk_rails_...  (group_id => groups.id)
+#
 class CommunicationRecipientGroup < ApplicationRecord
   belongs_to :communication_recipient
   belongs_to :group

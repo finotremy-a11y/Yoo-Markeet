@@ -4,5 +4,6 @@
   <p class="mt-2 text-slate-700"><%= t("groups.invitation_expires", time: l(@invitation.expires_at, format: :short)) %></p>
   <%= button_to t("groups.accept_invitation"), accept_group_invitation_path,
     params: { token: params[:token] }, method: :post,
+    form: { data: { turbo: false } },
     class: "mt-6 min-h-11 rounded-full bg-emerald-900 px-5 py-2 font-semibold text-white" %>
 </section>

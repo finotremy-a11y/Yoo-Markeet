@@ -3,8 +3,10 @@
 # Table name: group_notifications
 #
 #  id                    :bigint           not null, primary key
+#  email_attempted_at    :datetime
 #  email_attempts        :integer          default(0), not null
 #  email_delivered_at    :datetime
+#  email_status          :string           default("pending"), not null
 #  email_suppressed_at   :datetime
 #  kind                  :string           not null
 #  last_email_error      :string
@@ -18,6 +20,7 @@
 #
 # Indexes
 #
+#  index_group_notifications_on_email_status_and_id   (email_status,id)
 #  index_group_notifications_on_event_recipient_kind  (group_event_id,recipient_id,kind) UNIQUE
 #  index_group_notifications_on_group_id_and_shop_id  (group_id,shop_id)
 #  index_group_notifications_on_id_and_shop_id        (id,shop_id) UNIQUE
@@ -47,7 +50,7 @@ class GroupNotification < ApplicationRecord
   after_create :record_personal_notification
 
   scope :pending_email, ->(at = Time.current) {
-    where(email_delivered_at: nil, email_suppressed_at: nil)
+    where(email_status: "pending", email_attempts: ...NotificationEmailAttempt::LIMIT, email_delivered_at: nil, email_suppressed_at: nil)
       .where("next_email_attempt_at IS NULL OR next_email_attempt_at <= ?", at)
   }
 
@@ -63,7 +66,7 @@ class GroupNotification < ApplicationRecord
     end
 
     def only_allow_delivery_updates
-      allowed = %w[email_delivered_at email_suppressed_at next_email_attempt_at email_attempts last_email_error updated_at]
+      allowed = %w[email_delivered_at email_suppressed_at next_email_attempt_at email_attempts email_status email_attempted_at last_email_error updated_at]
       return if (changes_to_save.keys - allowed).empty?
 
       prevent_changes

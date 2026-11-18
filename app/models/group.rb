@@ -2,16 +2,17 @@
 #
 # Table name: groups
 #
-#  id                   :bigint           not null, primary key
-#  name                 :string           not null
-#  revision             :integer          default(0), not null
-#  status               :string           default("forming"), not null
-#  suspended_at         :datetime
-#  suspension_reason    :string
-#  created_at           :datetime         not null
-#  updated_at           :datetime         not null
-#  fulfillment_point_id :bigint
-#  shop_id              :bigint           not null
+#  id                         :bigint           not null, primary key
+#  moderation_previous_status :string
+#  name                       :string           not null
+#  revision                   :integer          default(0), not null
+#  status                     :string           default("forming"), not null
+#  suspended_at               :datetime
+#  suspension_reason          :string
+#  created_at                 :datetime         not null
+#  updated_at                 :datetime         not null
+#  fulfillment_point_id       :bigint
+#  shop_id                    :bigint           not null
 #
 # Indexes
 #

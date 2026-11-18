@@ -3,6 +3,7 @@ class OrderNotificationDispatchJob < ApplicationJob
 
   def perform(at: Time.current)
     ActsAsTenant.without_tenant do
+      NotificationEmailAttempt.recover_scheduled(OrderNotification.all)
       OrderEvent.where(notification_recorded_at: nil, action: OrderNotification::EVENT_KINDS).find_each do |event|
         record_event(event.shop_id, event.order_id, event.id)
       end

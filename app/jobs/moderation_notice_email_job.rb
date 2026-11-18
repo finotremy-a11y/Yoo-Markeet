@@ -6,10 +6,13 @@ class ModerationNoticeEmailJob < ApplicationJob
       reference = ModerationNotice.find_by(id: notice_id)
       return unless reference
 
+      attempt = NotificationEmailAttempt.claim(reference, started: :attempted_at)
+      return unless attempt
+
       ModerationNotice.transaction do
         recipient = User.lock("FOR NO KEY UPDATE").find(reference.recipient_id)
         notice = ModerationNotice.lock.find_by(id: notice_id)
-        return unless notice&.status == "pending"
+        return unless NotificationEmailAttempt.current?(notice, attempt)
 
         unless recipient.personal_history_access? && notice.communication_moderation_event.anonymized_at.nil?
           notice.update!(status: "suppressed")
@@ -19,16 +22,9 @@ class ModerationNoticeEmailJob < ApplicationJob
           notice.update!(status: "failed", last_error_code: "NoVerifiedAddress")
           return
         end
-        notice.update!(status: "sending", attempts: notice.attempts + 1, attempted_at: Time.current)
-      end
-
-      notice = ModerationNotice.find(notice_id)
-      begin
-        ModerationNoticeMailer.decision(notice).deliver_now
-        notice.with_lock { notice.update!(status: "sent", sent_at: Time.current, last_error_code: nil) }
-      rescue StandardError => error
-        notice.with_lock { notice.update!(status: "unknown", last_error_code: error.class.name.first(120)) }
-        Rails.logger.error("Moderation notice delivery uncertain notice_id=#{notice.id}")
+        NotificationEmailAttempt.deliver(notice, sent: { sent_at: Time.current }) do
+          ModerationNoticeMailer.decision(notice).deliver_now
+        end
       end
     end
   end

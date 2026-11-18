@@ -4,14 +4,17 @@ class ConversationsController < ApplicationController
   rate_limit to: 20, within: 3.minutes, only: :create, with: -> { redirect_to conversations_path, alert: t("flash.rate_limited") }
 
   def index
-    conversations = policy_scope(Conversation).includes(:shop, :group).order(updated_at: :desc, id: :desc)
+    conversations = policy_scope(Conversation).order(updated_at: :desc, id: :desc)
     if Current.user.platform_admin?
       authorize Conversation, :index?
-      conversations = conversations.none unless moderation_access_reason
+      reason = moderation_access_reason
+      conversations = conversations.none unless reason
     end
     @pagy, @conversations = pagy(:offset, conversations)
-    @conversations.each do |conversation|
-      ConversationAccess.authorize!(actor: Current.user, conversation:, reason: moderation_access_reason)
+    if reason
+      @conversations.each do |conversation|
+        ConversationAccess.authorize!(actor: Current.user, conversation:, reason:)
+      end
     end
     response.headers["Cache-Control"] = "no-store"
   end

@@ -9,7 +9,8 @@ class GroupsSystemTest < ApplicationSystemTestCase
     @shop = Shop.create!(user: @seller, seller_application: application, name: "Ferme des groupes")
     @member = User.create!(email_address: "group-mobile@example.com", password: "password",
       email_verified_at: Time.current)
-    page.driver.browser.manage.window.resize_to(375, 812)
+    page.driver.browser.manage.window.resize_to(375, 955)
+    assert_equal 812, page.evaluate_script("window.innerHeight")
   end
 
   teardown do
@@ -70,6 +71,7 @@ class GroupsSystemTest < ApplicationSystemTestCase
       fill_in "Mot de passe", with: "password"
       click_button "Se connecter"
       assert_text "Se déconnecter"
+      assert_text user.email_address
     end
 
     def invitation_url

@@ -2,6 +2,7 @@ require "test_helper"
 
 class CommunicationDeliveryReconciliationTest < ActiveSupport::TestCase
   include ActiveJob::TestHelper
+  include ActionMailer::TestHelper
 
   setup do
     @seller = User.create!(email_address: "reconciliation-seller@example.com", password: "password",
@@ -74,7 +75,7 @@ class CommunicationDeliveryReconciliationTest < ActiveSupport::TestCase
     assert_enqueued_with(job: CommunicationDeliveryJob, args: [ @recipient.id ]) do
       event = CommunicationDeliveryReconciliation.call(actor: @admin, recipient: @recipient,
         action: "replay_confirmed_not_delivered", reason: "SMTP provider confirms no acceptance",
-        access_reason: "Support case 456")
+        access_reason: "Support case 456", non_delivery_confirmed: true)
       assert_equal "pending", event.resulting_status
     end
     assert_equal "pending", @recipient.reload.status
@@ -84,8 +85,60 @@ class CommunicationDeliveryReconciliationTest < ActiveSupport::TestCase
     assert_raises(CommunicationDeliveryReconciliation::InvalidAction) do
       CommunicationDeliveryReconciliation.call(actor: @admin, recipient: @recipient,
         action: "replay_confirmed_not_delivered", reason: "Second replay",
-        access_reason: "Support case 456")
+        access_reason: "Support case 456", non_delivery_confirmed: true)
     end
+    assert_equal 1, CommunicationDeliveryReconciliationEvent.count
+  end
+
+  test "a replay cannot be queued without explicit non-delivery attestation" do
+    assert_no_enqueued_jobs only: CommunicationDeliveryJob do
+      assert_raises(CommunicationDeliveryReconciliation::InvalidAction) do
+        CommunicationDeliveryReconciliation.call(actor: @admin, recipient: @recipient,
+          action: "replay_confirmed_not_delivered", reason: "SMTP status uncertain",
+          access_reason: "Support case 789")
+      end
+    end
+    assert_equal "unknown", @recipient.reload.status
+    assert_empty CommunicationDeliveryReconciliationEvent.all
+  end
+
+  test "dispatcher recovers a lost attested replay without resending uncertain or completed emails" do
+    assert_no_enqueued_jobs only: CommunicationDeliveryJob do
+      CommunicationDeliveryDispatchJob.perform_now
+    end
+    assert_equal "unknown", @recipient.reload.status
+
+    CommunicationDeliveryReconciliation.call(actor: @admin, recipient: @recipient,
+      action: "replay_confirmed_not_delivered", reason: "SMTP archive confirms non-delivery",
+      access_reason: "Recovery case", non_delivery_confirmed: true)
+    clear_enqueued_jobs
+
+    assert_enqueued_with(job: CommunicationDeliveryJob, args: [ @recipient.id ]) do
+      CommunicationDeliveryDispatchJob.perform_now
+    end
+    assert_emails 1 do
+      CommunicationDeliveryJob.perform_now(@recipient.id)
+      CommunicationDeliveryJob.perform_now(@recipient.id)
+    end
+    assert_equal "sent", @recipient.reload.status
+    assert_equal 2, @recipient.attempts
+    assert_equal 1, CommunicationDeliveryReconciliationEvent.count
+    assert_no_enqueued_jobs only: CommunicationDeliveryJob do
+      CommunicationDeliveryDispatchJob.perform_now
+    end
+  end
+
+  test "an attested replay still rechecks recipient preferences before sending" do
+    CommunicationDeliveryReconciliation.call(actor: @admin, recipient: @recipient,
+      action: "replay_confirmed_not_delivered", reason: "SMTP archive confirms non-delivery",
+      access_reason: "Withdrawal case", non_delivery_confirmed: true)
+    Current.session = @recipient_user.sessions.create!
+    NotificationPreferences.update!(actor: @recipient_user, category: "group_announcements",
+      channel: "email", enabled: false)
+
+    assert_no_emails { CommunicationDeliveryJob.perform_now(@recipient.id) }
+    assert_equal "suppressed", @recipient.reload.status
+    assert_equal "preference_disabled", @recipient.suppression_reason
     assert_equal 1, CommunicationDeliveryReconciliationEvent.count
   end
 
@@ -109,7 +162,7 @@ class CommunicationDeliveryReconciliationTest < ActiveSupport::TestCase
     assert_raises(CommunicationDeliveryReconciliation::InvalidAction) do
       CommunicationDeliveryReconciliation.call(actor: @admin, recipient: @recipient,
         action: "replay_confirmed_not_delivered", reason: "Confirmed no delivery",
-        access_reason: "Case")
+        access_reason: "Case", non_delivery_confirmed: true)
     end
     assert_equal "unknown", @recipient.reload.status
     assert_empty CommunicationDeliveryReconciliationEvent.all

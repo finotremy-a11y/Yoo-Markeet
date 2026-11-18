@@ -1,3 +1,32 @@
+# == Schema Information
+#
+# Table name: communication_targets
+#
+#  id               :bigint           not null, primary key
+#  created_at       :datetime         not null
+#  updated_at       :datetime         not null
+#  communication_id :bigint           not null
+#  group_id         :bigint
+#  shop_id          :bigint
+#  user_id          :bigint
+#
+# Indexes
+#
+#  index_communication_targets_on_communication_and_group  (communication_id,group_id) UNIQUE WHERE (group_id IS NOT NULL)
+#  index_communication_targets_on_communication_and_user   (communication_id,user_id) UNIQUE WHERE (user_id IS NOT NULL)
+#  index_communication_targets_on_communication_id         (communication_id)
+#  index_communication_targets_on_group_id                 (group_id)
+#  index_communication_targets_on_shop_id                  (shop_id)
+#  index_communication_targets_on_user_id                  (user_id)
+#
+# Foreign Keys
+#
+#  fk_rails_...  ([communication_id, shop_id] => communications[id, shop_id])
+#  fk_rails_...  ([group_id, shop_id] => groups[id, shop_id])
+#  fk_rails_...  (communication_id => communications.id)
+#  fk_rails_...  (group_id => groups.id)
+#  fk_rails_...  (user_id => users.id)
+#
 class CommunicationTarget < ApplicationRecord
   belongs_to :communication
   belongs_to :group, optional: true

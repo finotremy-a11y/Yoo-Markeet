@@ -36,4 +36,16 @@ class PlatformAdminAccessLog < ApplicationRecord
       reason: reason.to_s.strip
     )
   end
+
+  def self.record_accesses!(actor:, subjects:, reason:)
+    RetentionHold.authorize!(actor)
+    reason = reason.to_s.strip
+    raise ArgumentError, "An access reason is required" if reason.blank? || reason.length > 500
+
+    now = Time.current
+    insert_all!(subjects.map do |subject|
+      { actor_id: actor.id, subject_type: subject.class.name, subject_id: subject.id.to_s,
+        reason:, created_at: now }
+    end) if subjects.any?
+  end
 end

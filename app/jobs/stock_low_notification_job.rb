@@ -17,28 +17,23 @@ class StockLowNotificationJob < ApplicationJob
       end
       return unless event
 
-      claimed = false
-      event.with_lock do
-        next unless event.email_status.in?(%w[pending failed]) && event.email_attempts < 5
+      attempt = NotificationEmailAttempt.claim(event, status: :email_status, attempts: :email_attempts,
+        started: :email_attempted_at)
+      return unless attempt
 
-        user = User.find_by(id: event.user_id)
-        if !user&.personal_history_access? || user.id != shop.user_id || !inventory.reload.low_stock? || user.alert_email_addresses.empty?
-          event.update!(email_status: "suppressed")
-          next
+      ServiceNotificationEvent.transaction do
+        user = User.lock("FOR NO KEY UPDATE").find_by(id: event.user_id)
+        delivery = ServiceNotificationEvent.lock.find_by(id: event.id)
+        return unless NotificationEmailAttempt.current?(delivery, attempt, status: :email_status, attempts: :email_attempts)
+
+        unless user&.personal_history_access? && user.id == shop.reload.user_id &&
+            inventory.reload.low_stock? && user.alert_email_addresses.any?
+          return delivery.update!(email_status: "suppressed")
         end
-        event.update!(email_status: "sending", email_attempts: event.email_attempts + 1,
-          email_attempted_at: Time.current, last_error_code: nil)
-        claimed = true
-      end
-      return unless claimed
 
-      begin
-        StockLowMailer.low_stock(shop.id, inventory.id).deliver_now
-        event.update!(email_status: "sent")
-      rescue StandardError => error
-        # A transport exception may occur after SMTP acceptance; do not blindly resend.
-        status = error.is_a?(Net::SMTPFatalError) || error.is_a?(Net::SMTPSyntaxError) ? "failed" : "unknown"
-        event.update!(email_status: status, last_error_code: error.class.name.to_s.first(120))
+        NotificationEmailAttempt.deliver(delivery, status: :email_status) do
+          StockLowMailer.low_stock(shop.id, inventory.id).deliver_now
+        end
       end
     end
   end

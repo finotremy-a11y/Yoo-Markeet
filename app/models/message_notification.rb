@@ -1,8 +1,40 @@
+# == Schema Information
+#
+# Table name: message_notifications
+#
+#  id                 :bigint           not null, primary key
+#  app_decided_at     :datetime
+#  app_status         :string           default("pending"), not null
+#  attempts           :integer          default(0), not null
+#  email_delivered_at :datetime
+#  kind               :string           default("message"), not null
+#  last_error_code    :string
+#  next_attempt_at    :datetime
+#  read_at            :datetime
+#  status             :string           default("pending"), not null
+#  created_at         :datetime         not null
+#  updated_at         :datetime         not null
+#  message_id         :bigint           not null
+#  recipient_id       :bigint           not null
+#
+# Indexes
+#
+#  idx_on_status_next_attempt_at_id_19d01d472c                 (status,next_attempt_at,id)
+#  index_message_notifications_on_message_id                   (message_id)
+#  index_message_notifications_on_message_id_and_recipient_id  (message_id,recipient_id) UNIQUE
+#  index_message_notifications_on_recipient_id                 (recipient_id)
+#  message_notifications_pending_app                           (app_status,id) WHERE ((app_status)::text = 'pending'::text)
+#
+# Foreign Keys
+#
+#  fk_rails_...  (message_id => messages.id) ON DELETE => cascade
+#  fk_rails_...  (recipient_id => users.id)
+#
 class MessageNotification < ApplicationRecord
   belongs_to :message
   belongs_to :recipient, class_name: "User"
 
-  validates :status, inclusion: { in: %w[pending sent failed suppressed unknown] }
+  validates :status, inclusion: { in: %w[pending sending sent failed suppressed unknown] }
   validates :kind, inclusion: { in: %w[message attachment_failure] }
   validates :app_status, inclusion: { in: %w[pending delivered suppressed] }
   validate :failure_recipient_is_author

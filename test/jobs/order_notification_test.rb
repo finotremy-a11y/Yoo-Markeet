@@ -358,7 +358,7 @@ class OrderNotificationTest < ActiveJob::TestCase
     end
   end
 
-  test "a transient delivery error is recorded and retried without storing the error message" do
+  test "a transport error without evidence of non-acceptance is not retried" do
     ActsAsTenant.with_tenant(@shop) do
       notification = OrderNotification.find_by!(kind: "submit")
       begin
@@ -370,13 +370,13 @@ class OrderNotificationTest < ActiveJob::TestCase
       end
       assert_equal 1, notification.reload.email_attempts
       assert_equal "RuntimeError", notification.last_email_error
+      assert_equal "unknown", notification.email_status
       assert_nil notification.email_delivered_at
-      assert_no_emails { OrderNotificationEmailJob.perform_now(@shop.id, notification.id) }
       travel 61.seconds do
-        assert_emails(1) { OrderNotificationEmailJob.perform_now(@shop.id, notification.id) }
+        assert_no_emails { OrderNotificationEmailJob.perform_now(@shop.id, notification.id) }
+        assert_not OrderNotification.pending_email.exists?(notification.id)
       end
-      assert_equal 2, notification.reload.email_attempts
-      assert_nil notification.last_email_error
+      assert_equal 1, notification.reload.email_attempts
     end
   end
 

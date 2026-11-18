@@ -28,6 +28,9 @@ production:
   order_notifications:
     class: OrderNotificationDispatchJob
     schedule: every minute
+  group_notifications:
+    class: GroupNotificationRecoveryJob
+    schedule: every minute
   message_notifications:
     class: MessageNotificationDispatchJob
     schedule: every minute

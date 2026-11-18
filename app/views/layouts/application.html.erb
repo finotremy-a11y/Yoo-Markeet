@@ -38,7 +38,7 @@
     <main class="container mx-auto space-y-8 px-5 py-8">
       <div aria-live="polite" class="space-y-3">
         <% flash.each do |type, message| %>
-          <p id="<%= type %>" role="<%= type == "alert" ? "alert" : "status" %>" class="rounded-md px-4 py-3 <%= type == "alert" ? "bg-red-50 text-red-800" : "bg-green-50 text-green-800" %>"><%= message %></p>
+          <p id="<%= type %>" role="<%= type == "alert" ? "alert" : "status" %>"<% if type == "alert" %> tabindex="-1" autofocus<% end %> class="rounded-md px-4 py-3 <%= type == "alert" ? "bg-red-50 text-red-800" : "bg-green-50 text-green-800" %>"><%= message %></p>
         <% end %>
       </div>
       <%= yield %>

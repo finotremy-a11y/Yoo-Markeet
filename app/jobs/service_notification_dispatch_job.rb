@@ -3,10 +3,8 @@ class ServiceNotificationDispatchJob < ApplicationJob
 
   def perform
     ActsAsTenant.without_tenant do
-      ServiceNotificationEvent.where(email_status: "sending")
-        .where("email_attempted_at < ?", 15.minutes.ago).update_all(email_status: "unknown")
-      ServiceNotificationEvent.where(email_status: %w[pending failed])
-        .where("email_attempts < 5").find_each do |event|
+      NotificationEmailAttempt.recover(ServiceNotificationEvent.all, status: :email_status, started: :email_attempted_at)
+      ServiceNotificationEvent.where(email_status: "pending", email_attempts: ...NotificationEmailAttempt::LIMIT).find_each do |event|
         if event.kind == "stock_low"
           StockLowNotificationJob.perform_later(event.product_inventory.shop_id, event.product_inventory_id, event.id)
         elsif event.kind == "password_changed"
