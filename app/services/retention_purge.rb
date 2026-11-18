@@ -17,6 +17,10 @@ class RetentionPurge
     end
   end
 
+  def conversations(_cutoff)
+    MessageRetention.call(at: @at)
+  end
+
   def seller_application_rejected(cutoff)
     purge_applications(SellerApplication.where(status: "rejected")) do |application|
       decision = application.events.where(event_type: "rejected").maximum(:occurred_at)
@@ -126,12 +130,12 @@ class RetentionPurge
   end
 
   def product_reports(cutoff)
-    ActsAsTenant.without_tenant { delete_before(ProductReport, :closed_at, cutoff) }
+    existing = ActsAsTenant.without_tenant { delete_before(ProductReport, :closed_at, cutoff) }
+    existing.zip(CommunicationModerationRetention.reports(cutoff)).map(&:sum)
   end
 
   def product_moderation_reviews(cutoff)
-    purged = 0
-    held = 0
+    purged, held = CommunicationModerationRetention.reviews(cutoff)
     ActsAsTenant.without_tenant do
       ProductModerationReview.where(closed_at: ..cutoff).find_each do |review|
         review.product.with_lock do
@@ -160,8 +164,7 @@ class RetentionPurge
   end
 
   def moderation_decisions(cutoff)
-    purged = 0
-    held = 0
+    purged, held = CommunicationModerationRetention.decisions(cutoff)
     ActsAsTenant.without_tenant do
       ProductModerationResolution.where(decided_at: ..cutoff).find_each do |resolution|
         resolution.product.with_lock do

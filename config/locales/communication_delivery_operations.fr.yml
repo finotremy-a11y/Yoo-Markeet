@@ -1,0 +1,18 @@
+fr:
+  communication_delivery_operations:
+    title: "Rapprochement des e-mails de communication"
+    access_notice: "Accès réservé à un administrateur plateforme avec MFA. Chaque consultation et décision est journalisée. Les adresses des destinataires ne sont pas affichées."
+    access_reason: "Motif d’accès administrateur (10 minutes)"
+    grant_access: "Ouvrir l’accès motivé"
+    reason_required: "Un motif d’accès est obligatoire."
+    empty: "Aucun envoi d’e-mail au résultat incertain."
+    record: "Envoi n° %{id} · %{channel} · %{attempts} tentative(s) · code : %{error}"
+    no_error_code: "non renseigné"
+    unknown_warning: "Le résultat peut être inconnu après une interruption pendant l’envoi. Ne relancez que si la non-délivrance est confirmée hors plateforme ; une relance peut créer un doublon."
+    reason: "Motif et preuve du rapprochement"
+    confirm_sent: "Confirmer la délivrance"
+    replay: "Confirmer la non-délivrance et programmer une relance"
+    replay_confirm: "Confirmez-vous avoir vérifié hors plateforme que cet e-mail n’a pas été délivré ? Une nouvelle tentative peut produire un doublon si ce constat est erroné."
+    reconciled: "Le rapprochement est journalisé. Seule la non-délivrance explicitement confirmée programme une nouvelle tentative."
+    invalid: "Le résultat, le motif ou l’état de l’envoi ne permet pas cette action."
+    rate_limited: "Trop de tentatives de rapprochement. Réessayez plus tard."

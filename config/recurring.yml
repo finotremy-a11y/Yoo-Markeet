@@ -28,3 +28,18 @@ production:
   order_notifications:
     class: OrderNotificationDispatchJob
     schedule: every minute
+  message_notifications:
+    class: MessageNotificationDispatchJob
+    schedule: every minute
+  personal_notification_projection:
+    class: PersonalNotificationProjectionJob
+    schedule: every minute
+  service_notifications:
+    class: ServiceNotificationDispatchJob
+    schedule: every minute
+  communication_moderation_notices:
+    class: ModerationNoticeDispatchJob
+    schedule: every minute
+  communication_deliveries:
+    class: CommunicationDeliveryDispatchJob
+    schedule: every minute

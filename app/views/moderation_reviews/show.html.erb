@@ -1,0 +1,12 @@
+<section class="mx-auto max-w-3xl space-y-4 rounded-3xl bg-white p-4 sm:p-8">
+  <h1 class="font-serif text-3xl"><%= t("communication_moderation.decision", id: @event.id) %></h1>
+  <p><%= t("communication_moderation.actions.#{@event.action}") %></p>
+  <p class="whitespace-pre-line break-words"><%= @event.reason %></p>
+  <p><%= l(@event.occurred_at.in_time_zone("Paris"), format: :short) %></p>
+  <p><%= t("communication_moderation.review_privacy") %></p>
+  <% if @review %>
+    <%= link_to t("communication_moderation.review_support"), conversation_path(@review.conversation_id), class: "inline-flex min-h-11 items-center underline" %>
+  <% else %>
+    <%= button_to t("communication_moderation.review"), moderation_reviews_path, params: { communication_moderation_event_id: @event.id }, class: "min-h-11 rounded-full border px-5 py-2" %>
+  <% end %>
+</section>

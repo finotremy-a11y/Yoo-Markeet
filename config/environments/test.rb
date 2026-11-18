@@ -30,6 +30,8 @@ Rails.application.configure do
 
   # Store uploaded files on the local file system in a temporary directory.
   config.active_storage.service = :test
+  config.active_record.encryption.primary_key = "synthetic-test-phone-encryption-primary"
+  config.active_record.encryption.key_derivation_salt = "synthetic-test-phone-encryption-salt"
 
   # Tell Action Mailer not to deliver emails to the real world.
   # The :test delivery method accumulates sent emails in the

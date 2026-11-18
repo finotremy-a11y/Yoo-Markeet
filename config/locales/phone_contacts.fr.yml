@@ -1,0 +1,13 @@
+fr:
+  phone_contacts:
+    title: "Téléphone et alertes SMS"
+    unavailable: "Twilio a été choisi, mais les SMS et la vérification du numéro restent désactivés : les tarifs complets, le traitement des données, les conditions, l’expéditeur, le budget et les limites doivent encore être approuvés."
+    no_consent: "Enregistrer un numéro ne le vérifie pas et ne vaut pas consentement aux SMS. Aucun SMS ne sera envoyé. Un changement de numéro annulera sa vérification et le consentement associé."
+    current: "Numéro enregistré : %{number}"
+    number: "Numéro au format international"
+    format: "Utilisez le format international, par exemple +33600000000, sans espace. Ne saisissez pas de code de vérification."
+    save: "Enregistrer le numéro"
+    saving: "Enregistrement…"
+    updated: "Numéro enregistré. Aucun SMS envoyé et aucun consentement activé."
+    invalid: "Format invalide. Utilisez +, l’indicatif du pays et le numéro, sans espace et avec au maximum 15 chiffres. Ce contrôle ne vérifie pas l’existence du numéro."
+    encryption_unavailable: "L’enregistrement du téléphone est indisponible : les clés de chiffrement doivent être configurées par l’exploitant."

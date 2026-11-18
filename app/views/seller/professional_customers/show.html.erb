@@ -79,7 +79,7 @@
     <% ProfessionalCustomerAccess::PERMISSIONS.each do |permission| %>
       <div class="flex items-center gap-3"><%= form.check_box permission %><%= form.label permission, t("professionals.#{permission}") %></div>
     <% end %>
-    <%= form.submit t("professionals.grant"), class: "min-h-11 rounded-full border border-emerald-900 px-5 py-2" %>
+    <%= form.submit t("professionals.grant"), class: "min-h-11 max-w-full rounded-full border border-emerald-900 px-5 py-2" %>
   <% end %>
   <h2 class="font-serif text-2xl"><%= t("orders.history") %></h2>
   <% @events.each do |event| %>

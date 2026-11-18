@@ -129,6 +129,9 @@ class GroupWorkflowTest < ActiveSupport::TestCase
     assert_equal "primary_replaced", group.group_notifications.where(recipient: @buyer).order(:id).last.kind
     assert_equal "primary_replaced", group.group_notifications.where(recipient: @seller).order(:id).last.kind
     notifications = group.group_notifications.where(kind: "primary_replaced")
+    notifications.each do |notification|
+      assert PersonalNotification.exists?(user: notification.recipient, kind: "group", group_notification: notification)
+    end
     assert_equal [ @buyer.email_address, @invitee.email_address, @seller.email_address ].sort,
       ActionMailer::Base.deliveries.flat_map(&:to).sort
     assert notifications.all?(&:email_delivered_at?)

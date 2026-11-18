@@ -1,3 +1,28 @@
+# == Schema Information
+#
+# Table name: weekly_offer_targets
+#
+#  id              :bigint           not null, primary key
+#  created_at      :datetime         not null
+#  updated_at      :datetime         not null
+#  group_id        :bigint           not null
+#  shop_id         :bigint           not null
+#  weekly_offer_id :bigint           not null
+#
+# Indexes
+#
+#  idx_on_group_id_shop_id_weekly_offer_id_90103fc487          (group_id,shop_id,weekly_offer_id)
+#  index_weekly_offer_targets_on_id_and_shop_id                (id,shop_id) UNIQUE
+#  index_weekly_offer_targets_on_offer_group_shop              (weekly_offer_id,group_id,shop_id) UNIQUE
+#  index_weekly_offer_targets_on_shop_id                       (shop_id)
+#  index_weekly_offer_targets_on_weekly_offer_id_and_group_id  (weekly_offer_id,group_id) UNIQUE
+#
+# Foreign Keys
+#
+#  fk_rails_...  ([group_id, shop_id] => groups[id, shop_id])
+#  fk_rails_...  ([weekly_offer_id, shop_id] => weekly_offers[id, shop_id])
+#  fk_rails_...  (shop_id => shops.id)
+#
 class WeeklyOfferTarget < ApplicationRecord
   acts_as_tenant :shop
   belongs_to :weekly_offer

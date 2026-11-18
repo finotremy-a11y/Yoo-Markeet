@@ -1,0 +1,8 @@
+<section class="mx-auto max-w-3xl space-y-4 rounded-3xl bg-white p-4 sm:p-8">
+  <h1 class="font-serif text-3xl"><%= t("communication_moderation.reports") %></h1>
+  <%= link_to t("communication_moderation.access"), admin_communication_moderation_events_path, class: "inline-flex min-h-11 items-center underline" %>
+  <% @reports.each do |report| %>
+    <p><%= link_to t("communication_moderation.open"), admin_message_report_path(report), class: "inline-flex min-h-11 items-center underline" %> · <%= l(report.created_at.in_time_zone("Paris"), format: :short) %></p>
+  <% end %>
+  <% if @pagy.pages > 1 %><nav aria-label="<%= t("messaging.pages") %>"><%== @pagy.series_nav %></nav><% end %>
+</section>

@@ -19,28 +19,39 @@
 #  created_at                        :datetime         not null
 #  updated_at                        :datetime         not null
 #  fulfillment_slot_id               :bigint
+#  group_delivery_id                 :bigint
+#  group_delivery_version_id         :bigint
+#  group_id                          :bigint
 #  professional_customer_id          :bigint
 #  shop_id                           :bigint           not null
 #  user_id                           :bigint
+#  weekly_offer_id                   :bigint
 #
 # Indexes
 #
-#  index_orders_for_retention                (status,id) WHERE ((anonymized_at IS NULL) AND ((status)::text = ANY ((ARRAY['delivered'::character varying, 'cancelled'::character varying])::text[])))
-#  index_orders_on_fulfillment_slot_id       (fulfillment_slot_id)
-#  index_orders_on_id_and_shop_id            (id,shop_id) UNIQUE
-#  index_orders_on_professional_customer_id  (professional_customer_id)
-#  index_orders_on_shop_id                   (shop_id)
-#  index_orders_on_slot_status               (shop_id,fulfillment_slot_id,status)
-#  index_orders_on_submission                (shop_id,user_id,submission_key) UNIQUE
-#  index_orders_on_user_id                   (user_id)
-#  index_submitted_orders_for_reminders      (created_at,id) WHERE ((status)::text = 'submitted'::text)
+#  index_orders_for_retention                 (status,id) WHERE ((anonymized_at IS NULL) AND ((status)::text = ANY ((ARRAY['delivered'::character varying, 'cancelled'::character varying])::text[])))
+#  index_orders_on_fulfillment_slot_id        (fulfillment_slot_id)
+#  index_orders_on_group_delivery_id          (group_delivery_id)
+#  index_orders_on_group_delivery_version_id  (group_delivery_version_id)
+#  index_orders_on_group_id                   (group_id)
+#  index_orders_on_id_and_shop_id             (id,shop_id) UNIQUE
+#  index_orders_on_professional_customer_id   (professional_customer_id)
+#  index_orders_on_shop_id                    (shop_id)
+#  index_orders_on_slot_status                (shop_id,fulfillment_slot_id,status)
+#  index_orders_on_submission                 (shop_id,user_id,submission_key) UNIQUE
+#  index_orders_on_user_id                    (user_id)
+#  index_orders_on_weekly_offer_id            (weekly_offer_id)
+#  index_submitted_orders_for_reminders       (created_at,id) WHERE ((status)::text = 'submitted'::text)
+#  orders_group_delivery_identity             (id,shop_id,group_delivery_id) UNIQUE
 #
 # Foreign Keys
 #
-#  fk_rails_...  ([fulfillment_slot_id, shop_id] => fulfillment_slots[id, shop_id])
-#  fk_rails_...  ([professional_customer_id, shop_id] => professional_customers[id, shop_id])
-#  fk_rails_...  (shop_id => shops.id)
-#  fk_rails_...  (user_id => users.id)
+#  fk_rails_...                   ([fulfillment_slot_id, shop_id] => fulfillment_slots[id, shop_id])
+#  fk_rails_...                   ([professional_customer_id, shop_id] => professional_customers[id, shop_id])
+#  fk_rails_...                   (shop_id => shops.id)
+#  fk_rails_...                   (user_id => users.id)
+#  orders_group_context           ([group_delivery_id, shop_id, group_id, weekly_offer_id] => group_deliveries[id, shop_id, group_id, weekly_offer_id])
+#  orders_group_delivery_version  ([group_delivery_version_id, shop_id, group_delivery_id] => group_delivery_versions[id, shop_id, group_delivery_id])
 #
 class Order < ApplicationRecord
   include AASM

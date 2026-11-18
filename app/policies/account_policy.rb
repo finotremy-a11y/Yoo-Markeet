@@ -1,6 +1,6 @@
 class AccountPolicy < ApplicationPolicy
   def show?
-    owner?
+    user == record && record.personal_history_access?
   end
 
   def update?

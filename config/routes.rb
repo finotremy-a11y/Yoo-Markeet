@@ -2,6 +2,24 @@ Rails.application.routes.draw do
   resource :session
   resource :registration, only: %i[new create]
   resource :account, only: %i[show update destroy]
+  resources :conversations, only: %i[index new create show] do
+    post :access, on: :collection
+    resources :messages, only: :create
+    resource :closure, only: :create, controller: :conversation_closures
+  end
+  resources :messages, only: :update
+  resources :message_reports, only: :create
+  resources :moderation_reviews, only: %i[index show create]
+  resources :message_attachments, only: :show
+  resource :notification_preferences, only: %i[show update]
+  resource :phone_contact, only: %i[show update]
+  resources :personal_notifications, only: %i[index update]
+  resources :communications, only: %i[index new create show edit update] do
+    member do
+      get :preview
+      post :confirm
+    end
+  end
   resources :order_notifications, only: :index
   resources :delivery_notes, only: :show
   resources :groups, only: %i[index new create show update] do
@@ -71,6 +89,14 @@ Rails.application.routes.draw do
   end
 
   namespace :admin do
+    resources :communication_deliveries, only: :index do
+      collection { post :access }
+      post :reconcile, on: :member
+    end
+    resources :communication_moderation_events, only: %i[index show create update] do
+      post :access, on: :collection
+    end
+    resources :message_reports, only: %i[index show update]
     resources :product_reports, only: %i[index show] do
       post :access_queue, on: :collection
       post :close, on: :member
@@ -106,6 +132,10 @@ Rails.application.routes.draw do
   end
   namespace :seller do
     resources :weekly_offers, only: %i[index show new create edit update] do
+      resource :conversation_share, only: :new, controller: :weekly_offer_conversation_shares do
+        post :preview
+        post :confirm
+      end
       resource :preview, only: :show, controller: :weekly_offer_previews
       resource :publication, only: :create, controller: :weekly_offer_publications
       resource :closure, only: :create, controller: :weekly_offer_closures

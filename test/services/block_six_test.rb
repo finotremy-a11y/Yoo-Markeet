@@ -200,9 +200,15 @@ class BlockSixTest < ActiveSupport::TestCase
       ProductInventory.adjust!(product: @product, quantity: "5", movement_type: "receipt", reason: "Réception", actor: @seller)
       ProductInventory.configure_threshold!(product: @product, threshold: "2", actor: @seller)
 
-      assert_enqueued_with(job: StockLowNotificationJob, args: [ @shop.id, @product.inventory.id ]) do
-        ProductInventory.adjust!(product: @product, quantity: "-3", movement_type: "correction", reason: "Inventaire", actor: @seller)
+      assert_difference "ServiceNotificationEvent.count", 1 do
+        assert_enqueued_jobs 1, only: StockLowNotificationJob do
+          ProductInventory.adjust!(product: @product, quantity: "-3", movement_type: "correction", reason: "Inventaire", actor: @seller)
+        end
       end
+      event = ServiceNotificationEvent.where(user: @seller, product_inventory: @product.inventory, kind: "stock_low").sole
+      assert_equal "pending", event.email_status
+      assert PersonalNotification.exists?(user: @seller, service_notification_event: event)
+      assert_enqueued_with(job: StockLowNotificationJob, args: [ @shop.id, @product.inventory.id, event.id ])
     end
   end
 end

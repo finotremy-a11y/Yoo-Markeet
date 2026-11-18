@@ -1,0 +1,15 @@
+<section class="mx-auto max-w-3xl space-y-4 rounded-3xl bg-white p-4 sm:p-8">
+  <h1 class="font-serif text-3xl"><%= t("communication_moderation.reports") %></h1>
+  <p class="whitespace-pre-line break-words"><%= @report.reason %></p>
+  <p class="whitespace-pre-line break-words"><%= @report.message.body %></p>
+  <%= link_to t("communication_moderation.conversation"), conversation_path(@report.message.conversation_id), class: "inline-flex min-h-11 items-center underline" %>
+  <% if @report.status == "open" %>
+    <%= form_with url: admin_message_report_path(@report), method: :patch, class: "space-y-2" do |form| %>
+      <%= form.label :moderation_action, t("communication_moderation.action") %>
+      <%= form.select :moderation_action, %w[hide_message dismiss_report].map { |action| [t("communication_moderation.actions.#{action}"), action] }, {}, class: "block min-h-11 w-full rounded-xl border p-3" %>
+      <%= form.label :reason, t("communication_moderation.reason") %>
+      <%= form.text_area :reason, required: true, maxlength: 500, class: "block w-full rounded-xl border p-3" %>
+      <%= form.submit t("communication_moderation.submit"), class: "min-h-11 rounded-full border px-5 py-2" %>
+    <% end %>
+  <% end %>
+</section>

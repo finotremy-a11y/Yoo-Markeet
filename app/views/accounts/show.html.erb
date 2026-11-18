@@ -40,10 +40,7 @@
   <div class="rounded-3xl bg-white p-6 shadow-sm sm:p-8">
     <h2 class="font-serif text-2xl font-semibold text-emerald-950"><%= t("accounts.preferences_title") %></h2>
     <%= form_with url: account_path, scope: :account, method: :patch, class: "mt-5 space-y-4" do |form| %>
-      <div class="flex items-start gap-3">
-        <%= form.check_box :service_email_notifications, checked: @user.service_email_notifications, class: "mt-1 size-5 accent-emerald-800" %>
-        <%= form.label :service_email_notifications, t("accounts.service_emails"), class: "font-medium" %>
-      </div>
+      <p class="text-sm text-slate-700"><%= t("personal_notifications.essential_notice") %></p>
       <% if @user.email_verified? %>
         <div class="flex items-start gap-3">
           <%= form.check_box :promotional_emails_enabled, checked: @user.promotional_emails_enabled, class: "mt-1 size-5 accent-emerald-800" %>

@@ -24,7 +24,7 @@
 # Legal or security hold (dispute, contest, incident) that suspends retention purges for one record.
 class RetentionHold < ApplicationRecord
   REDACTED_REASON = "[redacted]".freeze
-  RECORD_TYPES = %w[SellerApplication AccountAssistanceRequest SecurityEvent PlatformAdminAccessLog ProductReport ProductModerationReview ProductModerationEvent ProductModerationResolution Order].freeze
+  RECORD_TYPES = %w[SellerApplication AccountAssistanceRequest SecurityEvent PlatformAdminAccessLog ProductReport ProductModerationReview ProductModerationEvent ProductModerationResolution Order Conversation Message MessageReport CommunicationModerationEvent ModerationReviewRequest].freeze
 
   belongs_to :placed_by, class_name: "User"
 

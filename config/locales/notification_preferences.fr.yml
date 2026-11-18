@@ -1,0 +1,24 @@
+fr:
+  notification_preferences:
+    title: Préférences de notification
+    essential: Les notifications indispensables de service restent actives dans l’application et par e-mail.
+    promotions_notice: Activer un canal de promotions autorise les alertes commerciales sur ce canal ; vous pouvez retirer ce choix ici à tout moment.
+    sms_unavailable: Les SMS ne sont pas disponibles ; aucun consentement SMS n’est recueilli avant la vérification d’un numéro.
+    updated: Préférence enregistrée.
+    invalid: Cette préférence ne peut pas être enregistrée.
+    enabled: Activé
+    disabled: Désactivé
+    enable: Activer
+    disable: Désactiver
+    enable_label: "Activer %{category} — %{channel}"
+    disable_label: "Désactiver %{category} — %{channel}"
+    categories:
+      direct_messages: Messages directs
+      group_announcements: Annonces de groupe
+      shop_news: Actualités des boutiques
+      promotions: Promotions
+      urgent_delivery_sms: Urgences de livraison
+    channels:
+      app: Application
+      email: E-mail
+      sms: SMS

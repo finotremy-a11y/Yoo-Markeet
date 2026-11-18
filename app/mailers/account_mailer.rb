@@ -1,4 +1,6 @@
 class AccountMailer < ApplicationMailer
+  include FilteredMailPayload
+
   def email_verification(user, token)
     @user = user
     @verification_url = email_verification_url(token: token)

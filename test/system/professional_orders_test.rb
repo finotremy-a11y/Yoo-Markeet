@@ -78,7 +78,9 @@ class ProfessionalOrdersSystemTest < ApplicationSystemTestCase
     page.driver.browser.manage.window.resize_to(375, 812)
     sign_in(@seller)
     visit seller_professional_customer_path(@customer)
+    assert_no_horizontal_overflow
     click_link "Préparer la facturation mensuelle"
+    assert_current_path new_seller_professional_customer_invoice_draft_path(@customer)
     assert_field "note_#{note.id}"
     click_button "Préparer tous les bons disponibles du mois"
     assert_text "En préparation — aucune version générée"
@@ -91,12 +93,17 @@ class ProfessionalOrdersSystemTest < ApplicationSystemTestCase
     click_button "Générer une nouvelle version brouillon"
     assert_text "Préparation interne #{draft.id} · version 2"
     assert_text "3,52"
+    assert_no_horizontal_overflow
     assert_equal false, page.evaluate_script("document.documentElement.scrollWidth > window.innerWidth")
     click_button "Se déconnecter"
 
     sign_in(@buyer)
     click_link "Brouillons de facturation"
-    click_link "Préparation interne #{draft.id}", exact: true
+    assert_no_horizontal_overflow
+    draft_link = find_link("Préparation interne #{draft.id}", exact: true)
+    draft_link.click
+    assert_current_path invoice_draft_path(draft)
+    assert_no_horizontal_overflow
     assert_no_button "Générer une nouvelle version brouillon"
     click_link "Préparation interne #{draft.id} · version 1"
     assert_text "BROUILLON — NON ÉMIS"
@@ -116,6 +123,22 @@ class ProfessionalOrdersSystemTest < ApplicationSystemTestCase
   end
 
   private
+    def assert_no_horizontal_overflow
+      overflow = page.evaluate_script(<<~JS)
+        Array.from(document.querySelectorAll("body *")).filter((element) => {
+          const rect = element.getBoundingClientRect();
+          return rect.width > 0 && (rect.left < -1 || rect.right > window.innerWidth + 1);
+        }).slice(0, 10).map((element) => ({
+          tag: element.tagName,
+          classes: element.className.toString(),
+          text: element.textContent.trim().slice(0, 60),
+          right: Math.round(element.getBoundingClientRect().right),
+          width: Math.round(element.getBoundingClientRect().width)
+        }))
+      JS
+      assert_empty overflow, "Mobile elements overflow the viewport: #{overflow.inspect}"
+    end
+
     def sign_in(user)
       visit new_session_path
       fill_in "Adresse e-mail", with: user.email_address

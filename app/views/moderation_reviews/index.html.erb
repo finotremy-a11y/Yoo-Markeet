@@ -1,0 +1,12 @@
+<section class="mx-auto max-w-3xl space-y-4 rounded-3xl bg-white p-4 sm:p-8">
+  <h1 class="font-serif text-3xl"><%= t("communication_moderation.title") %></h1>
+  <% if Current.user.moderation_suspended? %><p role="status"><%= t("communication_moderation.restricted") %></p><% end %>
+  <% @events.each do |event| %>
+    <article class="rounded-xl border p-4">
+      <%= link_to t("communication_moderation.decision", id: event.id), moderation_review_path(event), class: "inline-flex min-h-11 items-center underline" %>
+      <p><%= t("communication_moderation.actions.#{event.action}") %></p>
+    </article>
+  <% end %>
+  <% if @events.empty? %><p><%= t("communication_moderation.empty") %></p><% end %>
+  <% if @pagy.pages > 1 %><nav aria-label="<%= t("messaging.pages") %>"><%== @pagy.series_nav %></nav><% end %>
+</section>

@@ -34,7 +34,8 @@ class Session < ApplicationRecord
         created_at <= at - ORDINARY_MAX_AGE
       end
 
-      if expired || !user.active?
+      user.reload
+      if expired || !user.personal_history_access? || (user.moderation_suspended? && !restricted?)
         destroy!
         false
       else

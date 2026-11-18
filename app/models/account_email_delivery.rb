@@ -22,6 +22,7 @@ class AccountEmailDelivery < ApplicationRecord
   belongs_to :user
 
   validates :purpose, inclusion: { in: PURPOSES }
+  after_create :record_personal_notification
 
   def self.reserve!(user:, purpose:, at: Time.current)
     return false unless PURPOSES.include?(purpose)
@@ -38,4 +39,10 @@ class AccountEmailDelivery < ApplicationRecord
     end
     reserved
   end
+
+  private
+    def record_personal_notification
+      ServiceNotificationEvent.record_account!(user:, kind: ServiceNotificationEvent::ACCOUNT_PURPOSES.fetch(purpose),
+        event_key: "account_email_delivery:#{id}")
+    end
 end

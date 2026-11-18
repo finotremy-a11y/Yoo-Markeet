@@ -10,6 +10,8 @@ class AccountsControllerTest < ActionDispatch::IntegrationTest
     get account_path
     assert_response :success
     assert_select "h1", "Mon compte"
+    assert_select 'input[name="account[service_email_notifications]"]', count: 0
+    assert_includes response.body, I18n.t("personal_notifications.essential_notice")
   end
 
   test "profile preferences cannot assign the platform administrator role" do
@@ -24,7 +26,7 @@ class AccountsControllerTest < ActionDispatch::IntegrationTest
     assert_redirected_to account_path
     @user.reload
     assert_not @user.platform_admin?
-    assert_not @user.service_email_notifications?
+    assert @user.service_email_notifications?
     assert @user.promotional_emails_enabled?
     assert_not_nil @user.promotional_consent_at
     assert @user.eligible_for_promotional_email?
@@ -40,6 +42,47 @@ class AccountsControllerTest < ActionDispatch::IntegrationTest
     assert_response :unprocessable_entity
     assert_not unverified_user.reload.promotional_emails_enabled?
     assert_nil unverified_user.promotional_consent_at
+  end
+
+  test "account and notification preference forms share promotional email consent and its history" do
+    @user.update!(promotional_emails_enabled: true, promotional_consent_at: 1.month.ago)
+    original_date = @user.promotional_consent_at
+    patch account_path, params: { account: { promotional_emails_enabled: "0" } }
+    assert_redirected_to account_path
+    assert_not @user.reload.eligible_for_promotional_email?
+    assert_not @user.promotional_emails_enabled?
+    assert_nil @user.promotional_consent_at
+    events = NotificationPreferenceEvent.where(user: @user).order(:revision)
+    assert_equal [ "legacy_email", "user" ], events.pluck(:origin)
+    assert_equal original_date, events.first.occurred_at
+
+    patch notification_preferences_path, params: { notification_preference: {
+      category: "promotions", channel: "email", enabled: "1"
+    } }
+    assert_redirected_to notification_preferences_path
+    assert @user.reload.eligible_for_promotional_email?
+    assert @user.promotional_emails_enabled?
+    assert @user.promotional_consent_at
+    assert_equal 3, events.count
+
+    patch notification_preferences_path, params: { notification_preference: {
+      category: "promotions", channel: "email", enabled: "0"
+    } }
+    assert_redirected_to notification_preferences_path
+    assert_not @user.reload.eligible_for_promotional_email?
+    assert_not @user.promotional_emails_enabled?
+    assert_equal 4, events.count
+  end
+
+  test "invalid account update does not persist promotional consent" do
+    patch account_path, params: { account: {
+      promotional_emails_enabled: "1", new_password: "one", new_password_confirmation: "other",
+      current_password: "password"
+    } }
+    assert_response :unprocessable_entity
+    assert_not @user.reload.eligible_for_promotional_email?
+    assert_empty NotificationPreference.where(user: @user)
+    assert_empty NotificationPreferenceEvent.where(user: @user)
   end
 
   test "password change revokes all sessions" do

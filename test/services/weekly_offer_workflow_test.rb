@@ -120,6 +120,47 @@ class WeeklyOfferWorkflowTest < ActiveSupport::TestCase
     assert_raises(WeeklyOfferWorkflow::StalePreview) { WeeklyOfferWorkflow.preview!(actor: @seller, offer: offer) }
   end
 
+  test "sharing a published offer creates one real group message without notifications" do
+    offer = prepare
+    token = WeeklyOfferWorkflow.preview!(actor: @seller, offer:).fetch(:token)
+    WeeklyOfferWorkflow.publish!(actor: @seller, offer:, token:)
+    share_preview = WeeklyOfferConversationShare.preview!(actor: @seller, offer:, group_ids: [ @group.id ])
+
+    assert_no_difference [ "MessageNotification.count", "ActionMailer::Base.deliveries.size" ] do
+      messages = WeeklyOfferConversationShare.share!(actor: @seller, offer:, token: share_preview.fetch(:token))
+      assert_equal 1, messages.size
+      assert_equal offer.id, messages.first.weekly_offer_id
+      assert_equal "published", messages.first.status
+      assert_equal @group.id, messages.first.conversation.group_id
+      assert_equal messages.first.id, WeeklyOfferConversationShare.share!(actor: @seller, offer:,
+        token: share_preview.fetch(:token)).first.id
+    end
+  end
+
+  test "a published offer communication must use the promotions preference category" do
+    offer = prepare
+    token = WeeklyOfferWorkflow.preview!(actor: @seller, offer:).fetch(:token)
+    WeeklyOfferWorkflow.publish!(actor: @seller, offer:, token:)
+
+    assert_no_difference "Communication.count" do
+      assert_raises(ActiveRecord::RecordInvalid) do
+        Communication.create!(scope_kind: "shop", shop: @shop, author: @seller, weekly_offer: offer,
+          category: "group_announcements", target_kind: "groups", subject: offer.title,
+          body: offer.body, idempotency_key: SecureRandom.uuid)
+      end
+    end
+    assert_raises(ActiveRecord::StatementInvalid) do
+      Communication.transaction(requires_new: true) do
+        Communication.insert_all!([ {
+          scope_kind: "shop", shop_id: @shop.id, author_id: @seller.id, weekly_offer_id: offer.id,
+          category: "group_announcements", target_kind: "groups", subject: offer.title, body: offer.body,
+          status: "draft", revision: 1, idempotency_key: SecureRandom.uuid,
+          created_at: Time.current, updated_at: Time.current
+        } ])
+      end
+    end
+  end
+
   test "stale draft update cannot overwrite a newer revision" do
     offer = prepare
     original_revision = offer.revision

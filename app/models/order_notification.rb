@@ -52,6 +52,7 @@ class OrderNotification < ApplicationRecord
   validate :identities_match
   before_update :only_allow_delivery_updates
   before_destroy :prevent_changes
+  after_create :record_personal_notification
 
   scope :pending_email, ->(at = Time.current) {
     where(email_delivered_at: nil, email_suppressed_at: nil).where("next_email_attempt_at IS NULL OR next_email_attempt_at <= ?", at)
@@ -107,6 +108,11 @@ class OrderNotification < ApplicationRecord
   end
 
   private
+    def record_personal_notification
+      PersonalNotification.record!(user: recipient, kind: PersonalNotification.order_kind(self),
+        source_key: "order_notification:#{id}")
+    end
+
     def identities_match
       errors.add(:order_event, :invalid) unless order_event && order && order_event.order_id == order.id &&
         order_event.shop_id == shop_id && order.shop_id == shop_id

@@ -1,0 +1,16 @@
+<% if message.message_attachments.exists? %>
+  <ul class="message-attachments">
+    <% message.message_attachments.includes(:blob).order(:position).each do |attachment| %>
+      <% if attachment.clean? && message.status == "published" %>
+        <li><%= link_to attachment.blob.filename.sanitized, message_attachment_path(attachment) %></li>
+      <% end %>
+    <% end %>
+  </ul>
+<% end %>
+
+<% if message.status == "awaiting_text_confirmation" && message.author_id == Current.user&.id %>
+  <p role="status"><%= t("message_attachments.failure.notice") %></p>
+  <% if local_assigns[:text_confirmation_path].present? %>
+    <%= button_to t("message_attachments.failure.confirm_text_only"), text_confirmation_path, method: :post %>
+  <% end %>
+<% end %>

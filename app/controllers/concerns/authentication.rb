@@ -3,6 +3,7 @@ module Authentication
 
   included do
     before_action :require_authentication
+    before_action :restrict_suspended_account
     helper_method :authenticated?
   end
 
@@ -45,10 +46,17 @@ module Authentication
     end
 
     def after_authentication_url
+      if Current.user&.moderation_suspended?
+        session.delete(:return_to_after_authenticating)
+        return moderation_reviews_url
+      end
+
       session.delete(:return_to_after_authenticating) || root_url
     end
 
     def start_new_session_for(user, mfa_verified: false)
+      raise Pundit::NotAuthorizedError unless user.personal_history_access?
+
       if user.platform_admin? && !mfa_verified
         raise ArgumentError, "Platform administrators must complete MFA before starting a session"
       end
@@ -56,7 +64,8 @@ module Authentication
       user.sessions.create!(
         user_agent: request.user_agent,
         last_activity_at: Time.current,
-        mfa_verified_at: mfa_verified ? Time.current : nil
+        mfa_verified_at: mfa_verified ? Time.current : nil,
+        restricted: user.moderation_suspended?
       ).tap do |new_session|
         Current.session = new_session
         cookies.signed.permanent[:session_id] = { value: new_session.id, httponly: true, same_site: :lax }
@@ -66,5 +75,21 @@ module Authentication
     def terminate_session
       Current.session.destroy
       cookies.delete(:session_id)
+    end
+
+    def restrict_suspended_account
+      resume_session
+      return unless Current.user&.moderation_suspended?
+      return if controller_path == "sessions"
+      return if controller_path == "moderation_reviews"
+      return if controller_path == "personal_notifications"
+      return if request.get? && controller_path == "orders"
+      if controller_path.in?(%w[conversations messages message_attachments])
+        return if controller_path == "conversations" && action_name.in?(%w[index show])
+        return if controller_path == "messages" && action_name.in?(%w[create update])
+        return if controller_path == "message_attachments" && request.get?
+      end
+
+      render "errors/forbidden", status: :forbidden
     end
 end

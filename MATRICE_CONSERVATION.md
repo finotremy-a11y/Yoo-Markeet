@@ -57,6 +57,16 @@ Règle générale : aucune adresse IP n'est stockée dans les journaux contrôl�
 - **Inventaire autonome à arbitrer lors de la revue finale :** contenu et ciblage des offres, événements de publication, plannings et versions partagés, choix de lieu, propositions/motifs et décisions résiduelles. Leur durée propre et leur traitement après la fin des commandes dépendantes ne sont pas déduits des cinq ans de la ligne 2 ; aucune conservation indéfinie n'est réputée approuvée et aucune purge autonome n'est activée.
 - Les preuves écrites de désignation du bloc 10 restent sans durée/purge configurée. Les propositions B2B de 36/12 mois ci-dessus restent non validées et désactivées. Les revues juridique et comptable demeurent des contrôles de fin de projet.
 
+## Décisions validées le 17/11/2026 — messagerie du bloc 12
+
+- Message lié à une commande : 24 mois après sa terminaison réelle, selon la ligne 7 ; ne pas inventer une terminaison à partir d'une mise à jour. Litige : suspension jusqu'à sa clôture sans redémarrage du délai.
+- Échange de support : 12 mois après clôture explicite du dossier/conversation ; l'inactivité ne vaut pas clôture.
+- Conversation sans commande : 24 mois pour chaque message à partir de sa création, et non du dernier message du fil ou du départ d'un participant.
+- Les pièces jointes suivent l'échéance du message ; un litige suspend également leur purge. Ne pas supprimer un fil entier lorsqu'un autre message reste à conserver.
+- Ces durées sont validées indépendamment de la clôture du bloc 11. Leur activation sera documentée par incrément avec tests d'échéance exacte, exceptions et suppression des copies.
+- **Purge interdite sans nouvel arbitrage :** historiques de consentement, coordonnées téléphoniques et traces SMS. Leur durée doit être proposée puis explicitement validée. Pas de nouvelle durée ni purge des preuves de désignation de groupe ou des sources commerciales par assimilation.
+- **Garde conservatoire de la purge des comptes non vérifiés :** un compte expiré portant encore des préférences/preuves de consentement, un téléphone ou une référence de messagerie/modération conservée est exclu de cette purge, avec revérification sous verrou. Ce blocage d’éligibilité attend l’arbitrage de conservation applicable ou la purge autorisée de la source ; il ne valide ni durée nouvelle ni conservation indéfinie. Aucune cascade, suppression de consentement, anonymisation supplémentaire ou suppression de message n’est déduite de l’expiration du compte. Les autres comptes éligibles continuent à être purgés.
+
 ## Implémentation attendue (bloc 4)
 
 - Une configuration centrale par catégorie (durée, événement déclencheur, action), testée.

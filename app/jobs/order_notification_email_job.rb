@@ -22,7 +22,7 @@ class OrderNotificationEmailJob < ApplicationJob
           next if notification.next_email_attempt_at && notification.next_email_attempt_at > Time.current
 
           expected = OrderNotification::SELLER_KINDS.include?(notification.kind) ? shop.user_id : order.user_id
-          if recipient.id != expected || !notification.valid? || !recipient.active? || stale?(notification, order)
+          if recipient.id != expected || !notification.valid? || !recipient.personal_history_access? || stale?(notification, order)
             notification.update!(email_suppressed_at: Time.current, last_email_error: nil)
             next
           end

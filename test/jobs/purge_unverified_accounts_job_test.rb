@@ -40,6 +40,62 @@ class PurgeUnverifiedAccountsJobTest < ActiveJob::TestCase
     assert User.exists?(verified_user.id)
   end
 
+  test "a formerly verified account with a phone contact is preserved without deleting its phone" do
+    user = User.create!(email_address: "phone-account@example.com", password: "password", email_verified_at: Time.current)
+    contact = UserPhoneContact.create!(user:, phone_number: "+33612345678")
+    user.update!(email_verified_at: nil, unverified_account_expires_at: 1.second.ago)
+
+    PurgeUnverifiedAccountsJob.perform_now
+
+    assert User.exists?(user.id)
+    assert UserPhoneContact.exists?(contact.id)
+    assert_equal "+33612345678", contact.reload.phone_number
+  end
+
+  test "retained optional preferences and consent history hold only the affected expired account" do
+    retained = User.create!(email_address: "retained-consent@example.com", password: "password",
+      unverified_account_expires_at: 1.second.ago)
+    eligible = User.create!(email_address: "eligible-consent@example.com", password: "password",
+      unverified_account_expires_at: 1.second.ago)
+    Current.session = retained.sessions.create!
+    preference = NotificationPreferences.update!(actor: retained, category: "promotions", channel: "app", enabled: true)
+    proof = preference.notification_preference_events.sole
+
+    PurgeUnverifiedAccountsJob.perform_now
+
+    assert User.exists?(retained.id)
+    assert preference.reload.enabled?
+    assert NotificationPreferenceEvent.exists?(proof.id)
+    assert_equal retained.id, proof.reload.actor_id
+    assert_not User.exists?(eligible.id)
+  ensure
+    Current.reset
+  end
+
+  test "retained conversation and message recipient references do not prevent another eligible account purge" do
+    retained = User.create!(email_address: "retained-recipient@example.com", password: "password",
+      unverified_account_expires_at: 1.second.ago)
+    eligible = User.create!(email_address: "eligible-recipient@example.com", password: "password",
+      unverified_account_expires_at: 1.second.ago)
+    author = users(:one)
+    Current.session = author.sessions.create!
+    conversation = ConversationWorkflow.create!(actor: author, scope_kind: "direct", subject: "Private", recipient: retained)
+    message = MessageWorkflow.publish!(actor: author, conversation:, body: "Retained message", idempotency_key: "retained-recipient")
+    participant = conversation.conversation_participants.find_by!(user: retained)
+    participant.update!(revoked_at: Time.current)
+    notification = MessageNotification.find_by!(message:, recipient: retained)
+
+    PurgeUnverifiedAccountsJob.perform_now
+
+    assert User.exists?(retained.id)
+    assert ConversationParticipant.exists?(participant.id)
+    assert MessageNotification.exists?(notification.id)
+    assert_equal "Retained message", message.reload.body
+    assert_not User.exists?(eligible.id)
+  ensure
+    Current.reset
+  end
+
   test "a new account can be created with the same address after the purge and security logs are untouched" do
     expired_user = User.create!(
       email_address: "returning@example.com",

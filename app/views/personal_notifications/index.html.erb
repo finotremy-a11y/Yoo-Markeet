@@ -1,0 +1,23 @@
+<section class="mx-auto w-full max-w-3xl rounded-3xl bg-white p-6 shadow-sm sm:p-8">
+  <h1 class="font-serif text-3xl font-semibold text-emerald-950"><%= t("personal_notifications.title") %></h1>
+  <nav class="mt-4 flex flex-wrap gap-4" aria-label="<%= t("personal_notifications.filters") %>">
+    <%= link_to t("personal_notifications.all"), personal_notifications_path, class: "underline" %>
+    <%= link_to t("personal_notifications.unread"), personal_notifications_path(unread: "1"), class: "underline" %>
+  </nav>
+  <% if @notifications.empty? %><p class="mt-4"><%= t("personal_notifications.empty") %></p><% end %>
+  <div class="mt-4 space-y-3">
+    <% @notifications.each do |notification| %>
+      <article class="rounded-2xl border border-slate-200 p-4">
+        <h2 class="font-semibold"><%= personal_notification_title(notification) %></h2>
+        <p class="mt-2 text-sm"><%= l(notification.created_at.in_time_zone("Paris"), format: :short) %></p>
+        <% if destination = personal_notification_destination(notification) %>
+          <%= link_to t("personal_notifications.open"), destination, class: "mt-2 inline-block font-semibold underline" %>
+        <% end %>
+        <% unless notification.read_at? %>
+          <%= button_to t("personal_notifications.mark_read"), personal_notification_path(notification), method: :patch, class: "mt-3 rounded-xl border px-4 py-2 font-semibold" %>
+        <% end %>
+      </article>
+    <% end %>
+  </div>
+  <% if @pagy.pages > 1 %><nav aria-label="<%= t("pagination.label") %>" class="mt-6"><%== @pagy.series_nav %></nav><% end %>
+</section>

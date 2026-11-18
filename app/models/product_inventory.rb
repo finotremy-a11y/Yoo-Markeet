@@ -34,7 +34,7 @@ class ProductInventory < ApplicationRecord
   validates :on_hand_quantity, :reserved_quantity, :allocated_quantity, numericality: { greater_than_or_equal_to: 0 }
   validates :low_stock_threshold, numericality: { greater_than_or_equal_to: 0 }, allow_nil: true
   validate :commitments_within_stock
-  after_commit :enqueue_low_stock_notification, on: :update
+  after_update :record_low_stock_notification
 
   def self.adjust!(product:, quantity:, movement_type:, reason:, actor:)
     raise ArgumentError, "Invalid stock movement" unless %w[receipt correction].include?(movement_type)
@@ -92,7 +92,7 @@ class ProductInventory < ApplicationRecord
   end
 
   private
-    def enqueue_low_stock_notification
+    def record_low_stock_notification
       return unless low_stock_threshold.present?
       return unless saved_changes.keys.intersect?(%w[on_hand_quantity reserved_quantity allocated_quantity low_stock_threshold])
 
@@ -103,7 +103,9 @@ class ProductInventory < ApplicationRecord
       previous_threshold = low_stock_threshold if previous_threshold.nil? && !saved_changes.key?("low_stock_threshold")
       was_low = previous_threshold.present? &&
         previous_values[0].to_d - previous_values[1].to_d - previous_values[2].to_d <= previous_threshold.to_d
-      StockLowNotificationJob.perform_later(shop_id, id) if !was_low && low_stock?
+      if !was_low && low_stock?
+        ServiceNotificationEvent.record_stock!(inventory: self, event_key: "stock_threshold:#{SecureRandom.uuid}")
+      end
     end
 
     def commitments_within_stock

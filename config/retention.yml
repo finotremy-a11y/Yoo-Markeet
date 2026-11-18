@@ -81,13 +81,23 @@ shared:
   conversations:
     matrix_line: 7
     duration_months: 24
-    status: deferred
-    deferred_to_block: 12
+    trigger: linked order termination, explicit support closure, or unlinked message creation
+    status: active
+  support_messages:
+    matrix_line: 7
+    duration_months: 12
+    status: handled_elsewhere
+    handled_by: MessageRetention through conversations
+  unlinked_messages:
+    matrix_line: 7
+    duration_months: 24
+    status: handled_elsewhere
+    handled_by: MessageRetention through conversations
   message_attachments:
     matrix_line: 8
     duration_months: 24
-    status: deferred
-    deferred_to_block: 12
+    status: handled_elsewhere
+    handled_by: MessageRetention through parent message
   collaborator_permission_history:
     matrix_line: 11
     duration_months: 36

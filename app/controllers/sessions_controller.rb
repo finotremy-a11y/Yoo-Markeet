@@ -11,7 +11,7 @@ class SessionsController < ApplicationController
     session.delete(:pending_platform_mfa_user_id)
     session.delete(:pending_platform_mfa_started_at)
 
-    if user = User.authenticate_by(params.permit(:email_address, :password))
+    if (user = User.authenticate_by(params.permit(:email_address, :password))) && user.personal_history_access?
       if user.platform_admin?
         if user.platform_admin_mfa_configured?
           session[:pending_platform_mfa_user_id] = user.id

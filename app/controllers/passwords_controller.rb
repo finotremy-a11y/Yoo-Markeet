@@ -21,8 +21,15 @@ class PasswordsController < ApplicationController
   end
 
   def update
-    if @user.update(params.permit(:password, :password_confirmation))
-      @user.sessions.destroy_all
+    changed = User.transaction do
+      if @user.update(params.permit(:password, :password_confirmation))
+        @user.sessions.destroy_all
+        ServiceNotificationEvent.record_account!(user: @user, kind: "password_changed",
+          event_key: "password_change:#{SecureRandom.uuid}")
+        true
+      end
+    end
+    if changed
       redirect_to new_session_path, notice: t("flash.passwords.reset_success")
     else
       redirect_to edit_password_path(params[:token]), alert: t("flash.passwords.passwords_do_not_match")

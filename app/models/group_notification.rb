@@ -44,6 +44,7 @@ class GroupNotification < ApplicationRecord
   validate :identities_match
   before_update :only_allow_delivery_updates
   before_destroy :prevent_changes
+  after_create :record_personal_notification
 
   scope :pending_email, ->(at = Time.current) {
     where(email_delivered_at: nil, email_suppressed_at: nil)
@@ -51,6 +52,10 @@ class GroupNotification < ApplicationRecord
   }
 
   private
+    def record_personal_notification
+      PersonalNotification.record!(user: recipient, kind: "group", source_key: "group_notification:#{id}")
+    end
+
     def identities_match
       errors.add(:group_event, :invalid) unless group_event && group_event.group_id == group_id &&
         group_event.shop_id == shop_id

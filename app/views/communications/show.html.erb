@@ -1,0 +1,20 @@
+<% content_for :title, @communication.subject %>
+<section class="mx-auto w-full max-w-3xl space-y-5 rounded-3xl bg-white p-5 shadow-sm sm:p-8">
+  <h1 class="break-words font-serif text-3xl font-semibold"><%= @communication.subject %></h1>
+  <p class="text-sm text-slate-600"><%= t("communications.categories.#{@communication.category}") %></p>
+  <p class="whitespace-pre-line break-words"><%= @communication.body %></p>
+  <% if @communication.author_id == Current.user.id %>
+    <% if @communication.draft? %>
+      <%= link_to t("communications.edit"), edit_communication_path(@communication), class: "inline-flex min-h-11 items-center underline" %>
+    <% else %>
+      <section aria-label="<%= t('communications.delivery_status') %>" class="space-y-2 border-t pt-4">
+        <h2 class="font-semibold"><%= t("communications.delivery_status") %></h2>
+        <% @recipient_counts.each do |(channel, status), count| %>
+          <p><%= t("communications.delivery_count", channel: t("notification_preferences.channels.#{channel}"),
+            status: t("communications.statuses.#{status}"), count:) %></p>
+        <% end %>
+      </section>
+    <% end %>
+  <% end %>
+  <%= link_to t("communications.back"), communications_path, class: "inline-flex min-h-11 items-center underline" %>
+</section>

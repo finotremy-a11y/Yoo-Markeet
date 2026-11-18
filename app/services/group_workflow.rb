@@ -188,6 +188,7 @@ class GroupWorkflow
 
         previous_role = existing&.role
         membership = existing || group.group_memberships.build(shop: @shop, user: @actor, joined_at: Time.current)
+        membership.joined_at = Time.current if existing && existing.status != "active"
         membership.update!(role: invitation.role, status: "active", left_at: nil, departure_reason: nil,
           suspended_at: nil, suspension_reason: nil)
         group.update!(status: "active") if invitation.role == "primary" && group.status == "forming"
@@ -248,6 +249,7 @@ class GroupWorkflow
         lock_actor_and_shop!
         group = Group.lock.find_by!(id: membership.group_id, shop_id: @shop.id)
         membership.lock!
+        raise InvalidAction unless group.status.in?(%w[forming active])
         raise InvalidAction unless membership.status == "active" && membership.role.in?(%w[primary deputy])
         membership.update!(status: "suspended", suspended_at: Time.current, suspension_reason: reason.to_s.strip)
         revoke_membership_invitations!(membership)
@@ -322,6 +324,7 @@ class GroupWorkflow
 
     def authorize_group_admin!(group)
       raise Pundit::NotAuthorizedError unless @actor.may_perform?(:administer_group)
+      raise InvalidAction unless group.status.in?(%w[forming active])
 
       membership = group.group_memberships.find_by(user_id: @actor.id, status: "active", role: %w[primary deputy])
       raise Pundit::NotAuthorizedError unless membership
@@ -438,6 +441,7 @@ class GroupWorkflow
               raise InvalidAction unless group.group_memberships.exists?(role: "primary", status: "active")
             end
           else
+            raise InvalidAction unless group.status.in?(%w[forming active])
             seller = @actor.seller? && @actor.shop&.id == @shop.id
             authorize_group_admin!(group) unless seller
             raise Pundit::NotAuthorizedError if membership.role.in?(%w[primary deputy])

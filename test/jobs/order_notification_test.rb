@@ -40,6 +40,7 @@ class OrderNotificationTest < ActiveJob::TestCase
       OrderNotificationDispatchJob.perform_now
       notification = OrderNotification.find_by!(kind: "refuse")
       assert_equal @buyer.id, notification.recipient_id
+      assert PersonalNotification.exists?(user: @buyer, kind: "order", order_notification: notification)
       assert_includes notification.message, "Private explanation"
       assert_equal [ notification.id ], OrderNotificationPolicy::Scope.new(@buyer, OrderNotification).resolve.pluck(:id)
       assert_equal [ submitted.id ], OrderNotificationPolicy::Scope.new(@seller, OrderNotification).resolve.pluck(:id)
@@ -83,6 +84,7 @@ class OrderNotificationTest < ActiveJob::TestCase
       @seller.update!(service_email_notifications: false, secondary_email_address: "secondary@example.com",
         secondary_email_verified_at: Time.current)
       notification = OrderNotification.find_by!(kind: "submit")
+      assert PersonalNotification.exists?(user: @seller, kind: "order", order_notification: notification)
       assert_emails(1) { OrderNotificationEmailJob.perform_now(@shop.id, notification.id) }
       mail = ActionMailer::Base.deliveries.last
       assert_equal [ @seller.email_address, "secondary@example.com" ], mail.to
@@ -92,6 +94,35 @@ class OrderNotificationTest < ActiveJob::TestCase
       assert notification.reload.email_delivered_at
       assert_equal 1, notification.email_attempts
       assert_no_emails { OrderNotificationEmailJob.perform_now(@shop.id, notification.id) }
+    end
+  end
+
+  test "suspended buyers still receive mandatory order delivery and billing mail without cancelling their order" do
+    ActsAsTenant.with_tenant(@shop) do
+      events = [ seller_action("accept", "suspended-accept") ]
+      seller_action("prepare", "suspended-prepare")
+      events << seller_action("mark_ready", "suspended-ready")
+      events << seller_action("mark_paid", "suspended-paid")
+      status = @order.reload.status
+      @buyer.update!(moderation_suspended_at: Time.current, service_email_notifications: false)
+      assert_not @buyer.active?
+      assert @buyer.personal_history_access?
+      OrderNotificationDispatchJob.perform_now
+      notifications = events.map { |event| OrderNotification.find_by!(order_event: event, recipient: @buyer) }
+
+      assert_emails 3 do
+        notifications.each { |notification| OrderNotificationEmailJob.perform_now(@shop.id, notification.id) }
+      end
+      notifications.zip(%w[order delivery billing]).each do |notification, kind|
+        assert notification.reload.email_delivered_at
+        assert_nil notification.email_suppressed_at
+        assert PersonalNotification.exists?(user: @buyer, kind:, order_notification: notification)
+      end
+      assert_no_emails do
+        notifications.each { |notification| OrderNotificationEmailJob.perform_now(@shop.id, notification.id) }
+      end
+      assert_equal status, @order.reload.status
+      assert OrderPolicy.new(@buyer, @order).show?
     end
   end
 
@@ -133,10 +164,13 @@ class OrderNotificationTest < ActiveJob::TestCase
       denial = seller_action("deny_cancellation", "deny", cancellation_request_id: request.id, reason: "Private refusal")
       seller_action("mark_paid", "paid")
       correction = seller_action("correct_payment", "correct", reason: "Private correction")
+      @buyer.update!(service_email_notifications: false)
       2.times { OrderNotificationDispatchJob.perform_now }
       { denial => "Private refusal", correction => "Private correction" }.each do |event, reason|
         notification = OrderNotification.find_by!(order_event: event)
         assert_equal @buyer.id, notification.recipient_id
+        expected_kind = event.action == "correct_payment" ? "billing" : "order"
+        assert PersonalNotification.exists?(user: @buyer, kind: expected_kind, order_notification: notification)
         assert_equal 1, OrderNotification.where(order_event: event).count
         assert_emails(1) { OrderNotificationEmailJob.perform_now(@shop.id, notification.id) }
         mail = ActionMailer::Base.deliveries.last
@@ -169,6 +203,20 @@ class OrderNotificationTest < ActiveJob::TestCase
       assert_includes mail.body.decoded, "Private address"
       assert_includes mail.body.decoded, @order.confirmed_fulfillment_at.utc.iso8601(6)
       assert_empty OrderNotificationPolicy::Scope.new(@other, OrderNotification).resolve
+    end
+  end
+
+  test "delivery state retains both mandatory mail and private app notification despite optional optout" do
+    ActsAsTenant.with_tenant(@shop) do
+      @buyer.update!(service_email_notifications: false)
+      seller_action("accept", "accept-delivery")
+      seller_action("prepare", "prepare-delivery")
+      event = seller_action("mark_ready", "ready-delivery")
+      OrderNotificationDispatchJob.perform_now
+      notification = OrderNotification.find_by!(order_event: event)
+      assert PersonalNotification.exists?(user: @buyer, kind: "delivery", order_notification: notification)
+      assert_emails(1) { OrderNotificationEmailJob.perform_now(@shop.id, notification.id) }
+      assert_no_emails { OrderNotificationEmailJob.perform_now(@shop.id, notification.id) }
     end
   end
 

@@ -1,0 +1,25 @@
+<section class="mx-auto max-w-3xl space-y-4 rounded-3xl bg-white p-4 sm:p-8">
+  <h1 class="font-serif text-3xl"><%= t("messaging.title") %></h1>
+  <% if Current.user.active? %>
+    <%= link_to t("messaging.new"), new_conversation_path, class: "inline-flex min-h-11 items-center underline" %>
+    <%= link_to t("notification_preferences.title"), notification_preferences_path, class: "inline-flex min-h-11 items-center underline" %>
+  <% else %>
+    <p role="status"><%= t("communication_moderation.restricted") %></p>
+    <%= link_to t("communication_moderation.title"), moderation_reviews_path, class: "inline-flex min-h-11 items-center underline" %>
+  <% end %>
+  <% if Current.user.platform_admin? %>
+    <%= form_with url: access_conversations_path, class: "space-y-2" do |form| %>
+      <%= form.label :access_reason, t("messaging.access_reason") %>
+      <%= form.text_area :access_reason, required: true, maxlength: 500, class: "block w-full rounded-xl border p-3" %>
+      <%= form.submit t("messaging.authorize_access"), class: "min-h-11 rounded-full border px-5 py-2" %>
+    <% end %>
+  <% end %>
+  <% @conversations.each do |conversation| %>
+    <article class="break-words rounded-2xl border p-4">
+      <%= link_to conversation.subject, conversation_path(conversation), class: "inline-flex min-h-11 items-center underline" %>
+      <p><%= t("messaging.scopes.#{conversation.scope_kind}") %></p>
+    </article>
+  <% end %>
+  <% if @conversations.empty? %><p><%= t("messaging.empty") %></p><% end %>
+  <% if @pagy.pages > 1 %><nav aria-label="<%= t("messaging.pages") %>"><%== @pagy.series_nav %></nav><% end %>
+</section>

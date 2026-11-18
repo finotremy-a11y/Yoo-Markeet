@@ -1,0 +1,7 @@
+<% content_for :title, t("communications.edit") %>
+<section class="mx-auto w-full max-w-3xl space-y-5 rounded-3xl bg-white p-5 shadow-sm sm:p-8">
+  <h1 class="font-serif text-3xl font-semibold"><%= t("communications.edit") %></h1>
+  <%= render "form" %>
+  <%= link_to t("communications.preview"), preview_communication_path(@communication),
+    class: "inline-flex min-h-11 items-center underline" %>
+</section>

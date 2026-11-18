@@ -1,0 +1,70 @@
+<%= form_with model: @communication, class: "space-y-4", data: {
+  controller: "communication-targets",
+  communication_targets_scope_value: @communication.scope_kind
+} do |form| %>
+  <%= form.hidden_field :scope_kind %>
+  <% if @communication.persisted? %>
+    <%= form.hidden_field :revision %>
+  <% else %>
+    <%= form.hidden_field :idempotency_key, value: @idempotency_key %>
+  <% end %>
+  <div>
+    <%= form.label :category, t("communications.category"), class: "font-semibold" %>
+    <%= form.select :category, Communication::CATEGORIES.map { |value| [ t("communications.categories.#{value}"), value ] },
+      {}, class: "mt-1 block w-full rounded-xl border p-3", data: {
+        communication_targets_target: "category"
+      } %>
+  </div>
+  <div>
+    <%= form.label :target_kind, t("communications.target_kind"), class: "font-semibold" %>
+    <% kinds = @communication.scope_kind == "platform" ? Communication::PLATFORM_TARGET_KINDS : %w[groups shop_followers] %>
+    <%= form.select :target_kind, kinds.map { |value| [ t("communications.target_kinds.#{value}"), value ] },
+      {}, class: "mt-1 block w-full rounded-xl border p-3",
+      data: { communication_targets_target: "kind", action: "change->communication-targets#update" } %>
+  </div>
+  <% if @communication.scope_kind == "shop" %>
+    <fieldset class="space-y-2" data-communication-targets-target="groups">
+      <legend class="font-semibold"><%= t("communications.groups") %></legend>
+      <% @groups.each do |group| %>
+        <label class="flex min-h-11 items-center gap-3">
+          <%= check_box_tag "communication[target_ids][]", group.id,
+            @communication.target_ids.include?(group.id), class: "size-5 rounded border" %>
+          <span><%= group.name %></span>
+        </label>
+      <% end %>
+      <% if @groups.empty? %><p><%= t("communications.no_groups") %></p><% end %>
+      <p class="text-sm text-slate-600"><%= t("communications.group_target_hint") %></p>
+    </fieldset>
+    <p class="hidden rounded-xl bg-slate-50 p-3 text-sm text-slate-600"
+      data-communication-targets-target="followersHint"><%= t("communications.shop_followers_target") %></p>
+  <% else %>
+    <div data-communication-targets-target="explicitUsers">
+      <%= label_tag "communication_target_ids", t("communications.platform_user_ids"), class: "font-semibold" %>
+      <%= text_area_tag "communication[target_ids]", @communication.target_ids.join(", "), rows: 3,
+        class: "mt-1 block w-full rounded-xl border p-3" %>
+      <p class="mt-1 text-sm text-slate-600"><%= t("communications.platform_target_privacy") %></p>
+    </div>
+    <div data-communication-targets-target="shop">
+      <%= label_tag "communication_target_shop_id", t("communications.target_shop"), class: "font-semibold" %>
+      <%= select_tag "communication[target_shop_id]",
+        options_from_collection_for_select(@target_shops, :id, :name, @communication.target_shop_id),
+        include_blank: t("communications.choose_shop"), required: true,
+        class: "mt-1 block w-full rounded-xl border p-3" %>
+      <p class="mt-1 text-sm text-slate-600"><%= t("communications.target_shop_hint") %></p>
+    </div>
+    <p class="rounded-xl bg-slate-50 p-3 text-sm text-slate-600"
+      data-communication-targets-target="profileHint">
+      <%= t("communications.profile_target_hint") %>
+    </p>
+  <% end %>
+  <div>
+    <%= form.label :subject, t("communications.subject"), class: "font-semibold" %>
+    <%= form.text_field :subject, required: true, maxlength: 200, class: "mt-1 block w-full rounded-xl border p-3" %>
+  </div>
+  <div>
+    <%= form.label :body, t("communications.body"), class: "font-semibold" %>
+    <%= form.text_area :body, required: true, maxlength: 10_000, rows: 8, class: "mt-1 block w-full rounded-xl border p-3" %>
+  </div>
+  <%= form.submit t("communications.save_draft"), class: "min-h-11 rounded-full bg-emerald-900 px-5 py-2 font-semibold text-white",
+    data: { turbo_submits_with: t("communications.saving") } %>
+<% end %>

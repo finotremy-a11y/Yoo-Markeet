@@ -1,0 +1,50 @@
+<section class="mx-auto max-w-3xl space-y-4 rounded-3xl bg-white p-4 sm:p-8">
+  <h1 class="break-words font-serif text-3xl"><%= @conversation.subject %></h1>
+  <p><%= t("messaging.privacy") %></p>
+  <%= link_to t("messaging.title"), conversations_path, class: "inline-flex min-h-11 items-center underline" %>
+  <% if @conversation.scope_kind == "support" && @conversation.status == "open" && !ModerationReviewRequest.exists?(conversation: @conversation) %>
+    <%= button_to t("messaging.close"), conversation_closure_path(@conversation), class: "min-h-11 rounded-full border px-5 py-2" %>
+  <% end %>
+  <% @messages.each do |message| %>
+    <article class="space-y-2 break-words rounded-2xl border p-4">
+      <p class="text-sm"><%= message.author.account_closed_at? ? t("accounts.closed_display_name") : t("messaging.sender", number: message.author_id) %> · <%= l(message.created_at.in_time_zone("Paris"), format: :short) %></p>
+      <p class="whitespace-pre-line"><%= message.body %></p>
+      <% if message.weekly_offer %>
+        <%= link_to t("communications.view_weekly_offer"), group_weekly_offer_path(@conversation.group_id, message.weekly_offer),
+          class: "inline-flex min-h-11 items-center underline" %>
+      <% end %>
+      <p><%= t("messaging.statuses.#{message.status}") %></p>
+      <% if policy(MessageReport.new(message: message)).create? %>
+        <%= form_with scope: :message_report, url: message_reports_path, class: "space-y-2" do |form| %>
+          <%= hidden_field_tag :message_id, message.id %>
+          <%= form.label :reason, t("communication_moderation.reason"), for: "report_reason_#{message.id}" %>
+          <%= form.text_area :reason, id: "report_reason_#{message.id}", required: true, maxlength: 500, class: "block w-full rounded-xl border p-3" %>
+          <%= form.submit t("communication_moderation.report"), class: "min-h-11 rounded-full border px-5 py-2" %>
+        <% end %>
+      <% end %>
+      <% message.message_attachments.each do |attachment| %>
+        <% if attachment.clean? && message.status == "published" %>
+          <%= link_to t("messaging.download"), message_attachment_path(attachment), class: "inline-flex min-h-11 items-center underline" %>
+        <% end %>
+      <% end %>
+      <% if message.author_id == Current.user.id && message.status.in?(%w[awaiting_text_confirmation attachment_failed]) && policy(@conversation).update? %>
+        <p><%= t("messaging.file_failed") %></p>
+        <%= button_to t("messaging.text_only"), message_path(message), method: :patch, class: "min-h-11 rounded-full border px-5 py-2" %>
+      <% end %>
+    </article>
+  <% end %>
+  <% if @pagy.pages > 1 %><nav aria-label="<%= t("messaging.pages") %>"><%== @pagy.series_nav %></nav><% end %>
+  <% if policy(@conversation).update? %>
+    <%= form_with scope: :message, url: conversation_messages_path(@conversation), multipart: true, class: "space-y-3" do |form| %>
+      <%= form.hidden_field :idempotency_key, value: @message_key %>
+      <%= form.label :body, t("messaging.body") %>
+      <%= form.text_area :body, required: true, maxlength: CommunicationLimits.message_length, rows: 5, class: "block w-full rounded-xl border p-3" %>
+      <%= form.label :uploads, t("messaging.files") %>
+      <%= form.file_field :uploads, multiple: true, accept: "application/pdf,image/jpeg,image/png", class: "block w-full min-w-0" %>
+      <p><%= t("messaging.file_limits") %></p>
+      <%= form.submit t("messaging.send"), class: "min-h-11 rounded-full bg-emerald-900 px-5 py-2 text-white", data: { turbo_submits_with: t("messaging.sending") } %>
+    <% end %>
+  <% else %>
+    <p><%= t("messaging.read_only") %></p>
+  <% end %>
+</section>

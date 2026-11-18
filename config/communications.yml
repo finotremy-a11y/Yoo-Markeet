@@ -1,0 +1,14 @@
+shared:
+  subject_max_length: 200
+  body_max_length: 10000
+  messages_per_window: 20
+  message_window_seconds: 180
+  phone_verification_ttl_seconds: 600
+  phone_verification_max_attempts: 5
+  phone_verification_requests_per_window: 3
+  phone_verification_window_seconds: 900
+  phone_verification_requests_per_day: 5
+  sms_enabled: false
+  sms_daily_max_messages: 100
+  sms_daily_max_cost_cents: 500
+  sms_max_cost_per_message_cents: 10

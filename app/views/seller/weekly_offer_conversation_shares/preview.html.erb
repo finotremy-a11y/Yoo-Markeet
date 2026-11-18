@@ -1,0 +1,15 @@
+<% content_for :title, t("communications.preview_share") %>
+<section class="mx-auto w-full max-w-3xl space-y-5 rounded-3xl bg-white p-5 shadow-sm sm:p-8">
+  <h1 class="font-serif text-3xl font-semibold"><%= t("communications.preview_share") %></h1>
+  <article class="rounded-2xl border p-4">
+    <h2 class="font-semibold"><%= @offer.title %></h2>
+    <p class="mt-2"><%= t("communications.weekly_offer_message", title: @offer.title) %></p>
+  </article>
+  <h2 class="font-semibold"><%= t("communications.groups") %></h2>
+  <ul class="list-inside list-disc"><% @groups.each do |group| %><li><%= group.fetch(:name) %></li><% end %></ul>
+  <p class="text-sm text-slate-600"><%= t("communications.weekly_offer_no_alert") %></p>
+  <%= form_with url: confirm_seller_weekly_offer_conversation_share_path(@offer), method: :post do |form| %>
+    <%= form.hidden_field :token, value: @token %>
+    <%= form.submit t("communications.confirm_share"), class: "min-h-11 rounded-full bg-emerald-900 px-5 py-2 font-semibold text-white" %>
+  <% end %>
+</section>

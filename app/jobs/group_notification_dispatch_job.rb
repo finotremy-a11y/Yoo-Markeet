@@ -20,7 +20,7 @@ class GroupNotificationDispatchJob < ApplicationJob
           next unless notification && !notification.email_delivered_at? && !notification.email_suppressed_at?
           next if notification.next_email_attempt_at && notification.next_email_attempt_at > Time.current
 
-          if !recipient.active? || recipient.alert_email_addresses.empty?
+          if !recipient.personal_history_access? || recipient.alert_email_addresses.empty?
             notification.update!(email_suppressed_at: Time.current)
             next
           end

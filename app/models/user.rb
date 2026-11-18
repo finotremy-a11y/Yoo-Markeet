@@ -52,6 +52,7 @@ class User < ApplicationRecord
   has_many :mfa_recovery_codes, dependent: :destroy
   has_one :seller_application
   has_one :shop
+  belongs_to :moderation_decision, class_name: "CommunicationModerationEvent", optional: true
 
   normalizes :email_address, :pending_email_address, :secondary_email_address, :pending_secondary_email_address, with: ->(email) { email&.strip&.downcase }
 
@@ -69,7 +70,21 @@ class User < ApplicationRecord
   end
 
   def active?
+    account_closed_at.nil? && !moderation_suspended?
+  end
+
+  def moderation_suspended?
+    moderation_suspended_at.present?
+  end
+
+  def personal_history_access?
     account_closed_at.nil?
+  end
+
+  def moderation_review_conversation?(conversation)
+    return false unless personal_history_access? && conversation&.scope_kind == "support"
+
+    ModerationReviewRequest.exists?(conversation_id: conversation.id, requested_by_id: id)
   end
 
   def may_perform?(action)
@@ -83,11 +98,11 @@ class User < ApplicationRecord
   end
 
   def eligible_for_promotional_email?
-    active? && email_verified? && promotional_emails_enabled? && promotional_consent_at.present?
+    NotificationPreferences.enabled?(user: self, category: "promotions", channel: "email")
   end
 
   def alert_email_addresses
-    return [] unless active?
+    return [] unless personal_history_access?
 
     [ (email_address if email_verified?), (secondary_email_address if secondary_email_verified_at.present?) ].compact.uniq
   end

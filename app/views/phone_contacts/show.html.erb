@@ -1,0 +1,22 @@
+<% content_for :title, t("phone_contacts.title") %>
+<section class="mx-auto max-w-3xl space-y-5 rounded-3xl bg-white p-4 sm:p-8">
+  <h1 class="font-serif text-3xl"><%= t("phone_contacts.title") %></h1>
+  <p><%= t("phone_contacts.unavailable") %></p>
+  <p><%= t("phone_contacts.no_consent") %></p>
+  <% if @phone_contact.persisted? && PhoneContacts.encryption_ready? %>
+    <p><%= t("phone_contacts.current", number: @phone_contact.masked_number) %></p>
+  <% end %>
+  <% if PhoneContacts.encryption_ready? %>
+    <%= form_with url: phone_contact_path, scope: :phone_contact, method: :patch, class: "space-y-3" do |form| %>
+      <%= form.label :phone_number, t("phone_contacts.number") %>
+      <%= form.telephone_field :phone_number, value: nil, required: true, maxlength: 16, autocomplete: "tel",
+        pattern: '\+[1-9][0-9]{1,14}', class: "block w-full rounded-xl border p-3" %>
+      <p><%= t("phone_contacts.format") %></p>
+      <%= form.submit t("phone_contacts.save"), class: "min-h-11 rounded-full bg-emerald-900 px-5 py-2 text-white",
+        data: { turbo_submits_with: t("phone_contacts.saving") } %>
+    <% end %>
+  <% else %>
+    <p role="status"><%= t("phone_contacts.encryption_unavailable") %></p>
+  <% end %>
+  <%= link_to t("notification_preferences.title"), notification_preferences_path, class: "inline-flex min-h-11 items-center underline" %>
+</section>

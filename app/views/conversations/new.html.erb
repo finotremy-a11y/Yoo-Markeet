@@ -1,0 +1,21 @@
+<section class="mx-auto max-w-3xl space-y-4 rounded-3xl bg-white p-4 sm:p-8">
+  <h1 class="font-serif text-3xl"><%= t("messaging.new") %></h1>
+  <p><%= t("messaging.privacy") %></p>
+  <%= form_with scope: :conversation, url: conversations_path, class: "space-y-4" do |form| %>
+    <div>
+      <%= form.label :scope_kind, t("messaging.context") %>
+      <%= form.select :scope_kind, %w[direct support shop group].map { |kind| [t("messaging.scopes.#{kind}"), kind] }, { selected: @conversation.scope_kind }, class: "block min-h-11 w-full rounded-xl border p-3" %>
+    </div>
+    <div>
+      <%= form.label :subject, t("messaging.subject") %>
+      <%= form.text_field :subject, required: true, maxlength: CommunicationLimits.subject_length, class: "block min-h-11 w-full rounded-xl border p-3" %>
+    </div>
+    <div>
+      <%= form.label :recipient_email, t("messaging.recipient") %>
+      <%= form.email_field :recipient_email, class: "block min-h-11 w-full rounded-xl border p-3" %>
+    </div>
+    <%= form.hidden_field :group_id, value: params[:group_id] %>
+    <%= form.hidden_field :shop_id, value: params[:shop_id] %>
+    <%= form.submit t("messaging.start"), class: "min-h-11 rounded-full bg-emerald-900 px-5 py-2 text-white" %>
+  <% end %>
+</section>

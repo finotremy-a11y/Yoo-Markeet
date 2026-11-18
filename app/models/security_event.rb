@@ -23,4 +23,11 @@ class SecurityEvent < ApplicationRecord
   validates :event_type, inclusion: { in: EVENT_TYPES }
   validates :recorded_by, presence: true, length: { maximum: 100 }
   validates :occurred_at, presence: true
+  after_create :record_personal_notification
+
+  private
+    def record_personal_notification
+      user = User.find_by(id: subject_user_id)
+      PersonalNotification.record!(user:, kind: "security", source_key: "security_event:#{id}") if user
+    end
 end

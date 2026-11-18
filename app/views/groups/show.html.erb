@@ -2,6 +2,7 @@
   <article class="rounded-3xl bg-white p-6 shadow-sm sm:p-8">
     <h1 class="font-serif text-3xl font-semibold text-emerald-950"><%= @group.name %></h1>
     <p class="mt-2 text-slate-700"><%= t("groups.statuses.#{@group.status}") %></p>
+    <%= link_to t("messaging.title"), new_conversation_path(scope_kind: "group", group_id: @group.id), class: "inline-flex min-h-11 items-center underline" %>
     <%= link_to t("group_order_context.deliveries"), group_group_deliveries_path(@group), class: "inline-flex min-h-11 items-center underline" %>
     <% if @membership %>
       <%= link_to t("group_order_context.offers"), group_weekly_offers_path(@group), class: "inline-flex min-h-11 items-center underline" %>

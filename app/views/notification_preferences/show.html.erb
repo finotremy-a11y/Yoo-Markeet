@@ -1,0 +1,26 @@
+<% content_for :title, t("notification_preferences.title") %>
+<section class="mx-auto w-full max-w-3xl space-y-6 rounded-3xl bg-white p-6 shadow-sm sm:p-8">
+  <h1 class="font-serif text-3xl font-semibold text-emerald-950"><%= t("notification_preferences.title") %></h1>
+  <p class="text-slate-700"><%= t("notification_preferences.essential") %></p>
+  <p class="text-slate-700"><%= t("notification_preferences.promotions_notice") %></p>
+  <p class="text-slate-700"><%= t("notification_preferences.sms_unavailable") %></p>
+  <%= link_to t("phone_contacts.title"), phone_contact_path, class: "inline-flex min-h-11 items-center underline" %>
+  <% @preferences.each do |preference| %>
+    <%= form_with url: notification_preferences_path, scope: :notification_preference, method: :patch, class: "flex flex-wrap items-center justify-between gap-3 border-t border-slate-200 pt-4" do |form| %>
+      <%= form.hidden_field :category, value: preference[:category] %>
+      <%= form.hidden_field :channel, value: preference[:channel] %>
+      <div>
+        <p class="font-semibold"><%= t("notification_preferences.categories.#{preference[:category]}") %> — <%= t("notification_preferences.channels.#{preference[:channel]}") %></p>
+        <p class="text-sm text-slate-600"><%= t(preference[:enabled] ? "notification_preferences.enabled" : "notification_preferences.disabled") %></p>
+      </div>
+      <% unless preference[:channel] == "sms" %>
+        <%= form.hidden_field :enabled, value: preference[:enabled] ? "0" : "1" %>
+        <%= form.submit t(preference[:enabled] ? "notification_preferences.disable" : "notification_preferences.enable"),
+          "aria-label": t(preference[:enabled] ? "notification_preferences.disable_label" : "notification_preferences.enable_label",
+            category: t("notification_preferences.categories.#{preference[:category]}"),
+            channel: t("notification_preferences.channels.#{preference[:channel]}")),
+          class: "min-h-11 rounded-full bg-emerald-900 px-5 py-2 font-semibold text-white hover:bg-emerald-800" %>
+      <% end %>
+    <% end %>
+  <% end %>
+</section>

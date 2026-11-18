@@ -1,3 +1,32 @@
+# == Schema Information
+#
+# Table name: weekly_offers
+#
+#  id              :bigint           not null, primary key
+#  body            :text             not null
+#  orders_close_at :datetime         not null
+#  published_at    :datetime
+#  revision        :integer          default(0), not null
+#  status          :string           default("draft"), not null
+#  title           :string           not null
+#  week_starts_on  :date             not null
+#  created_at      :datetime         not null
+#  updated_at      :datetime         not null
+#  created_by_id   :bigint           not null
+#  shop_id         :bigint           not null
+#
+# Indexes
+#
+#  index_weekly_offers_on_created_by_id                          (created_by_id)
+#  index_weekly_offers_on_id_and_shop_id                         (id,shop_id) UNIQUE
+#  index_weekly_offers_on_shop_id                                (shop_id)
+#  index_weekly_offers_on_shop_id_and_status_and_week_starts_on  (shop_id,status,week_starts_on)
+#
+# Foreign Keys
+#
+#  fk_rails_...  (created_by_id => users.id)
+#  fk_rails_...  (shop_id => shops.id)
+#
 class WeeklyOffer < ApplicationRecord
   include AASM
 

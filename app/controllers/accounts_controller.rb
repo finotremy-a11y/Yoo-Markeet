@@ -16,18 +16,23 @@ class AccountsController < ApplicationController
       return render :show, status: :unprocessable_entity
     end
 
-    @user.service_email_notifications = attributes[:service_email_notifications] if attributes.key?(:service_email_notifications)
-    if attributes.key?(:promotional_emails_enabled)
-      enabled = ActiveModel::Type::Boolean.new.cast(attributes[:promotional_emails_enabled])
-      @user.promotional_consent_at = enabled ? (@user.promotional_consent_at || Time.current) : nil
-      @user.promotional_emails_enabled = enabled
-    end
+    promotional_enabled = ActiveModel::Type::Boolean.new.cast(attributes[:promotional_emails_enabled]) if attributes.key?(:promotional_emails_enabled)
     if password_change
       @user.password = attributes[:new_password]
       @user.password_confirmation = attributes[:new_password_confirmation]
     end
 
-    if @user.save
+    begin
+      User.transaction do
+        @user.save!
+        if password_change
+          ServiceNotificationEvent.record_account!(user: @user, kind: "password_changed",
+            event_key: "password_change:#{SecureRandom.uuid}")
+        end
+        if attributes.key?(:promotional_emails_enabled)
+          NotificationPreferences.update!(actor: @user, category: "promotions", channel: "email", enabled: promotional_enabled)
+        end
+      end
       if password_change
         @user.sessions.destroy_all
         cookies.delete(:session_id)
@@ -35,7 +40,13 @@ class AccountsController < ApplicationController
       else
         redirect_to account_path, notice: t("flash.accounts.updated")
       end
-    else
+    rescue NotificationPreferences::InvalidPreference
+      @user.errors.add(:promotional_emails_enabled, :invalid)
+      @webauthn_credentials = @user.webauthn_credentials.order(:created_at)
+      render :show, status: :unprocessable_entity
+    rescue ActiveRecord::RecordInvalid => error
+      raise unless error.record == @user
+
       @webauthn_credentials = @user.webauthn_credentials.order(:created_at)
       render :show, status: :unprocessable_entity
     end
@@ -65,7 +76,6 @@ class AccountsController < ApplicationController
   private
     def account_params
       params.require(:account).permit(
-        :service_email_notifications,
         :promotional_emails_enabled,
         :current_password,
         :new_password,

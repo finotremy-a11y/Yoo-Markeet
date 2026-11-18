@@ -1,3 +1,34 @@
+# == Schema Information
+#
+# Table name: group_delivery_responses
+#
+#  id                          :bigint           not null, primary key
+#  decision                    :string           default("pending"), not null
+#  responded_at                :datetime
+#  source_fulfillment_revision :integer          not null
+#  created_at                  :datetime         not null
+#  updated_at                  :datetime         not null
+#  buyer_id                    :bigint
+#  group_delivery_id           :bigint           not null
+#  group_delivery_proposal_id  :bigint           not null
+#  order_id                    :bigint
+#  shop_id                     :bigint           not null
+#
+# Indexes
+#
+#  group_delivery_responses_one_order                   (group_delivery_proposal_id,order_id) UNIQUE
+#  index_group_delivery_responses_on_buyer_id           (buyer_id)
+#  index_group_delivery_responses_on_group_delivery_id  (group_delivery_id)
+#  index_group_delivery_responses_on_order_id           (order_id)
+#  index_group_delivery_responses_on_shop_id            (shop_id)
+#
+# Foreign Keys
+#
+#  fk_rails_...                      (buyer_id => users.id) ON DELETE => nullify
+#  fk_rails_...                      (shop_id => shops.id)
+#  group_delivery_response_order     ([order_id, shop_id, group_delivery_id] => orders[id, shop_id, group_delivery_id])
+#  group_delivery_response_proposal  ([group_delivery_proposal_id, shop_id, group_delivery_id] => group_delivery_proposals[id, shop_id, group_delivery_id])
+#
 class GroupDeliveryResponse < ApplicationRecord
   acts_as_tenant :shop
   belongs_to :group_delivery

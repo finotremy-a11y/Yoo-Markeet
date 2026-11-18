@@ -1,0 +1,41 @@
+<% content_for :title, t("communications.preview") %>
+<section class="mx-auto w-full max-w-3xl space-y-5 rounded-3xl bg-white p-5 shadow-sm sm:p-8">
+  <h1 class="font-serif text-3xl font-semibold"><%= t("communications.preview") %></h1>
+  <article class="break-words rounded-2xl border p-4">
+    <h2 class="text-xl font-semibold"><%= @communication.subject %></h2>
+    <p class="mt-3 whitespace-pre-line"><%= @communication.body %></p>
+  </article>
+  <% if @target_names.present? %>
+    <div>
+      <h2 class="font-semibold"><%= t("communications.groups") %></h2>
+      <ul class="list-inside list-disc"><% @target_names.each do |name| %><li><%= name %></li><% end %></ul>
+    </div>
+  <% end %>
+  <% if @target_audience.present? %>
+    <div class="rounded-2xl border p-4">
+      <h2 class="font-semibold"><%= t("communications.platform_audience") %></h2>
+      <p><%= @target_audience %></p>
+      <p class="mt-1 text-sm text-slate-600"><%= t("communications.platform_audience_count", count: @candidate_count) %></p>
+    </div>
+  <% end %>
+  <% if @publication_group_count.positive? %>
+    <p><%= t("communications.publication_count", groups: @publication_group_count, members: @publication_member_count) %></p>
+    <p class="text-sm text-slate-600"><%= t("communications.publication_notice") %></p>
+  <% end %>
+  <h2 class="font-semibold"><%= t("communications.optional_alerts") %></h2>
+  <p><%= t("communications.preview_count", count: @recipient_count) %></p>
+  <ul class="list-inside list-disc">
+    <% %w[app email].each do |channel| %>
+      <li><%= t("communications.channel_count_details", channel: t("notification_preferences.channels.#{channel}"),
+        count: @counts.fetch(channel, 0), total: @candidate_count,
+        excluded: @candidate_count - @counts.fetch(channel, 0)) %></li>
+    <% end %>
+  </ul>
+  <p class="text-sm text-slate-600"><%= t("communications.preview_privacy") %></p>
+  <%= form_with url: confirm_communication_path(@communication), method: :post do |form| %>
+    <%= form.hidden_field :token, value: @token %>
+    <%= form.button t("communications.confirm"), class: "min-h-11 w-full whitespace-normal rounded-full bg-emerald-900 px-5 py-2 font-semibold text-white",
+      data: { turbo_submits_with: t("communications.confirming") } %>
+  <% end %>
+  <%= link_to t("communications.edit"), edit_communication_path(@communication), class: "inline-flex min-h-11 items-center underline" %>
+</section>

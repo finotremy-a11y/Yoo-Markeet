@@ -26,6 +26,15 @@ class PasswordsControllerTest < ActionDispatch::IntegrationTest
     assert_notice "e-mail de réinitialisation a été envoyé"
   end
 
+  test "legacy settings never disable reset email or its private app projection" do
+    @user.update!(service_email_notifications: false)
+    assert_enqueued_email_with PasswordsMailer, :reset, args: [ @user ] do
+      post passwords_path, params: { email_address: @user.email_address }
+    end
+    event = ServiceNotificationEvent.find_by!(user: @user, kind: "password_reset_requested")
+    assert PersonalNotification.exists?(user: @user, kind: "security", service_notification_event: event)
+  end
+
   test "unverified account receives the same response but no reset email" do
     unverified = User.create!(email_address: "unverified-reset@example.com", password: "password", password_confirmation: "password")
 
@@ -72,6 +81,9 @@ class PasswordsControllerTest < ActionDispatch::IntegrationTest
     follow_redirect!
     assert_notice "mot de passe a été réinitialisé"
     assert_empty @user.sessions
+    event = ServiceNotificationEvent.find_by!(user: @user, kind: "password_changed")
+    assert PersonalNotification.exists?(user: @user, kind: "security", service_notification_event: event)
+    assert_enqueued_with(job: ServiceNotificationEmailJob, args: [ event.id ])
     put password_path(token), params: { password: "new", password_confirmation: "new" }
     assert_redirected_to new_password_path
   end

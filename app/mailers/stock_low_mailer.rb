@@ -1,4 +1,6 @@
 class StockLowMailer < ApplicationMailer
+  include FilteredMailPayload
+
   def low_stock(shop_id, inventory_id)
     ActsAsTenant.without_tenant do
       shop = Shop.includes(:user).find(shop_id)

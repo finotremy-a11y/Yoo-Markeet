@@ -1,0 +1,15 @@
+<% content_for :title, t("communications.title") %>
+<section class="mx-auto w-full max-w-4xl space-y-5 rounded-3xl bg-white p-5 shadow-sm sm:p-8">
+  <h1 class="font-serif text-3xl font-semibold"><%= t("communications.title") %></h1>
+  <% if policy(Communication.new(scope_kind: Current.user.platform_admin? ? "platform" : "shop")).create? %>
+    <%= link_to t("communications.new"), new_communication_path, class: "inline-flex min-h-11 items-center rounded-full bg-emerald-900 px-5 py-2 font-semibold text-white" %>
+  <% end %>
+  <% @communications.each do |communication| %>
+    <article class="break-words rounded-2xl border p-4">
+      <%= link_to communication.subject, communication_path(communication), class: "inline-flex min-h-11 items-center font-semibold underline" %>
+      <p class="text-sm text-slate-600"><%= t("communications.categories.#{communication.category}") %> · <%= l(communication.created_at.in_time_zone("Paris"), format: :short) %></p>
+    </article>
+  <% end %>
+  <% if @communications.empty? %><p><%= t("communications.empty") %></p><% end %>
+  <% if @pagy.pages > 1 %><nav aria-label="<%= t('communications.pages') %>"><%== @pagy.series_nav %></nav><% end %>
+</section>

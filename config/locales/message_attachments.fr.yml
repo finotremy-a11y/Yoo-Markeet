@@ -1,0 +1,7 @@
+fr:
+  message_attachments:
+    failure:
+      subject: Une pièce jointe n’a pas pu être envoyée
+      body: Une pièce jointe n’a pas pu être vérifiée. Ouvrez la conversation pour confirmer explicitement l’envoi du texte seul.
+      notice: Une pièce jointe n’a pas pu être vérifiée. Aucun message n’a été envoyé. Confirmez l’envoi du texte seul ou recommencez.
+      confirm_text_only: Confirmer l’envoi du texte seul
