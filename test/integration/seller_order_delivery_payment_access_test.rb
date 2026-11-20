@@ -1,0 +1,294 @@
+require "test_helper"
+
+class SellerOrderDeliveryPaymentAccessTest < ActionDispatch::IntegrationTest
+  setup do
+    @previous_checkout_enabled = Rails.configuration.x.order_checkout_enabled
+    Rails.configuration.x.order_checkout_enabled = true
+    @owner = verified_user("order-access-owner@example.com")
+    @shop = create_shop(@owner, "Ferme commandes")
+    @buyer = verified_user("order-access-buyer@example.com")
+    @delivery_buyer = verified_user("order-access-delivery-buyer@example.com")
+    @staff = verified_user("order-access-staff@example.com")
+    @other_owner = verified_user("order-access-other-owner@example.com")
+    @other_shop = create_shop(@other_owner, "Autre ferme")
+    @other_buyer = verified_user("order-access-other-buyer@example.com")
+
+    Current.session = @owner.sessions.create!
+    @product, @pickup_slot, @delivery_slot = ActsAsTenant.with_tenant(@shop) do
+      product = Product.create!(name: "Pommes", unit_code: "piece", minimum_quantity: 1, quantity_step: 1, published: true)
+      ProductPricing.replace_rules!(product:, actor: @owner, values: { "base" => "2.00" })
+      ProductInventory.adjust!(product:, quantity: 20, movement_type: "receipt", reason: "Réception", actor: @owner)
+      pickup = create_slot(mode: "pickup", name: "Retrait")
+      delivery = create_slot(mode: "delivery", name: "Tournée")
+      [ product, pickup, delivery ]
+    end
+    @order = submit_order(@shop, @buyer, @product, @pickup_slot)
+    @delivery_order = submit_order(@shop, @delivery_buyer, @product, @delivery_slot)
+    @other_order = create_other_order
+    prepare_delivery_order
+    Current.reset
+  end
+
+  teardown do
+    Rails.configuration.x.order_checkout_enabled = @previous_checkout_enabled
+    Current.reset
+  end
+
+  test "orders permission alone reads and accepts orders but cannot change delivery or payment" do
+    add_staff(@staff, %w[orders])
+    Current.session = @staff.sessions.create!
+    ActsAsTenant.with_tenant(@shop) do
+      assert_raises(Pundit::NotAuthorizedError) do
+        OrderWorkflow.call(order_id: @order.id, actor: @staff, action: "mark_paid", idempotency_key: "direct-paid")
+      end
+    end
+    Current.reset
+    sign_in_as(@staff)
+
+    get seller_orders_path
+    assert_response :success
+    assert_includes response.body, seller_order_path(@order)
+    assert_not_includes response.body, seller_order_path(@other_order)
+    get seller_order_path(@order)
+    assert_response :success
+    assert_not_includes response.body, I18n.t("orders.payment")
+    assert_select "button", text: I18n.t("orders.workflow.mark_paid"), count: 0
+
+    summary = @order.summary
+    post seller_order_events_path(@order), params: { order_event: {
+      action: "accept", idempotency_key: "orders-staff-accept",
+      fulfillment_at: Time.iso8601(summary.fetch("slot").fetch("starts_at")).in_time_zone("Paris")
+        .strftime("%Y-%m-%dT%H:%M:%S.%6N")
+    } }
+    assert_redirected_to seller_order_path(@order)
+    assert_equal "accepted", @order.reload.status
+
+    post seller_order_events_path(@delivery_order), params: { order_event: { action: "dispatch", idempotency_key: "orders-staff-dispatch" } }
+    assert_response :not_found
+    post seller_order_events_path(@order), params: { order_event: { action: "mark_paid", idempotency_key: "orders-staff-paid" } }
+    assert_response :not_found
+    assert_equal "pending", @order.reload.payment_status
+  end
+
+  test "deliveries permission alone manages delivery actions but not orders or payments" do
+    add_staff(@staff, %w[deliveries])
+    sign_in_as(@staff)
+
+    get seller_fulfillment_points_path
+    assert_response :success
+    get seller_orders_path
+    assert_response :not_found
+
+    post seller_order_events_path(@delivery_order), params: { order_event: { action: "dispatch", idempotency_key: "delivery-staff-dispatch" } }
+    assert_redirected_to seller_order_path(@delivery_order)
+    assert_equal "in_delivery", @delivery_order.reload.status
+    post seller_order_events_path(@delivery_order), params: { order_event: { action: "deliver", idempotency_key: "delivery-staff-deliver" } }
+    assert_redirected_to seller_order_path(@delivery_order)
+    assert_equal "delivered", @delivery_order.reload.status
+
+    note = ActsAsTenant.with_tenant(@shop) do
+      event = @delivery_order.order_events.find_by!(action: "deliver")
+      items = @delivery_order.order_items.order(:id).map do |item|
+        item.attributes.slice("product_name", "unit_code", "unit_price_cents", "line_total_cents")
+          .merge("quantity" => item.quantity.to_s("F"))
+      end
+      DeliveryNote.create!(shop: @shop, order: @delivery_order, order_event: event,
+        delivered_at: event.created_at, snapshot: { "items" => items, "fee_cents" => @delivery_order.fee_cents,
+          "total_cents" => @delivery_order.total_cents })
+    end
+    get delivery_note_path(note)
+    assert_response :success
+    assert_includes response.body, "Pommes"
+    assert_select "a[href=?]", seller_order_path(@delivery_order), count: 0
+    assert_select "a[href=?]", order_path(@delivery_order), count: 0
+
+    post seller_order_events_path(@order), params: { order_event: { action: "accept", idempotency_key: "delivery-staff-accept" } }
+    assert_response :not_found
+    post seller_order_events_path(@order), params: { order_event: { action: "mark_paid", idempotency_key: "delivery-staff-paid" } }
+    assert_response :not_found
+    assert_equal "submitted", @order.reload.status
+    assert_equal "pending", @order.reload.payment_status
+  end
+
+  test "payments permission alone marks and corrects status with an immutable audit" do
+    add_staff(@staff, %w[payments])
+    Current.session = @staff.sessions.create!
+    ActsAsTenant.with_tenant(@shop) do
+      assert_raises(Pundit::NotAuthorizedError) do
+        summary = @order.summary
+        fulfillment = { "point" => summary.fetch("point"), "slot_id" => summary.fetch("slot_id"), "slot" => summary.fetch("slot") }
+        OrderWorkflow.call(order_id: @order.id, actor: @staff, action: "accept", idempotency_key: "direct-accept",
+          final_fulfillment: fulfillment, final_fulfillment_at: summary.fetch("slot").fetch("starts_at"))
+      end
+    end
+    Current.reset
+    sign_in_as(@staff)
+
+    get seller_orders_path
+    assert_response :not_found
+    get seller_order_path(@order)
+    assert_response :not_found
+    post seller_order_events_path(@order), params: { order_event: { action: "accept", idempotency_key: "payment-staff-accept" } }
+    assert_response :not_found
+
+    post seller_order_events_path(@order), params: { order_event: { action: "mark_paid", idempotency_key: "payment-staff-paid" } }
+    assert_redirected_to seller_order_path(@order)
+    assert_equal "paid", @order.reload.payment_status
+    payment_record = ActsAsTenant.with_tenant(@shop) { OrderPaymentRecord.where(order: @order).sole }
+    assert_equal [ @staff.id, "pending", "paid", nil ],
+      payment_record.attributes.values_at("actor_id", "from_payment_status", "to_payment_status", "reason")
+
+    post seller_order_events_path(@order), params: { order_event: { action: "correct_payment", idempotency_key: "payment-staff-correction" } }
+    assert_redirected_to seller_order_path(@order)
+    assert_equal "paid", @order.reload.payment_status
+    post seller_order_events_path(@order), params: { order_event: {
+      action: "correct_payment", idempotency_key: "payment-staff-correction", reason: "Erreur de saisie"
+    } }
+    assert_redirected_to seller_order_path(@order)
+    assert_equal "pending", @order.reload.payment_status
+    correction = ActsAsTenant.with_tenant(@shop) { OrderPaymentRecord.where(order: @order).order(:id).last }
+    assert_equal [ @staff.id, "paid", "pending", "Erreur de saisie" ],
+      correction.attributes.values_at("actor_id", "from_payment_status", "to_payment_status", "reason")
+    assert_raises(ActiveRecord::RecordNotSaved) { correction.update!(reason: "Modification") }
+  end
+
+  test "an unrelated permission and unmapped actions fail closed without writes" do
+    add_staff(@staff, %w[catalog])
+    sign_in_as(@staff)
+
+    [ "refuse", "mark_paid", "report_fulfillment_incident", "unknown" ].each do |action|
+      post seller_order_events_path(@order), params: { order_event: { action:, idempotency_key: SecureRandom.uuid } }
+      assert_response :not_found, action
+    end
+    assert_equal "submitted", @order.reload.status
+    assert_equal "pending", @order.reload.payment_status
+    assert_empty ActsAsTenant.with_tenant(@shop) { @order.order_events.where.not(action: "submit") }
+  end
+
+  test "a right revoked after the form was opened is rejected before the event is written" do
+    membership = add_staff(@staff, %w[orders payments])
+    sign_in_as(@staff)
+    get seller_order_path(@order)
+    assert_response :success
+
+    with_session(@owner) do
+      ShopStaffWorkflow.new(actor: @owner, shop: @shop).update_permissions!(membership.id, %w[orders])
+    end
+    post seller_order_events_path(@order), params: { order_event: { action: "mark_paid", idempotency_key: "revoked-payment" } }
+    assert_response :not_found
+    assert_equal "pending", @order.reload.payment_status
+
+    with_session(@owner) do
+      ShopStaffWorkflow.new(actor: @owner, shop: @shop).revoke!(membership.id)
+    end
+    post seller_order_events_path(@order), params: { order_event: {
+      action: "accept", idempotency_key: "revoked-orders", fulfillment_at: @order.summary.fetch("slot").fetch("starts_at")
+    } }
+    assert_response :not_found
+    assert_equal "submitted", @order.reload.status
+    assert_empty ActsAsTenant.with_tenant(@shop) { @order.order_events.where.not(action: "submit") }
+  end
+
+  test "seller owner keeps all order, delivery and payment actions" do
+    sign_in_as(@owner)
+    get seller_order_path(@order)
+    assert_response :success
+    assert_includes response.body, I18n.t("orders.payment")
+    assert_select "button", text: I18n.t("orders.workflow.mark_paid"), count: 1
+
+    post seller_order_events_path(@order), params: { order_event: { action: "mark_paid", idempotency_key: "owner-paid" } }
+    assert_redirected_to seller_order_path(@order)
+    assert_equal "paid", @order.reload.payment_status
+  end
+
+  test "access stays within the staff shop even when the member owns another shop" do
+    membership = add_staff(@staff, %w[orders payments])
+    own_shop = create_shop(@staff, "Boutique propre du collaborateur")
+    assert membership
+    sign_in_as(@staff)
+
+    get seller_orders_path
+    assert_response :success
+    assert_not_includes response.body, seller_order_path(@order)
+    get seller_order_path(@order)
+    assert_response :not_found
+    post seller_order_events_path(@order), params: { order_event: { action: "mark_paid", idempotency_key: "other-shop" } }
+    assert_response :not_found
+    assert_equal "pending", @order.reload.payment_status
+    assert_equal own_shop.id, Shop.find_by!(user_id: @staff.id).id
+  end
+
+  private
+    def create_shop(user, name)
+      application = SellerApplication.create!(user:, status: "accepted")
+      user.update!(seller: true)
+      Shop.create!(user:, seller_application: application, name:)
+    end
+
+    def create_slot(mode:, name:)
+      point = FulfillmentPoint.create!(name:, mode:, location: "Adresse test", fee_cents: 0)
+      point.fulfillment_slots.create!(shop: @shop, starts_at: 3.days.from_now.beginning_of_hour,
+        ends_at: 3.days.from_now.beginning_of_hour + 1.hour, closes_at: 2.days.from_now, capacity: 10)
+    end
+
+    def submit_order(shop, buyer, product, slot)
+      Current.session = buyer.sessions.create!
+      ActsAsTenant.with_tenant(shop) do
+        cart = Cart.create!(user: buyer)
+        cart.cart_items.create!(product:, quantity: 1)
+        preview = OrderSubmission.prepare!(actor: buyer, cart_id: cart.id, slot_id: slot.id)
+        OrderSubmission.call(actor: buyer, accepted_token: preview.fetch(:token))
+      end
+    end
+
+    def create_other_order
+      Current.session = @other_owner.sessions.create!
+      product, slot = ActsAsTenant.with_tenant(@other_shop) do
+        product = Product.create!(name: "Miel", unit_code: "piece", minimum_quantity: 1, quantity_step: 1, published: true)
+        ProductPricing.replace_rules!(product:, actor: @other_owner, values: { "base" => "3.00" })
+        ProductInventory.adjust!(product:, quantity: 10, movement_type: "receipt", reason: "Réception", actor: @other_owner)
+        [ product, create_other_slot ]
+      end
+      submit_order(@other_shop, @other_buyer, product, slot)
+    end
+
+    def create_other_slot
+      point = FulfillmentPoint.create!(name: "Autre point", mode: "pickup", location: "Autre adresse")
+      point.fulfillment_slots.create!(shop: @other_shop, starts_at: 3.days.from_now.beginning_of_hour,
+        ends_at: 3.days.from_now.beginning_of_hour + 1.hour, closes_at: 2.days.from_now, capacity: 10)
+    end
+
+    def prepare_delivery_order
+      Current.session = @owner.sessions.create!
+      ActsAsTenant.with_tenant(@shop) do
+        summary = @delivery_order.summary
+        fulfillment = { "point" => summary.fetch("point"), "slot_id" => summary.fetch("slot_id"), "slot" => summary.fetch("slot") }
+        OrderWorkflow.call(order_id: @delivery_order.id, actor: @owner, action: "accept",
+          idempotency_key: "owner-accept-delivery", final_fulfillment: fulfillment,
+          final_fulfillment_at: summary.fetch("slot").fetch("starts_at"))
+        OrderWorkflow.call(order_id: @delivery_order.id, actor: @owner, action: "prepare", idempotency_key: "owner-prepare-delivery")
+      end
+    end
+
+    def verified_user(email)
+      User.create!(email_address: email, password: "password-long-enough", email_verified_at: Time.current)
+    end
+
+    def with_session(user)
+      previous = Current.session
+      Current.session = user.sessions.create!
+      yield
+    ensure
+      Current.session = previous
+    end
+
+    def add_staff(user, permissions)
+      invitation = with_session(@owner) do
+        ShopStaffWorkflow.new(actor: @owner, shop: @shop).invite!(email: user.email_address, permissions:)
+      end
+      token = ActionMailer::Base.deliveries.last.body.to_s[/token=([\w-]+)/, 1]
+      assert invitation && token
+      with_session(user) { ShopStaffWorkflow.accept!(actor: user, token:) }
+      ActsAsTenant.without_tenant { ShopStaffMembership.find_by!(shop: @shop, user:) }
+    end
+end

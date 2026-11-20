@@ -371,6 +371,14 @@ fr:
     record_movement: Enregistrer le mouvement
     resolve_unit_first: Définissez une unité de vente contrôlée avant de gérer le stock.
     history: Historique des mouvements
+    index_title: Stocks
+    index_intro: Niveaux de stock, seuils d’alerte et mouvements de vos produits.
+    available: "Disponible : %{quantity}"
+    not_tracked: Stock non suivi
+    manage: Gérer le stock
+    manage_product: Gérer le stock de %{name}
+    back: Retour aux stocks
+    empty: Aucun produit.
     movements:
       receipt: Entrée
       correction: Correction

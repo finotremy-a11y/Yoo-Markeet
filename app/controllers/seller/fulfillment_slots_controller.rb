@@ -1,6 +1,6 @@
 module Seller
-  class FulfillmentSlotsController < ApplicationController
-    around_action :with_shop
+  class FulfillmentSlotsController < BaseController
+    around_action :with_locked_seller_shop
     around_action :with_fulfillment_time_zone
 
     def create
@@ -35,14 +35,6 @@ module Seller
     end
 
     private
-      def with_shop(&block)
-        @shop = Current.user.shop || raise(ActiveRecord::RecordNotFound)
-        @shop.with_lock do
-          authorize @shop, :update?
-          ActsAsTenant.with_tenant(@shop, &block)
-        end
-      end
-
       def slot_params
         params.require(:fulfillment_slot).permit(:starts_at, :ends_at, :closes_at, :capacity, :active)
       end

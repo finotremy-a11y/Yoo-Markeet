@@ -49,7 +49,7 @@
 class User < ApplicationRecord
   # Actions réservées aux adresses vérifiées. Les futurs parcours (commande, administration de groupe,
   # invitations) doivent passer par may_perform? plutôt que de tester l'adresse eux-mêmes.
-  VERIFICATION_REQUIRED_ACTIONS = %i[order apply_as_seller administer_group accept_invitation].freeze
+  VERIFICATION_REQUIRED_ACTIONS = %i[order apply_as_seller administer_group accept_invitation manage_staff].freeze
 
   has_secure_password reset_token: { expires_in: 24.hours }
 
@@ -57,6 +57,8 @@ class User < ApplicationRecord
   has_many :account_email_deliveries, dependent: :delete_all
   has_many :webauthn_credentials, dependent: :destroy
   has_many :mfa_recovery_codes, dependent: :destroy
+  has_many :sms_attempts, dependent: :restrict_with_exception
+  has_many :sms_budget_reservations, dependent: :restrict_with_exception
   has_one :seller_application
   has_one :shop
   belongs_to :moderation_decision, class_name: "CommunicationModerationEvent", optional: true

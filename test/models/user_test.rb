@@ -103,7 +103,7 @@ class UserTest < ActiveSupport::TestCase
   test "the four actions reserved to verified addresses are blocked until verification" do
     user = User.create!(email_address: "gated@example.com", password: "password", password_confirmation: "password")
 
-    assert_equal %i[order apply_as_seller administer_group accept_invitation], User::VERIFICATION_REQUIRED_ACTIONS
+    assert_equal %i[order apply_as_seller administer_group accept_invitation manage_staff], User::VERIFICATION_REQUIRED_ACTIONS
     User::VERIFICATION_REQUIRED_ACTIONS.each do |action|
       assert_not user.may_perform?(action), "#{action} must be blocked before verification"
     end

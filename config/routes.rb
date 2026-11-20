@@ -1,4 +1,7 @@
 Rails.application.routes.draw do
+  if Rails.env.test?
+    post "/twilio/sms/status", to: "twilio_sms_callbacks#create", as: :twilio_sms_status_callback
+  end
   resource :session
   resource :registration, only: %i[new create]
   resource :account, only: %i[show update destroy]
@@ -34,6 +37,8 @@ Rails.application.routes.draw do
   resources :group_requests, only: %i[index new create]
   get "group-invitations", to: "group_invitations#show", as: :show_group_invitation
   post "group-invitations/accept", to: "group_invitations#accept", as: :accept_group_invitation
+  get "staff-invitations", to: "shop_staff_invitations#show", as: :show_shop_staff_invitation
+  post "staff-invitations/accept", to: "shop_staff_invitations#accept", as: :accept_shop_staff_invitation
   resources :invoice_drafts, only: %i[index show] do
     resources :versions, only: :show, controller: :invoice_draft_versions
   end
@@ -131,6 +136,9 @@ Rails.application.routes.draw do
     resources :seller_document_requirements, only: %i[index create update]
   end
   namespace :seller do
+    resources :staff_members, only: %i[index edit update destroy]
+    resources :staff_invitations, only: %i[create destroy]
+    resources :staff_events, only: :index
     resources :weekly_offers, only: %i[index show new create edit update] do
       resource :conversation_share, only: :new, controller: :weekly_offer_conversation_shares do
         post :preview
@@ -163,6 +171,7 @@ Rails.application.routes.draw do
     resources :shop_media, only: %i[create show destroy], path: "media"
     resources :posts, only: %i[index create]
     resource :product_import, only: :create, controller: :product_imports
+    resources :product_inventories, only: :index, path: "stock"
     resources :moderation_reviews, only: %i[index show] do
       post :provide_information, on: :member
       resources :review_attachments, only: :create
@@ -170,7 +179,7 @@ Rails.application.routes.draw do
     resources :products, only: %i[index new create edit update] do
       resource :moderation_review, only: :create, controller: :moderation_reviews
       resources :stock_movements, only: :create, controller: :stock_movements
-      resource :inventory, only: :update, controller: :product_inventories
+      resource :inventory, only: %i[show update], controller: :product_inventories
       member do
         post :publish
         post :unpublish

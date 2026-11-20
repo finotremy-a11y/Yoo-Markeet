@@ -1,6 +1,6 @@
 module Seller
-  class ProductImportsController < ApplicationController
-    around_action :with_shop
+  class ProductImportsController < BaseController
+    around_action :with_locked_seller_shop
     rate_limit to: 5, within: 1.hour, only: :create, with: -> { redirect_to seller_products_path, alert: t("flash.products.import_rate_limited") }
 
     def create
@@ -16,12 +16,5 @@ module Seller
     end
 
     private
-      def with_shop(&block)
-        @shop = Current.user.shop || raise(ActiveRecord::RecordNotFound)
-        @shop.with_lock do
-          authorize @shop, :update?
-          ActsAsTenant.with_tenant(@shop, &block)
-        end
-      end
   end
 end

@@ -1,6 +1,6 @@
 module Seller
-  class ModerationReviewsController < ApplicationController
-    around_action :with_shop
+  class ModerationReviewsController < BaseController
+    around_action :with_locked_seller_shop
     rate_limit to: 10, within: 1.hour, only: %i[create provide_information], with: -> { redirect_to seller_moderation_reviews_path, alert: t("flash.rate_limited") }
 
     def index
@@ -35,12 +35,5 @@ module Seller
     end
 
     private
-      def with_shop(&block)
-        @shop = Current.user.shop || raise(ActiveRecord::RecordNotFound)
-        @shop.with_lock do
-          authorize @shop, :update?
-          ActsAsTenant.with_tenant(@shop, &block)
-        end
-      end
   end
 end

@@ -357,6 +357,45 @@ class RetentionPurgeJobTest < ActiveJob::TestCase
     assert_not RetentionPurgeLog.exists?(old_log.id)
   end
 
+  test "collaborator invitations are deleted 30 days after expiry and leave only an expiry event" do
+    shop = staff_shop
+    expired, accepted, recent = ActsAsTenant.with_tenant(shop) do
+      [
+        staff_invitation(shop, "a@example.com", @now - 30.days),
+        staff_invitation(shop, "b@example.com", @now - 30.days, accepted_at: @now - 36.days),
+        staff_invitation(shop, "c@example.com", @now - 30.days + 1.second)
+      ]
+    end
+
+    RetentionPurgeJob.perform_now(at: @now)
+    RetentionPurgeJob.perform_now(at: @now)
+
+    ActsAsTenant.with_tenant(shop) do
+      assert_not ShopStaffInvitation.exists?(expired.id)
+      assert_not ShopStaffInvitation.exists?(accepted.id)
+      assert ShopStaffInvitation.exists?(recent.id)
+      event = ShopStaffEvent.sole
+      assert_equal [ "invitation_expired", nil, expired.invitation_reference ], [ event.action, event.actor_id, event.invitation_reference ]
+      assert_equal expired.expires_at, event.occurred_at
+    end
+    assert_equal [ 2, 0 ], RetentionPurgeLog.where(category: "shop_staff_invitations").order(:id).pluck(:purged_count).first(2)
+  end
+
+  test "collaborator rights history is kept three years" do
+    shop = staff_shop
+    ActsAsTenant.with_tenant(shop) do
+      [ @now - 36.months, @now - 36.months + 1.second ].each do |at|
+        ShopStaffEvent.create!(actor: shop.user, action: "invited", occurred_at: at)
+      end
+    end
+
+    RetentionPurgeJob.perform_now(at: @now)
+
+    ActsAsTenant.with_tenant(shop) { assert_equal [ @now - 36.months + 1.second ], ShopStaffEvent.pluck(:occurred_at) }
+    assert_equal "active", RetentionPolicy.for("collaborator_permission_history").status
+    assert_equal 168, RetentionPolicy.for("shop_staff_invitations").duration_hours
+  end
+
   test "deferred categories are not executed" do
     RetentionPurgeJob.perform_now(at: @now)
 
@@ -364,6 +403,19 @@ class RetentionPurgeJobTest < ActiveJob::TestCase
   end
 
   private
+    def staff_shop
+      seller = users(:one)
+      application = SellerApplication.create!(user: seller, status: "accepted")
+      seller.update!(seller: true)
+      Shop.create!(user: seller, seller_application: application, name: "Ferme")
+    end
+
+    def staff_invitation(shop, email, expires_at, accepted_at: nil)
+      ShopStaffInvitation.create!(shop:, invited_by: shop.user, recipient_email: email, permissions: [],
+        token_digest: SecureRandom.hex(32), invitation_reference: SecureRandom.uuid,
+        created_at: expires_at - 7.days, expires_at:, accepted_at:)
+    end
+
     def rejected_application(user, decided_at)
       application = SellerApplication.create!(user:, status: "rejected", created_at: decided_at - 1.month)
       version = application.versions.create!

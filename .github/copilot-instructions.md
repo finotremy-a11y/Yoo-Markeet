@@ -24,7 +24,7 @@ Tu agis en tant que développeur senior Ruby on Rails 8, spécialisé en archite
 
 ## 4. Stack technique imposée
 
-- **Backend :** Ruby 4.0.9, Rails 8.1.4.1, PostgreSQL.
+- **Backend :** Ruby 4.0.10, Rails 8.1.4.1, PostgreSQL.
 - **Jobs, Cache, WebSockets :** `solid_queue`, `solid_cache`, `solid_cable`. N'introduis ni Redis ni Sidekiq.
 - **Authentification :** Authentification native Rails 8 (`Current.user`, `Current.session`, `bcrypt`). N'utilise jamais Devise.
 - **Multi-tenant :** `acts_as_tenant`.

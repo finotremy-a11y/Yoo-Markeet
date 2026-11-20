@@ -1,19 +1,23 @@
 class FulfillmentPointPolicy < ApplicationPolicy
   def create?
-    owner?
+    owner? || staff_permission?(record.shop, "deliveries")
   end
 
   def show?
-    owner?
+    create?
   end
 
   def update?
-    owner?
+    create?
   end
 
   class Scope < ApplicationPolicy::Scope
     def resolve
-      scope.joins(:shop).where(shops: { user_id: user&.id, closed_at: nil })
+      return scope.none unless user&.active?
+
+      owner_points = scope.where(shop_id: Shop.where(user_id: user.id, closed_at: nil).select(:id))
+      staff_shop = staff_shop_id("deliveries")
+      staff_shop ? owner_points.or(scope.where(shop_id: staff_shop)) : owner_points
     end
   end
 

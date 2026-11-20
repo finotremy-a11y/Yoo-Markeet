@@ -101,8 +101,9 @@ shared:
   collaborator_permission_history:
     matrix_line: 11
     duration_months: 36
-    status: deferred
-    deferred_to_block: 10
+    trigger: date of the change (shop_staff_events.occurred_at)
+    action: delete the event
+    status: active
   export_files:
     matrix_line: 13
     duration: 24 hours
@@ -111,14 +112,21 @@ shared:
   invitations:
     matrix_line: 14
     duration: 24 hours (group), 7 days (collaborator), deletion within 30 days
-    status: deferred
-    deferred_to_block: 13
+    status: handled_elsewhere
+    handled_by: group_invitations and shop_staff_invitations
   group_invitations:
     matrix_line: 14
     duration_hours: 24
     duration_days: 30
     trigger: 24 hours after issuance
     action: invalidate at 24 hours and delete within 30 days after expiry
+    status: active
+  shop_staff_invitations:
+    matrix_line: 14
+    duration_hours: 168
+    duration_days: 30
+    trigger: 7 days after issuance
+    action: invalidate at 7 days and delete within 30 days after expiry, whatever the outcome
     status: active
   product_reports:
     matrix_line: 12

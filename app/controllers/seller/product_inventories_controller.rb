@@ -1,24 +1,31 @@
 module Seller
-  class ProductInventoriesController < ApplicationController
-    around_action :with_shop
+  # Stock screens reachable with the `stock` permission alone (bloc 13): levels, thresholds and movements,
+  # never the product sheet, prices or media.
+  class ProductInventoriesController < BaseController
+    include SellerStockScreen
+
+    around_action :with_locked_seller_shop
+
+    def index
+      @pagy, @products = pagy(:offset, policy_scope(Product).includes(:inventory).order(:name, :id))
+    end
+
+    def show
+      @product = policy_scope(Product).find(params[:product_id])
+      authorize @product, :manage_stock?
+      load_stock_screen
+    end
 
     def update
       @product = policy_scope(Product).find(params[:product_id])
-      authorize @product, :update?
+      authorize @product, :manage_stock?
       ProductInventory.configure_threshold!(product: @product, threshold: inventory_params[:low_stock_threshold], actor: Current.user)
-      redirect_to edit_seller_product_path(@product), notice: t("flash.inventory.updated")
+      redirect_to stock_return_path(@product), notice: t("flash.inventory.updated")
     rescue ArgumentError, ActiveRecord::RecordInvalid
-      redirect_to edit_seller_product_path(@product), alert: t("flash.inventory.invalid")
+      redirect_to stock_return_path(@product), alert: t("flash.inventory.invalid")
     end
 
     private
-      def with_shop(&block)
-        @shop = Current.user.shop || raise(ActiveRecord::RecordNotFound)
-        @shop.with_lock do
-          authorize @shop, :update?
-          ActsAsTenant.with_tenant(@shop, &block)
-        end
-      end
 
       def inventory_params
         params.require(:product_inventory).permit(:low_stock_threshold)

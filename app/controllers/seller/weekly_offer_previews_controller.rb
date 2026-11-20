@@ -1,5 +1,5 @@
 module Seller
-  class WeeklyOfferPreviewsController < ApplicationController
+  class WeeklyOfferPreviewsController < BaseController
     around_action :with_shop
 
     def show

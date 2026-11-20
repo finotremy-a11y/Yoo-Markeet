@@ -1,0 +1,12 @@
+<fieldset class="space-y-2">
+  <legend class="font-medium"><%= t("shop_staff.permissions_legend") %></legend>
+  <%= hidden_field_tag "#{scope}[permissions][]", "", id: nil %>
+  <% ShopStaffPermission::KEYS.each do |key| %>
+    <% next unless Current.shop_access.may_invite?([ key ]) || selected.include?(key) %>
+    <div class="flex min-h-11 items-center gap-3">
+      <%= check_box_tag "#{scope}[permissions][]", key, selected.include?(key), id: "#{scope}_permission_#{key}", class: "size-5" %>
+      <%= label_tag "#{scope}_permission_#{key}", t("shop_staff.permissions.#{key}") %>
+    </div>
+  <% end %>
+  <p class="text-sm text-slate-600"><%= t("shop_staff.prerequisite_hint") %></p>
+</fieldset>

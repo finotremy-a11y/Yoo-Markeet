@@ -7,6 +7,7 @@ class OrderWorkflow
   SELLER_ACTIONS = %w[accept prepare mark_ready dispatch deliver refuse accept_cancellation deny_cancellation mark_paid correct_payment propose_price_change propose_fulfillment_change withdraw_fulfillment_change report_fulfillment_incident].freeze
   BUYER_ACTIONS = %w[request_cancellation accept_price_change deny_price_change accept_fulfillment_change deny_fulfillment_change].freeze
   REFUSAL_REASONS = %w[insufficient_stock unavailable price_catalog preparation_fulfillment other].freeze
+  SELLER_EVENT_ROUTE = "POST /seller/orders/:order_id/events(.:format)"
 
   def self.call(order_id:, actor:, action:, idempotency_key:, reason_code: nil, reason: nil, cancellation_request_id: nil,
       final_fulfillment_at: nil, final_fulfillment: nil, order_item_id: nil, new_unit_price_cents: nil, price_proposal_id: nil,
@@ -154,7 +155,10 @@ class OrderWorkflow
         raise Pundit::NotAuthorizedError unless @order.user_id == @actor.id && @actor.may_perform?(:order)
       else
         @role = "seller"
-        raise Pundit::NotAuthorizedError unless @actor.seller? && @shop.user_id == @actor.id && @shop.closed_at.nil?
+        owner = @actor.seller? && @shop.user_id == @actor.id && @shop.closed_at.nil?
+        permission = AccessRegistry.entries.fetch(SELLER_EVENT_ROUTE).action_permission_for(@action)
+        collaborator = permission && ShopAccess.staff_allows?(user: @actor, shop: @shop, permission:)
+        raise Pundit::NotAuthorizedError unless owner || collaborator
       end
     end
 

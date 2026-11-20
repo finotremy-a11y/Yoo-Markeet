@@ -15,7 +15,7 @@ class ProductModerationReviewWorkflow
       now = Time.current
       date = local_date(now)
       review = ProductModerationReview.create!(
-        shop: product.shop, product: product, product_moderation_event: suspension, seller: actor,
+        shop: product.shop, product: product, product_moderation_event: suspension, seller: product.shop.user,
         reference: SecureRandom.uuid, statement: statement.to_s.strip,
         acknowledgement_due_on: FrenchBusinessDays.add(date, 2), decision_due_on: FrenchBusinessDays.add(date, 10)
       )
@@ -173,7 +173,7 @@ class ProductModerationReviewWorkflow
     review.product.with_lock do
       review.lock!
       role == :admin ? admin!(actor, review.shop) : seller!(actor, review.shop)
-      raise Pundit::NotAuthorizedError if role == :seller && review.seller_id != actor.id
+      raise Pundit::NotAuthorizedError if role == :seller && review.seller_id != review.shop.user_id
       raise ArgumentError, "Review is closed" if review.decided? || review.superseded?
       yield review, Time.current
       review
@@ -203,10 +203,13 @@ class ProductModerationReviewWorkflow
   end
   private_class_method :tenant!
 
+  # The shop owner, or a collaborator holding `catalog` in this shop (bloc 13). The review stays addressed
+  # to the owner (`seller_id`); the events record the collaborator who acted.
   def self.seller!(actor, shop)
     actor, = current_actor!(actor)
     shop = Shop.find(shop.id)
-    unless actor.seller? && shop.user_id == actor.id && shop.closed_at.nil?
+    owner = actor.seller? && shop.user_id == actor.id && shop.closed_at.nil?
+    unless owner || ShopAccess.staff_allows?(user: actor, shop:, permission: :catalog)
       raise Pundit::NotAuthorizedError
     end
   end
@@ -242,8 +245,10 @@ class ProductModerationReviewWorkflow
     if actor&.id == review.shop.user_id
       seller!(actor, review.shop)
       raise Pundit::NotAuthorizedError unless review.seller_id == actor.id
-    else
+    elsif actor&.platform_admin?
       admin!(actor, review.shop)
+    else
+      seller!(actor, review.shop)
     end
   end
   private_class_method :authorize_read!

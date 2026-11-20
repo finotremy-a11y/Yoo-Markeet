@@ -1,7 +1,11 @@
 <section class="mx-auto w-full max-w-3xl space-y-4 rounded-3xl bg-white p-6">
   <h1 class="font-serif text-3xl"><%= t("professionals.delivery_note") %> · <%= @note.id %></h1>
   <p class="font-bold"><%= t("professionals.draft_notice") %></p>
-  <%= link_to t("orders.number", number: @note.order_id), Current.user.id == @note.shop.user_id ? seller_order_path(@note.order_id) : order_path(@note.order_id), class: "inline-flex min-h-11 items-center underline" %>
+  <% if Current.user.id == @note.shop.user_id || ShopAccess.staff_allows?(user: Current.user, shop: @note.shop, permission: "orders") %>
+    <%= link_to t("orders.number", number: @note.order_id), seller_order_path(@note.order_id), class: "inline-flex min-h-11 items-center underline" %>
+  <% elsif Current.user.id == @note.order.user_id %>
+    <%= link_to t("orders.number", number: @note.order_id), order_path(@note.order_id), class: "inline-flex min-h-11 items-center underline" %>
+  <% end %>
   <%= link_to t("invoicing.download_pdf"), delivery_note_path(@note, format: :pdf), data: { turbo: false }, class: "inline-flex min-h-11 items-center underline" %>
   <p><%= t("professionals.document_page", page: @pagy.page, pages: @pagy.pages) %></p>
   <p><%= l(@note.delivered_at.in_time_zone("Paris"), format: :short) %></p>

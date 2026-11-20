@@ -32,13 +32,15 @@
       <% end %>
       <% if @slots_pagy.pages > 1 %><nav aria-label="<%= t("pagination.label") %>"><%== @slots_pagy.series_nav %></nav><% end %>
     <% end %>
-    <p><%= t("fulfillment.incident_notice") %></p>
-    <%= form_with url: seller_order_events_path(order), class: "space-y-3" do |form| %>
-      <%= hidden_field_tag "order_event[action]", "report_fulfillment_incident" %>
-      <%= hidden_field_tag "order_event[idempotency_key]", SecureRandom.uuid %>
-      <%= label_tag "incident_message", t("fulfillment.incident_message"), class: "block" %>
-      <%= text_area_tag "order_event[reason]", nil, id: "incident_message", required: true, maxlength: 2000, class: "block w-full rounded-lg border-slate-300" %>
-      <%= form.submit t("fulfillment.contact_buyer"), class: "min-h-11 rounded-full border border-emerald-900 px-5 py-2" %>
+    <% if Current.shop_access&.owner? %>
+      <p><%= t("fulfillment.incident_notice") %></p>
+      <%= form_with url: seller_order_events_path(order), class: "space-y-3" do |form| %>
+        <%= hidden_field_tag "order_event[action]", "report_fulfillment_incident" %>
+        <%= hidden_field_tag "order_event[idempotency_key]", SecureRandom.uuid %>
+        <%= label_tag "incident_message", t("fulfillment.incident_message"), class: "block" %>
+        <%= text_area_tag "order_event[reason]", nil, id: "incident_message", required: true, maxlength: 2000, class: "block w-full rounded-lg border-slate-300" %>
+        <%= form.submit t("fulfillment.contact_buyer"), class: "min-h-11 rounded-full border border-emerald-900 px-5 py-2" %>
+      <% end %>
     <% end %>
   </section>
 <% end %>

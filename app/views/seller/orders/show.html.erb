@@ -2,5 +2,5 @@
 <%= render "shared/group_order_context", order: @order if @order.group_delivery_id %>
 <% if Rails.configuration.x.order_checkout_enabled && @order.anonymized_at.nil? && @shop.closed_at.nil? %>
   <%= render "actions", order: @order, pending_cancellation: @pending_cancellation %>
-  <%= render "fulfillment_actions", order: @order %>
+  <%= render "fulfillment_actions", order: @order if Current.shop_access&.owner? %>
 <% end %>

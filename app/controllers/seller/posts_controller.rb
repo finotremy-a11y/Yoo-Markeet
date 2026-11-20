@@ -1,5 +1,5 @@
 module Seller
-  class PostsController < ApplicationController
+  class PostsController < BaseController
     around_action :with_shop
     rate_limit to: 20, within: 1.hour, only: :create, with: -> { redirect_to seller_posts_path, alert: t("flash.rate_limited") }
 

@@ -26,15 +26,25 @@ class StockLowNotificationJob < ApplicationJob
         delivery = ServiceNotificationEvent.lock.find_by(id: event.id)
         return unless NotificationEmailAttempt.current?(delivery, attempt, status: :email_status, attempts: :email_attempts)
 
-        unless user&.personal_history_access? && user.id == shop.reload.user_id &&
+        unless user&.personal_history_access? && stock_recipient?(user, shop.reload) &&
             inventory.reload.low_stock? && user.alert_email_addresses.any?
           return delivery.update!(email_status: "suppressed")
         end
 
         NotificationEmailAttempt.deliver(delivery, status: :email_status) do
-          StockLowMailer.low_stock(shop.id, inventory.id).deliver_now
+          StockLowMailer.low_stock(shop.id, inventory.id, user.id).deliver_now
         end
       end
     end
   end
+
+  private
+    # A collaborator still needs an active membership holding `stock` when the email leaves. The shared
+    # lock waits for ShopStaffWorkflow, which changes memberships and permissions under FOR UPDATE.
+    def stock_recipient?(user, shop)
+      return true if user.id == shop.user_id
+
+      ActsAsTenant.with_tenant(shop) { ShopStaffMembership.lock("FOR SHARE").find_by(user_id: user.id, status: "active") } &&
+        ShopAccess.staff_allows?(user:, shop:, permission: :stock)
+    end
 end

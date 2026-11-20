@@ -1,6 +1,6 @@
 module Seller
-  class ReviewAttachmentsController < ApplicationController
-    around_action :with_shop
+  class ReviewAttachmentsController < BaseController
+    around_action :with_locked_seller_shop
     rate_limit to: 10, within: 1.hour, only: :create, with: -> { redirect_to seller_moderation_reviews_path, alert: t("flash.rate_limited") }
 
     def create
@@ -20,14 +20,5 @@ module Seller
     end
 
     private
-      def with_shop(&block)
-        shop = Current.user.shop || raise(ActiveRecord::RecordNotFound)
-        ActsAsTenant.with_tenant(shop) do
-          shop.with_lock do
-            authorize shop, :update?
-            block.call
-          end
-        end
-      end
   end
 end

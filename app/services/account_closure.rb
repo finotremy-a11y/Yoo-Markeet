@@ -32,6 +32,7 @@ class AccountClosure
         next
       end
 
+      ShopStaffWorkflow.revoke_for_closed_account!(user)
       former_address = user.email_address
       temporary_password = SecureRandom.base64(48)
       user.update!(

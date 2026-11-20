@@ -1,0 +1,5 @@
+<section class="mx-auto w-full max-w-3xl rounded-3xl bg-white p-6 shadow-sm sm:p-8">
+  <%= link_to t("inventory.back"), seller_product_inventories_path, class: "inline-flex min-h-11 items-center underline" %>
+  <h1 class="mt-2 font-serif text-3xl font-semibold text-emerald-950"><%= t("inventory.manage_product", name: @product.name) %></h1>
+  <%= render "inventory", product: @product, inventory: @inventory, stock_movements: @stock_movements, movement_pagy: @movement_pagy %>
+</section>

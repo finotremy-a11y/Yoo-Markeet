@@ -4,8 +4,14 @@ class GroupDeliveriesController < ApplicationController
   rate_limit to: 20, within: 3.minutes, only: :create, with: -> { redirect_to groups_path, alert: t("flash.rate_limited") }
 
   def index
-    @group = policy_scope(Group).find(params[:group_id])
-    authorize @group, :show?
+    access = ShopAccess.resolve(user: Current.user)
+    if access&.staff? && access.allows?("deliveries")
+      @group = load_staff_group(access)
+      authorize GroupDelivery.new(shop: @group.shop, group: @group), :index?, policy_class: GroupDeliveryPolicy
+    else
+      @group = policy_scope(Group).find(params[:group_id])
+      authorize @group, :show?
+    end
     ActsAsTenant.with_tenant(@group.shop) do
       @pagy, @deliveries = pagy(:offset,
         policy_scope(GroupDelivery).where(group_id: @group.id).includes(:weekly_offer, :current_version).order(id: :desc))
@@ -43,8 +49,10 @@ class GroupDeliveriesController < ApplicationController
       if policy(@delivery).withdraw?
         @pending_proposal = @delivery.group_delivery_proposals.find_by(status: "pending")
         @proposals_pagy, @proposals = pagy(:offset, @delivery.group_delivery_proposals.order(id: :desc), page_key: "proposals_page")
-        orders = policy_scope(Order, policy_scope_class: SellerOrderPolicy::Scope).where(group_delivery_id: @delivery.id)
-        @orders_pagy, @orders = pagy(:offset, orders.order(id: :desc), page_key: "orders_page")
+        if @delivery.shop.user_id == Current.user.id
+          orders = policy_scope(Order, policy_scope_class: SellerOrderPolicy::Scope).where(group_delivery_id: @delivery.id)
+          @orders_pagy, @orders = pagy(:offset, orders.order(id: :desc), page_key: "orders_page")
+        end
         @slots_pagy, @slots = pagy(:offset,
           matching_slots(@delivery.group, current_slot_id: @delivery.current_version&.fulfillment_slot_id), page_key: "slots_page")
         @proposal_key = SecureRandom.uuid
@@ -58,7 +66,18 @@ class GroupDeliveriesController < ApplicationController
     end
 
     def load_group
-      @group = policy_scope(Group).includes(:shop, :fulfillment_point).find(params[:group_id])
+      access = ShopAccess.resolve(user: Current.user)
+      if access&.staff? && access.allows?("deliveries")
+        @group = load_staff_group(access)
+      else
+        @group = policy_scope(Group).includes(:shop, :fulfillment_point).find(params[:group_id])
+      end
+    end
+
+    def load_staff_group(access)
+      ActsAsTenant.without_tenant do
+        Group.includes(:shop, :fulfillment_point).where(shop_id: access.shop.id).find(params[:group_id])
+      end
     end
 
     def load_options

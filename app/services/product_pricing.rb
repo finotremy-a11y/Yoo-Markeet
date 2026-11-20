@@ -78,8 +78,8 @@ class ProductPricing
   end
 
   def self.authorize_actor!(product, actor)
-    unless actor&.active? && Current.session&.user_id == actor.id &&
-        product.shop.user_id == actor.id && ActsAsTenant.current_tenant&.id == product.shop_id
+    unless actor&.active? && Current.session&.user_id == actor.id && ActsAsTenant.current_tenant&.id == product.shop_id &&
+        (product.shop.user_id == actor.id || ShopAccess.staff_allows?(user: actor, shop: product.shop, permission: :catalog))
       raise Pundit::NotAuthorizedError
     end
   end

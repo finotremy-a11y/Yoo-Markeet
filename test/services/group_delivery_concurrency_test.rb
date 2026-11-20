@@ -178,7 +178,11 @@ class GroupDeliveryConcurrencyTest < ActiveSupport::TestCase
       assert_equal [ :submitted, :unavailable ], outcomes.sort
       order = Order.sole
       assert_includes [ @buyer.id, @outsider.id ], order.user_id
-      assert_equal(order.user_id == @buyer.id ? @delivery.id : nil, order.group_delivery_id)
+      if order.user_id == @buyer.id
+        assert_equal @delivery.id, order.group_delivery_id
+      else
+        assert_nil order.group_delivery_id
+      end
       assert_equal @slot.id, order.fulfillment_slot_id
       assert_equal 1, Order.occupying_slot.where(fulfillment_slot_id: @slot.id).count
       assert_equal 1, StockReservation.count

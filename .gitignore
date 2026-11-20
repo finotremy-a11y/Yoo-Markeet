@@ -6,6 +6,7 @@
 
 # Ignore bundler config.
 /.bundle
+/.ruby-lsp/
 
 # Ignore all environment files.
 /.env*

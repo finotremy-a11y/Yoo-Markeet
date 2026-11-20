@@ -43,6 +43,9 @@ class ProfessionalOrdersSystemTest < ApplicationSystemTestCase
     click_button @customer.name
     %w[ordering delivery billing].each { |function| choose "recipient_#{function}_#{@contact.id}" }
     click_button "Enregistrer"
+    %w[ordering delivery billing].each do |function|
+      assert_selector "input[type='hidden'][name='professional_context[#{function}_contact_id]'][value='#{@contact.id}']", visible: :all
+    end
     click_link "Choisir une remise"
     assert_current_path new_cart_checkout_path(@cart)
     click_button "Choisir ce créneau"

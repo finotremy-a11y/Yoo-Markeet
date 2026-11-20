@@ -23,7 +23,8 @@ class ProductCsvImporter
     raise Invalid, "Invalid CSV upload" unless @file.respond_to?(:size) && @file.respond_to?(:read)
     raise Invalid, "CSV file is too large" if @file.size > MAX_FILE_SIZE
     raise Pundit::NotAuthorizedError unless @actor&.active? && Current.session&.user_id == @actor.id &&
-      @shop.user_id == @actor.id && ActsAsTenant.current_tenant&.id == @shop.id
+      ActsAsTenant.current_tenant&.id == @shop.id &&
+      (@shop.user_id == @actor.id || ShopAccess.staff_allows?(user: @actor, shop: @shop, permission: :catalog))
 
     @file.rewind if @file.respond_to?(:rewind)
     content = @file.read.dup.force_encoding(Encoding::UTF_8)

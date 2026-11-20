@@ -1,5 +1,5 @@
 module Seller
-  class InvoiceDraftAbandonmentsController < ApplicationController
+  class InvoiceDraftAbandonmentsController < BaseController
     around_action :with_shop
     rate_limit to: 15, within: 3.minutes, only: :create, with: -> { redirect_to invoice_drafts_path, alert: t("flash.rate_limited") }
 

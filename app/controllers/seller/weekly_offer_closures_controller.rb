@@ -1,5 +1,5 @@
 module Seller
-  class WeeklyOfferClosuresController < ApplicationController
+  class WeeklyOfferClosuresController < BaseController
     around_action :with_shop
 
     def create

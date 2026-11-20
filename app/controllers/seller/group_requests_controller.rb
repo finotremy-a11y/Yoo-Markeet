@@ -1,5 +1,5 @@
 module Seller
-  class GroupRequestsController < ApplicationController
+  class GroupRequestsController < BaseController
     around_action :with_shop
 
     def index

@@ -1,6 +1,6 @@
 module Seller
-  class FulfillmentPointsController < ApplicationController
-    around_action :with_shop
+  class FulfillmentPointsController < BaseController
+    around_action :with_locked_seller_shop
     around_action :with_fulfillment_time_zone
 
     def index
@@ -46,14 +46,6 @@ module Seller
     end
 
     private
-      def with_shop(&block)
-        @shop = Current.user.shop || raise(ActiveRecord::RecordNotFound)
-        @shop.with_lock do
-          authorize @shop, :update?
-          ActsAsTenant.with_tenant(@shop, &block)
-        end
-      end
-
       def point_params
         params.require(:fulfillment_point).permit(:name, :mode, :location, :instructions, :active, :fee_cents)
       end

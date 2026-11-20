@@ -1,5 +1,5 @@
 module Seller
-  class ProfessionalRecordsController < ApplicationController
+  class ProfessionalRecordsController < BaseController
     around_action :with_customer
     rate_limit to: 15, within: 3.minutes, only: %i[create update], with: -> { redirect_to seller_professional_customers_path, alert: t("flash.rate_limited") }
 

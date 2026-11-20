@@ -5,7 +5,9 @@
   <% if order.in_delivery? %>
     <p class="mt-3 rounded-2xl bg-amber-50 p-4 text-amber-950"><%= t("fulfillment.mode_change_after_dispatch") %></p>
   <% end %>
-  <p><%= t("orders.payment") %> : <%= t("orders.payment_statuses.#{order.payment_status}") %></p>
+  <% if !seller || Current.shop_access&.allows?("payments") %>
+    <p><%= t("orders.payment") %> : <%= t("orders.payment_statuses.#{order.payment_status}") %></p>
+  <% end %>
   <%= render "orders/professional_summary", professional: order.summary["professional"] %>
   <% if order.delivery_note && policy(order.delivery_note).show? %>
     <%= link_to t("professionals.delivery_note"), delivery_note_path(order.delivery_note), class: "inline-flex min-h-11 items-center underline" %>

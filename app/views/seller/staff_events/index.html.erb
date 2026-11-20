@@ -1,0 +1,19 @@
+<section class="mx-auto w-full max-w-3xl space-y-6 rounded-3xl bg-white p-6 shadow-sm sm:p-8">
+  <h1 class="font-serif text-3xl font-semibold text-emerald-950"><%= t("shop_staff.history") %></h1>
+  <p class="text-slate-700"><%= t("shop_staff.history_notice") %></p>
+  <% if @events.empty? %><p><%= t("shop_staff.no_events") %></p><% end %>
+  <ol class="space-y-3">
+    <% @events.each do |event| %>
+      <li class="rounded-xl border p-4">
+        <p class="text-sm text-slate-600"><%= l(event.occurred_at, format: :short) %></p>
+        <p class="font-semibold"><%= t("shop_staff.events.#{event.action}") %><% if event.permission %> · <%= t("shop_staff.permissions.#{event.permission}") %><% end %></p>
+        <p class="break-all text-sm text-slate-700">
+          <%= t("shop_staff.event_actor", actor: event.actor&.email_address || t("shop_staff.system")) %>
+          <% if event.subject_user %> · <%= t("shop_staff.event_subject", subject: event.subject_user.email_address) %><% end %>
+        </p>
+      </li>
+    <% end %>
+  </ol>
+  <% if @pagy.pages > 1 %><nav aria-label="<%= t("pagination.label") %>"><%== @pagy.series_nav %></nav><% end %>
+  <%= link_to t("shop_staff.back"), seller_staff_members_path, class: "inline-flex min-h-11 items-center font-semibold text-emerald-900 underline" %>
+</section>

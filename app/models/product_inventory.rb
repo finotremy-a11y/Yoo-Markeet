@@ -81,8 +81,8 @@ class ProductInventory < ApplicationRecord
   end
 
   def self.authorize_actor!(product, actor)
-    unless actor&.active? && Current.session&.user_id == actor.id &&
-        product.shop.user_id == actor.id && ActsAsTenant.current_tenant&.id == product.shop_id
+    unless actor&.active? && Current.session&.user_id == actor.id && ActsAsTenant.current_tenant&.id == product.shop_id &&
+        (product.shop.user_id == actor.id || ShopAccess.staff_allows?(user: actor, shop: product.shop, permission: :stock))
       raise Pundit::NotAuthorizedError
     end
   end
@@ -104,7 +104,7 @@ class ProductInventory < ApplicationRecord
       was_low = previous_threshold.present? &&
         previous_values[0].to_d - previous_values[1].to_d - previous_values[2].to_d <= previous_threshold.to_d
       if !was_low && low_stock?
-        ServiceNotificationEvent.record_stock!(inventory: self, event_key: "stock_threshold:#{SecureRandom.uuid}")
+        ServiceNotificationEvent.record_stock_alerts!(inventory: self, event_key: "stock_threshold:#{SecureRandom.uuid}")
       end
     end
 

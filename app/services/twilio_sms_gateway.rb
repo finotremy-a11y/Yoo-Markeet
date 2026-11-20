@@ -79,9 +79,13 @@ class TwilioSmsGateway
 
     def validate_callback!(value)
       uri = URI.parse(value)
+      query = URI.decode_www_form(uri.query || "")
+      correlation = query.to_h["correlation"]
       raise InvalidRequest, "invalid_callback_url" unless uri.is_a?(URI::HTTPS) &&
-        uri.host.present? && uri.userinfo.nil? && uri.query.nil? && uri.fragment.nil?
-    rescue URI::InvalidURIError, TypeError
+        uri.host.present? && uri.userinfo.nil? && uri.fragment.nil? &&
+        query.length == query.to_h.length && query.map(&:first).all? { |key| key == "correlation" } &&
+        (query.empty? || correlation&.match?(/\A[A-Za-z0-9_-]{40,64}\z/))
+    rescue URI::InvalidURIError, ArgumentError, TypeError
       raise InvalidRequest, "invalid_callback_url", cause: nil
     end
 

@@ -1,0 +1,9 @@
+<section class="mx-auto w-full max-w-2xl space-y-6 rounded-3xl bg-white p-6 shadow-sm sm:p-8">
+  <h1 class="font-serif text-3xl font-semibold text-emerald-950"><%= t("shop_staff.edit_permissions") %></h1>
+  <p class="break-all"><%= @membership.user.email_address %></p>
+  <%= form_with url: seller_staff_member_path(@membership), method: :patch, scope: :shop_staff_membership, class: "space-y-4" do |form| %>
+    <%= render "permission_fields", scope: "shop_staff_membership", selected: @membership.permission_keys %>
+    <%= form.submit t("shop_staff.save_permissions"), data: { turbo_submits_with: t("shop_staff.submitting") }, class: "min-h-11 rounded-full bg-emerald-900 px-5 py-2 font-semibold text-white" %>
+  <% end %>
+  <%= link_to t("shop_staff.back"), seller_staff_members_path, class: "inline-flex min-h-11 items-center font-semibold text-emerald-900 underline" %>
+</section>

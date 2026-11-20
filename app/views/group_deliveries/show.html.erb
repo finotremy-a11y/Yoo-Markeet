@@ -27,6 +27,8 @@
       <% if @orders.empty? %><p><%= t("group_deliveries.no_orders") %></p><% end %>
       <% if @orders_pagy.pages > 1 %><nav aria-label="<%= t("group_deliveries.order_pages") %>"><%== @orders_pagy.series_nav %></nav><% end %>
     </section>
+  <% end %>
+  <% if @proposals %>
     <section class="space-y-3">
       <h2 class="font-serif text-2xl"><%= t("group_deliveries.proposals") %></h2>
       <% @proposals.each do |proposal| %>

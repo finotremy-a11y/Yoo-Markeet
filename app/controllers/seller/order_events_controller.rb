@@ -1,13 +1,14 @@
 module Seller
-  class OrderEventsController < ApplicationController
+  class OrderEventsController < BaseController
     around_action :with_shop
     before_action :require_checkout_enabled
     rate_limit to: 30, within: 3.minutes, only: :create, with: -> { redirect_to seller_orders_path, alert: t("flash.rate_limited") }
 
     def create
-      order = policy_scope(Order, policy_scope_class: SellerOrderPolicy::Scope).find(params[:order_id])
-      authorize order, :show?, policy_class: SellerOrderPolicy
       values = event_params
+      order = policy_scope(Order, policy_scope_class: SellerOrderPolicy::Scope).find(params[:order_id])
+      authorize SellerOrderEventPolicy::Event.new(order:, action: values[:action]), :create?,
+        policy_class: SellerOrderEventPolicy
       attributes = {
         order_id: order.id, actor: Current.user, action: values[:action],
         idempotency_key: values[:idempotency_key], reason_code: values[:reason_code].presence,
@@ -41,8 +42,8 @@ module Seller
 
     private
       def with_shop(&block)
-        @shop = Current.user.shop || raise(ActiveRecord::RecordNotFound)
-        authorize @shop, :show?
+        @shop = Current.shop_access&.shop || raise(ActiveRecord::RecordNotFound)
+        authorize @shop, :show? if Current.shop_access.owner?
         ActsAsTenant.with_tenant(@shop, &block)
       end
 

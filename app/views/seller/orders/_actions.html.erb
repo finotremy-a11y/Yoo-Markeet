@@ -69,17 +69,18 @@
      when "preparing" then order.effective_fulfillment.dig("point", "mode") == "pickup" ? "mark_ready" : "dispatch"
      when "ready", "in_delivery" then "deliver" unless pending_cancellation
      end %>
-  <% if action %>
+  <% action_permission = AccessRegistry.entries.fetch(OrderWorkflow::SELLER_EVENT_ROUTE).action_permission_for(action) if action %>
+  <% if action_permission && Current.shop_access&.allows?(action_permission) %>
     <%= button_to t("orders.workflow.#{action}"), seller_order_events_path(order),
       params: { order_event: { action: action, idempotency_key: SecureRandom.uuid } },
       class: "min-h-11 rounded-full bg-emerald-900 px-5 py-2 font-semibold text-white" %>
   <% end %>
 
-  <% if order.payment_status == "pending" && !@pending_price_proposal %>
+  <% if Current.shop_access&.allows?("payments") && order.payment_status == "pending" && !@pending_price_proposal %>
     <%= button_to t("orders.workflow.mark_paid"), seller_order_events_path(order),
       params: { order_event: { action: "mark_paid", idempotency_key: SecureRandom.uuid } },
       class: "min-h-11 rounded-full border border-emerald-900 px-5 py-2" %>
-  <% elsif order.payment_status == "paid" %>
+  <% elsif Current.shop_access&.allows?("payments") && order.payment_status == "paid" %>
     <%= form_with url: seller_order_events_path(order), class: "space-y-2" do |form| %>
       <%= hidden_field_tag "order_event[action]", "correct_payment" %>
       <%= hidden_field_tag "order_event[idempotency_key]", SecureRandom.uuid %>

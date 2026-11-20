@@ -1,6 +1,8 @@
 module Seller
-  class ProductsController < ApplicationController
-    around_action :with_shop
+  class ProductsController < BaseController
+    include SellerStockScreen
+
+    around_action :with_locked_seller_shop
 
     def index
       @pagy, @products = pagy(:offset, policy_scope(Product).order(:name, :id))
@@ -67,8 +69,9 @@ module Seller
     end
 
     private
+      # Media stay reserved to the owner until their permission is decided (bloc 13).
       def load_media
-        @shop_media = policy_scope(ShopMedia).where(product_id: @product.id).order(:id).to_a
+        @shop_media = Current.shop_access.owner? ? policy_scope(ShopMedia).where(product_id: @product.id).order(:id).to_a : []
       end
 
       def load_moderation_events
@@ -92,9 +95,7 @@ module Seller
       end
 
       def load_inventory
-        @inventory = @product.inventory || @product.build_inventory(shop: @shop)
-        movements = @product.inventory ? @product.inventory.stock_movements.order(created_at: :desc, id: :desc) : StockMovement.none
-        @movement_pagy, @stock_movements = pagy(:offset, movements)
+        load_stock_screen if Current.shop_access.allows?(:stock)
       end
 
       def save_product
@@ -114,13 +115,6 @@ module Seller
         false
       end
 
-      def with_shop(&block)
-        @shop = Current.user.shop || raise(ActiveRecord::RecordNotFound)
-        @shop.with_lock do
-          authorize @shop, :update?
-          ActsAsTenant.with_tenant(@shop, &block)
-        end
-      end
 
       def product_params
         params.require(:product).permit(:name, :description, :category, :origin, :unit_code, :minimum_quantity, :quantity_step, :available)

@@ -1,5 +1,5 @@
 module Seller
-  class WeeklyOfferConversationSharesController < ApplicationController
+  class WeeklyOfferConversationSharesController < BaseController
     around_action :with_shop
 
     def new

@@ -62,7 +62,7 @@ class StockLowNotificationJobTest < ActiveJob::TestCase
     failure.define_singleton_method(:deliver_now) { raise IOError, "private transport detail" }
     original = StockLowMailer.method(:low_stock)
     begin
-      StockLowMailer.define_singleton_method(:low_stock) { |_shop_id, _inventory_id| failure }
+      StockLowMailer.define_singleton_method(:low_stock) { |_shop_id, _inventory_id, _user_id = nil| failure }
       StockLowNotificationJob.perform_now(@shop.id, @inventory.id)
     ensure
       StockLowMailer.define_singleton_method(:low_stock, original)
@@ -87,4 +87,65 @@ class StockLowNotificationJobTest < ActiveJob::TestCase
       end
     end
   end
+
+  test "a threshold alert reaches the owner and the active stock collaborators of this shop only" do
+    stock = member(@shop, "stock@example.com", %w[stock])
+    member(@shop, "catalog@example.com", %w[catalog])
+    revoked = member(@shop, "revoked@example.com", %w[stock])
+    ActsAsTenant.with_tenant(@shop) { revoked.update!(status: "revoked", revoked_at: Time.current, revoked_by: @seller) }
+    member(other_shop, "elsewhere@example.com", %w[stock])
+
+    events = cross_threshold
+    assert_equal [ @seller, stock.user ].map(&:id).sort, events.map(&:user_id).sort
+
+    assert_emails 2 do
+      events.each { StockLowNotificationJob.perform_now(@shop.id, @inventory.id, _1.id) }
+    end
+    assert_equal [ [ @seller.email_address ], [ "stock@example.com" ] ].sort, ActionMailer::Base.deliveries.last(2).map(&:to).sort
+    assert events.all? { _1.reload.email_status == "sent" }
+  end
+
+  test "an alert already scheduled is suppressed when the stock right was withdrawn before sending" do
+    withdrawn = member(@shop, "withdrawn@example.com", %w[stock catalog])
+    revoked = member(@shop, "revoked@example.com", %w[stock])
+    events = cross_threshold
+    assert_equal 3, events.size
+
+    ActsAsTenant.with_tenant(@shop) do
+      withdrawn.permissions.where(permission: "stock").delete_all
+      revoked.update!(status: "revoked", revoked_at: Time.current, revoked_by: @seller)
+    end
+
+    assert_emails 1 do
+      events.each { StockLowNotificationJob.perform_now(@shop.id, @inventory.id, _1.id) }
+    end
+    assert_equal [ @seller.email_address ], ActionMailer::Base.deliveries.last.to
+    statuses = events.to_h { [ _1.user_id, _1.reload.email_status ] }
+    assert_equal({ @seller.id => "sent", withdrawn.user_id => "suppressed", revoked.user_id => "suppressed" }, statuses)
+  end
+
+  private
+    def cross_threshold
+      ActsAsTenant.with_tenant(@shop) do
+        @inventory.update!(on_hand_quantity: 5)
+        @inventory.update!(on_hand_quantity: 1)
+      end
+      ServiceNotificationEvent.where(product_inventory: @inventory, kind: "stock_low").order(:id).to_a
+    end
+
+    def other_shop
+      owner = User.create!(email_address: "other-owner@example.com", password: "password-long-enough", email_verified_at: Time.current)
+      application = SellerApplication.create!(user: owner, status: "accepted")
+      owner.update!(seller: true)
+      Shop.create!(user: owner, seller_application: application, name: "Autre ferme")
+    end
+
+    def member(shop, email, permissions)
+      user = User.create!(email_address: email, password: "password-long-enough", email_verified_at: Time.current)
+      ActsAsTenant.with_tenant(shop) do
+        ShopStaffMembership.create!(user:, accepted_at: Time.current).tap do |membership|
+          permissions.each { membership.permissions.create!(permission: _1, granted_by: shop.user, granted_at: Time.current) }
+        end
+      end
+    end
 end

@@ -178,7 +178,14 @@ class GroupDeliveryWorkflow
     end
 
     def require_seller!
-      raise Pundit::NotAuthorizedError unless @actor.seller? && @shop.user_id == @actor.id
+      owner = @actor.seller? && @shop.user_id == @actor.id
+      collaborator = ShopAccess.staff_allows?(user: @actor, shop: @shop, permission: "deliveries")
+      raise Pundit::NotAuthorizedError unless owner || collaborator
+    end
+
+    def seller_actor?
+      @shop.user_id == @actor.id ||
+        ShopAccess.staff_allows?(user: @actor, shop: @shop, permission: "deliveries")
     end
 
     def lock_delivery(id)
@@ -281,7 +288,7 @@ class GroupDeliveryWorkflow
 
     def record!(order, action, proposal, from_status: order.status)
       event = order.order_events.create!(shop: @shop, actor: @actor, session_id: Current.session.id,
-        actor_role: @actor.id == @shop.user_id ? "seller" : "buyer", action:, from_status:, to_status: order.status,
+        actor_role: seller_actor? ? "seller" : "buyer", action:, from_status:, to_status: order.status,
         operation: { "group_delivery_proposal_id" => proposal.id,
           "group_delivery_terms" => proposal.proposed_fulfillment,
           "final_fulfillment_at" => proposal.final_fulfillment_at.iso8601(6) })

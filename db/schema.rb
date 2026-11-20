@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_11_18_175100) do
+ActiveRecord::Schema[8.1].define(version: 2026_11_20_143000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
 
@@ -1575,6 +1575,84 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_18_175100) do
     t.index ["shop_id"], name: "index_shop_posts_on_shop_id"
   end
 
+  create_table "shop_staff_events", force: :cascade do |t|
+    t.bigint "shop_id", null: false
+    t.bigint "actor_id"
+    t.bigint "subject_user_id"
+    t.bigint "shop_staff_membership_id"
+    t.uuid "invitation_reference"
+    t.string "action", null: false
+    t.string "permission"
+    t.datetime "occurred_at", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["actor_id"], name: "index_shop_staff_events_on_actor_id"
+    t.index ["invitation_reference"], name: "index_shop_staff_events_on_invitation_reference"
+    t.index ["shop_id", "occurred_at"], name: "index_shop_staff_events_on_shop_id_and_occurred_at"
+    t.index ["shop_staff_membership_id"], name: "index_shop_staff_events_on_shop_staff_membership_id"
+    t.index ["subject_user_id"], name: "index_shop_staff_events_on_subject_user_id"
+    t.check_constraint "actor_id IS NOT NULL OR action::text = 'invitation_expired'::text", name: "shop_staff_events_actor_check"
+    t.check_constraint "(action::text = ANY (ARRAY['granted'::character varying, 'withdrawn'::character varying]::text[])) = (permission IS NOT NULL) OR action::text = 'invited'::text", name: "shop_staff_events_permission_check"
+    t.check_constraint "action::text = ANY (ARRAY['invited'::character varying, 'invitation_revoked'::character varying, 'invitation_expired'::character varying, 'accepted'::character varying, 'granted'::character varying, 'withdrawn'::character varying, 'revoked'::character varying]::text[])", name: "shop_staff_events_action_check"
+    t.check_constraint "permission IS NULL OR (permission::text = ANY (ARRAY['catalog'::character varying, 'stock'::character varying, 'orders'::character varying, 'deliveries'::character varying, 'payments'::character varying, 'messaging'::character varying, 'communications'::character varying, 'group_offers'::character varying, 'professional_customers'::character varying, 'invoice_drafts'::character varying, 'exports'::character varying, 'staff'::character varying]::text[]))", name: "shop_staff_events_permission_value_check"
+  end
+
+  create_table "shop_staff_invitations", force: :cascade do |t|
+    t.bigint "shop_id", null: false
+    t.bigint "invited_by_id", null: false
+    t.string "recipient_email", null: false
+    t.string "token_digest", null: false
+    t.string "permissions", default: [], null: false, array: true
+    t.uuid "invitation_reference", null: false
+    t.datetime "expires_at", null: false
+    t.datetime "accepted_at"
+    t.datetime "revoked_at"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["expires_at"], name: "index_shop_staff_invitations_on_expires_at"
+    t.index ["id", "shop_id"], name: "index_shop_staff_invitations_on_id_and_shop_id", unique: true
+    t.index ["invitation_reference"], name: "index_shop_staff_invitations_on_invitation_reference", unique: true
+    t.index ["invited_by_id"], name: "index_shop_staff_invitations_on_invited_by_id"
+    t.index ["shop_id", "created_at"], name: "index_shop_staff_invitations_on_shop_id_and_created_at"
+    t.index ["shop_id", "recipient_email", "expires_at"], name: "index_shop_staff_invitations_on_shop_recipient_expiry"
+    t.index ["token_digest"], name: "index_shop_staff_invitations_on_token_digest", unique: true
+    t.check_constraint "accepted_at IS NULL OR revoked_at IS NULL", name: "shop_staff_invitations_terminal_check"
+    t.check_constraint "char_length(recipient_email::text) <= 254", name: "shop_staff_invitations_email_length_check"
+    t.check_constraint "expires_at > created_at", name: "shop_staff_invitations_expiry_check"
+    t.check_constraint "permissions <@ ARRAY['catalog'::character varying, 'stock'::character varying, 'orders'::character varying, 'deliveries'::character varying, 'payments'::character varying, 'messaging'::character varying, 'communications'::character varying, 'group_offers'::character varying, 'professional_customers'::character varying, 'invoice_drafts'::character varying, 'exports'::character varying, 'staff'::character varying]", name: "shop_staff_invitations_permissions_check"
+  end
+
+  create_table "shop_staff_memberships", force: :cascade do |t|
+    t.bigint "shop_id", null: false
+    t.bigint "user_id", null: false
+    t.string "status", default: "active", null: false
+    t.datetime "accepted_at", null: false
+    t.datetime "revoked_at"
+    t.bigint "revoked_by_id"
+    t.integer "lock_version", default: 0, null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["id", "shop_id"], name: "index_shop_staff_memberships_on_id_and_shop_id", unique: true
+    t.index ["revoked_by_id"], name: "index_shop_staff_memberships_on_revoked_by_id"
+    t.index ["shop_id", "user_id"], name: "index_shop_staff_memberships_on_shop_id_and_user_id", unique: true
+    t.index ["user_id", "status"], name: "index_shop_staff_memberships_on_user_id_and_status"
+    t.check_constraint "status::text = 'active'::text AND revoked_at IS NULL AND revoked_by_id IS NULL OR status::text = 'revoked'::text AND revoked_at IS NOT NULL", name: "shop_staff_memberships_status_check"
+  end
+
+  create_table "shop_staff_permissions", force: :cascade do |t|
+    t.bigint "shop_id", null: false
+    t.bigint "shop_staff_membership_id", null: false
+    t.string "permission", null: false
+    t.bigint "granted_by_id", null: false
+    t.datetime "granted_at", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["granted_by_id"], name: "index_shop_staff_permissions_on_granted_by_id"
+    t.index ["shop_id"], name: "index_shop_staff_permissions_on_shop_id"
+    t.index ["shop_staff_membership_id", "permission"], name: "index_shop_staff_permissions_on_membership_and_permission", unique: true
+    t.check_constraint "permission::text = ANY (ARRAY['catalog'::character varying, 'stock'::character varying, 'orders'::character varying, 'deliveries'::character varying, 'payments'::character varying, 'messaging'::character varying, 'communications'::character varying, 'group_offers'::character varying, 'professional_customers'::character varying, 'invoice_drafts'::character varying, 'exports'::character varying, 'staff'::character varying]::text[])", name: "shop_staff_permissions_permission_check"
+  end
+
   create_table "shops", force: :cascade do |t|
     t.bigint "user_id", null: false
     t.bigint "seller_application_id", null: false
@@ -1594,6 +1672,135 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_18_175100) do
     t.index ["municipality_id"], name: "index_shops_on_municipality_id"
     t.index ["seller_application_id"], name: "index_shops_on_seller_application_id", unique: true
     t.index ["user_id"], name: "index_shops_on_user_id", unique: true
+  end
+
+  create_table "sms_attempts", force: :cascade do |t|
+    t.bigint "user_id", null: false
+    t.bigint "user_phone_contact_id", null: false
+    t.bigint "sms_budget_reservation_id", null: false
+    t.bigint "related_attempt_id"
+    t.string "operation", null: false
+    t.string "status", default: "reserved", null: false
+    t.string "idempotency_key", null: false
+    t.integer "contact_revision", null: false
+    t.string "phone_digest", null: false
+    t.string "request_digest"
+    t.string "callback_token_digest"
+    t.string "provider_reference"
+    t.string "provider_status"
+    t.datetime "claimed_at"
+    t.string "claimed_by"
+    t.datetime "emitted_at"
+    t.datetime "completed_at"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["callback_token_digest"], name: "index_sms_attempts_on_callback_token_digest", unique: true, where: "(callback_token_digest IS NOT NULL)"
+    t.index ["idempotency_key"], name: "index_sms_attempts_on_idempotency_key", unique: true
+    t.index ["provider_reference"], name: "index_sms_attempts_unique_message_reference", unique: true, where: "((provider_reference)::text ~~ 'SM%'::text)"
+    t.index ["related_attempt_id"], name: "index_sms_attempts_on_related_attempt_id"
+    t.index ["sms_budget_reservation_id"], name: "index_sms_attempts_on_sms_budget_reservation_id"
+    t.index ["sms_budget_reservation_id"], name: "index_sms_attempts_unique_budget_owner", unique: true, where: "((operation)::text <> 'verification_check'::text)"
+    t.index ["user_id", "created_at"], name: "index_sms_attempts_on_user_id_and_created_at"
+    t.index ["user_id"], name: "index_sms_attempts_on_user_id"
+    t.index ["user_phone_contact_id"], name: "index_sms_attempts_on_user_phone_contact_id"
+    t.check_constraint "contact_revision > 0", name: "sms_attempts_contact_revision_check"
+    t.check_constraint "operation::text = 'delivery'::text AND callback_token_digest IS NOT NULL OR operation::text <> 'delivery'::text AND callback_token_digest IS NULL", name: "sms_attempts_callback_token_check"
+    t.check_constraint "operation::text = ANY (ARRAY['verification_start'::character varying, 'verification_check'::character varying, 'delivery'::character varying]::text[])", name: "sms_attempts_operation_check"
+    t.check_constraint "status::text = ANY (ARRAY['reserved'::character varying, 'claimed'::character varying, 'uncertain'::character varying, 'pending'::character varying, 'approved'::character varying, 'accepted'::character varying, 'queued'::character varying, 'sending'::character varying, 'sent'::character varying, 'delivered'::character varying, 'undelivered'::character varying, 'failed'::character varying, 'canceled'::character varying, 'rejected'::character varying, 'cancelled'::character varying, 'reconciled'::character varying, 'contradiction'::character varying]::text[])", name: "sms_attempts_status_check"
+  end
+
+  create_table "sms_budget_buckets", force: :cascade do |t|
+    t.bigint "sms_budget_period_id", null: false
+    t.string "scope_kind", null: false
+    t.string "scope_key", null: false
+    t.bigint "limit_units", null: false
+    t.bigint "reserved_units", default: 0, null: false
+    t.bigint "committed_units", default: 0, null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["sms_budget_period_id", "scope_kind", "scope_key"], name: "index_sms_budget_buckets_on_period_scope", unique: true
+    t.index ["sms_budget_period_id"], name: "index_sms_budget_buckets_on_sms_budget_period_id"
+    t.check_constraint "limit_units > 0 AND reserved_units >= 0 AND committed_units >= 0 AND (reserved_units + committed_units) <= limit_units", name: "sms_budget_buckets_amounts_check"
+    t.check_constraint "scope_kind::text = ANY (ARRAY['global'::character varying, 'user'::character varying, 'number'::character varying]::text[])", name: "sms_budget_buckets_scope_check"
+  end
+
+  create_table "sms_budget_periods", force: :cascade do |t|
+    t.string "period_key", null: false
+    t.string "currency", limit: 3, null: false
+    t.integer "unit_exponent", null: false
+    t.string "mode", null: false
+    t.datetime "starts_at", null: false
+    t.datetime "ends_at", null: false
+    t.bigint "global_limit_units", null: false
+    t.bigint "user_limit_units", null: false
+    t.bigint "number_limit_units", null: false
+    t.string "approval_reference"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["mode", "currency", "period_key"], name: "index_sms_budget_periods_on_mode_currency_period", unique: true
+    t.check_constraint "currency::text ~ '^[A-Z]{3}$'::text", name: "sms_budget_periods_currency_check"
+    t.check_constraint "global_limit_units > 0 AND user_limit_units > 0 AND number_limit_units > 0", name: "sms_budget_periods_limits_check"
+    t.check_constraint "mode::text = 'test'::text OR approval_reference IS NOT NULL AND length(btrim(approval_reference::text)) > 0", name: "sms_budget_periods_approval_check"
+    t.check_constraint "mode::text = ANY (ARRAY['test'::character varying, 'approved'::character varying]::text[])", name: "sms_budget_periods_mode_check"
+    t.check_constraint "starts_at < ends_at", name: "sms_budget_periods_range_check"
+    t.check_constraint "unit_exponent >= 0 AND unit_exponent <= 3", name: "sms_budget_periods_unit_exponent_check"
+  end
+
+  create_table "sms_budget_reservations", force: :cascade do |t|
+    t.bigint "sms_budget_period_id", null: false
+    t.bigint "user_id", null: false
+    t.string "idempotency_key", null: false
+    t.string "phone_digest", null: false
+    t.bigint "amount_units", null: false
+    t.string "status", default: "reserved", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["idempotency_key"], name: "index_sms_budget_reservations_on_idempotency_key", unique: true
+    t.index ["sms_budget_period_id", "user_id", "status"], name: "index_sms_budget_reservations_on_period_user_status"
+    t.index ["sms_budget_period_id"], name: "index_sms_budget_reservations_on_sms_budget_period_id"
+    t.index ["user_id"], name: "index_sms_budget_reservations_on_user_id"
+    t.check_constraint "amount_units > 0", name: "sms_budget_reservations_amount_check"
+    t.check_constraint "status::text = ANY (ARRAY['reserved'::character varying, 'uncertain'::character varying, 'committed'::character varying, 'released'::character varying]::text[])", name: "sms_budget_reservations_status_check"
+  end
+
+  create_table "sms_callback_inboxes", force: :cascade do |t|
+    t.bigint "sms_attempt_id"
+    t.string "event_digest", null: false
+    t.string "correlation_digest"
+    t.string "provider_reference"
+    t.string "provider_status", null: false
+    t.string "error_code"
+    t.string "disposition", default: "received", null: false
+    t.datetime "received_at", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.string "origin_digest", null: false
+    t.index ["event_digest"], name: "index_sms_callback_inboxes_on_event_digest", unique: true
+    t.index ["origin_digest"], name: "index_sms_callback_inboxes_on_origin_digest"
+    t.index ["sms_attempt_id", "received_at"], name: "index_sms_callback_inboxes_on_sms_attempt_id_and_received_at"
+    t.index ["sms_attempt_id"], name: "index_sms_callback_inboxes_on_sms_attempt_id"
+    t.check_constraint "disposition::text = ANY (ARRAY['received'::character varying, 'applied'::character varying, 'stale'::character varying, 'unmatched'::character varying, 'contradiction'::character varying]::text[])", name: "sms_callback_inboxes_disposition_check"
+    t.check_constraint "error_code IS NULL OR error_code::text ~ '^[0-9]{1,10}$'::text", name: "sms_callback_inboxes_error_code_check"
+    t.check_constraint "origin_digest::text ~ '^[0-9a-f]{64}$'::text", name: "sms_callback_inboxes_origin_digest_check"
+    t.check_constraint "provider_status::text = ANY (ARRAY['accepted'::character varying, 'queued'::character varying, 'sending'::character varying, 'sent'::character varying, 'delivered'::character varying, 'undelivered'::character varying, 'failed'::character varying, 'canceled'::character varying]::text[])", name: "sms_callback_inboxes_provider_status_check"
+  end
+
+  create_table "sms_delivery_reconciliation_events", force: :cascade do |t|
+    t.bigint "sms_attempt_id", null: false
+    t.bigint "actor_id", null: false
+    t.string "action", null: false
+    t.string "previous_status", null: false
+    t.string "resulting_status", null: false
+    t.string "attestation", null: false
+    t.string "reason", limit: 500, null: false
+    t.string "evidence_reference", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["actor_id"], name: "index_sms_delivery_reconciliation_events_on_actor_id"
+    t.index ["sms_attempt_id", "created_at", "id"], name: "index_sms_delivery_reconciliation_events_history"
+    t.index ["sms_attempt_id"], name: "index_sms_delivery_reconciliation_events_on_sms_attempt_id"
+    t.check_constraint "action::text = ANY (ARRAY['confirm_delivered'::character varying, 'confirm_not_charged'::character varying]::text[])", name: "sms_delivery_reconciliation_events_action_check"
+    t.check_constraint "length(btrim(attestation::text)) > 0 AND length(btrim(reason::text)) > 0 AND length(btrim(evidence_reference::text)) > 0", name: "sms_delivery_reconciliation_events_text_check"
   end
 
   create_table "stock_movements", force: :cascade do |t|
@@ -2021,9 +2228,31 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_18_175100) do
   add_foreign_key "shop_media", "products", column: ["product_id", "shop_id"], primary_key: ["id", "shop_id"]
   add_foreign_key "shop_media", "shops"
   add_foreign_key "shop_posts", "shops"
+  add_foreign_key "shop_staff_events", "shop_staff_memberships", column: ["shop_staff_membership_id", "shop_id"], primary_key: ["id", "shop_id"]
+  add_foreign_key "shop_staff_events", "shops"
+  add_foreign_key "shop_staff_events", "users", column: "actor_id"
+  add_foreign_key "shop_staff_events", "users", column: "subject_user_id"
+  add_foreign_key "shop_staff_invitations", "shops"
+  add_foreign_key "shop_staff_invitations", "users", column: "invited_by_id"
+  add_foreign_key "shop_staff_memberships", "shops"
+  add_foreign_key "shop_staff_memberships", "users"
+  add_foreign_key "shop_staff_memberships", "users", column: "revoked_by_id"
+  add_foreign_key "shop_staff_permissions", "shop_staff_memberships", column: ["shop_staff_membership_id", "shop_id"], primary_key: ["id", "shop_id"]
+  add_foreign_key "shop_staff_permissions", "shops"
+  add_foreign_key "shop_staff_permissions", "users", column: "granted_by_id"
   add_foreign_key "shops", "municipalities"
   add_foreign_key "shops", "seller_applications"
   add_foreign_key "shops", "users"
+  add_foreign_key "sms_attempts", "sms_attempts", column: "related_attempt_id"
+  add_foreign_key "sms_attempts", "sms_budget_reservations"
+  add_foreign_key "sms_attempts", "user_phone_contacts"
+  add_foreign_key "sms_attempts", "users"
+  add_foreign_key "sms_budget_buckets", "sms_budget_periods"
+  add_foreign_key "sms_budget_reservations", "sms_budget_periods"
+  add_foreign_key "sms_budget_reservations", "users"
+  add_foreign_key "sms_callback_inboxes", "sms_attempts"
+  add_foreign_key "sms_delivery_reconciliation_events", "sms_attempts"
+  add_foreign_key "sms_delivery_reconciliation_events", "users", column: "actor_id"
   add_foreign_key "stock_movements", "product_inventories", column: ["product_inventory_id", "shop_id", "product_id"], primary_key: ["id", "shop_id", "product_id"]
   add_foreign_key "stock_movements", "products", column: ["product_id", "shop_id"], primary_key: ["id", "shop_id"]
   add_foreign_key "stock_movements", "shops"

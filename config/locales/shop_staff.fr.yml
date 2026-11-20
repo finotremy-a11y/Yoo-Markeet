@@ -1,0 +1,68 @@
+fr:
+  shop_staff:
+    title: Collaborateurs
+    introduction: Invitez des collaborateurs vérifiés et choisissez leurs droits sur cette boutique. Les droits ne s’appliquent qu’à cette boutique.
+    members: Collaborateurs actifs
+    no_members: Aucun collaborateur actif.
+    pending_invitations: Invitations en attente
+    no_invitations: Aucune invitation en attente.
+    invite: Inviter un collaborateur
+    invite_hint: L’invitation est personnelle, valable 7 jours et ne peut être acceptée qu’une fois, par le compte vérifié qui utilise cette adresse.
+    recipient_email: Adresse e-mail du collaborateur
+    send_invitation: Envoyer l’invitation
+    permissions_legend: Droits accordés
+    prerequisite_hint: Les brouillons de facture nécessitent le droit « Clients professionnels ».
+    edit_permissions: Modifier les droits
+    save_permissions: Enregistrer les droits
+    revoke_member: Retirer l’accès
+    revoke_confirmation: Retirer immédiatement l’accès de ce collaborateur ?
+    revoke_invitation: Annuler l’invitation
+    submitting: Envoi…
+    back: Retour aux collaborateurs
+    history: Historique des droits
+    history_notice: Historique conservé 3 ans. Il ne contient ni jeton d’invitation ni adresse invitée.
+    no_events: Aucun changement enregistré.
+    event_actor: "Par : %{actor}"
+    event_subject: "Concerne : %{subject}"
+    system: Expiration automatique
+    no_permission: Aucun droit
+    invitation_title: Invitation à collaborer
+    invitation_expires: "Expire le %{time}"
+    accept_invitation: Accepter l’invitation
+    invitation_sent: Invitation envoyée.
+    invitation_revoked: Invitation annulée.
+    invitation_accepted: Invitation acceptée.
+    invalid_invitation: Cette invitation n’est pas ou plus valable pour votre compte.
+    permissions_updated: Droits mis à jour.
+    member_revoked: Accès retiré.
+    action_unavailable: Cette action n’est pas disponible.
+    permissions:
+      catalog: Catalogue
+      stock: Stock
+      orders: Commandes
+      deliveries: Livraisons
+      payments: Paiements
+      messaging: Messagerie
+      communications: Communications
+      group_offers: Offres de groupe
+      professional_customers: Clients professionnels
+      invoice_drafts: Brouillons de facture
+      exports: Exports
+      staff: Gestion des collaborateurs
+    events:
+      invited: Invitation envoyée
+      invitation_revoked: Invitation annulée
+      invitation_expired: Invitation expirée
+      accepted: Invitation acceptée
+      granted: Droit accordé
+      withdrawn: Droit retiré
+      revoked: Accès retiré
+  shop_staff_mailer:
+    invitation:
+      subject: "Invitation à collaborer avec %{shop}"
+      body: |
+        Vous êtes invité(e) à collaborer avec la boutique « %{shop} ».
+        Droits proposés : %{permissions}.
+        Cette invitation est personnelle et expire le %{expires_at}.
+        Connectez-vous avec cette adresse e-mail vérifiée, puis ouvrez ce lien : %{url}
+        Si vous n’attendiez pas cette invitation, ignorez ce message.

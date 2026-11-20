@@ -129,6 +129,36 @@ class RetentionPurge
     [ purged, 0 ]
   end
 
+  # Deletes every collaborator invitation 30 days after expiry. A never-used invitation leaves an
+  # invitation_expired event dated at its expiry, carrying only its random reference.
+  def shop_staff_invitations(cutoff)
+    purged = 0
+    ActsAsTenant.without_tenant do
+      ShopStaffInvitation.where(expires_at: ..cutoff).find_each(batch_size: BATCH_SIZE) do |invitation|
+        invitation.with_lock do
+          next unless invitation.expires_at <= cutoff
+
+          if invitation.pending?
+            ShopStaffEvent.create!(shop_id: invitation.shop_id, action: "invitation_expired",
+              invitation_reference: invitation.invitation_reference, occurred_at: invitation.expires_at)
+          end
+          invitation.delete
+          purged += 1
+        end
+      end
+    end
+    [ purged, 0 ]
+  end
+
+  # Append-only journal: rows are deleted in SQL, never edited (matrix line 11 lists no exception).
+  def collaborator_permission_history(cutoff)
+    purged = 0
+    ActsAsTenant.without_tenant do
+      ShopStaffEvent.where(occurred_at: ..cutoff).in_batches(of: BATCH_SIZE) { |batch| purged += batch.delete_all }
+    end
+    [ purged, 0 ]
+  end
+
   def product_reports(cutoff)
     existing = ActsAsTenant.without_tenant { delete_before(ProductReport, :closed_at, cutoff) }
     existing.zip(CommunicationModerationRetention.reports(cutoff)).map(&:sum)

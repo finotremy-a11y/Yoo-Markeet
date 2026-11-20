@@ -1,5 +1,5 @@
 module Seller
-  class ShopMediaController < ApplicationController
+  class ShopMediaController < BaseController
     rate_limit to: 30, within: 1.hour, only: :create, with: -> { render json: { error: I18n.t("shop_media.errors.rate_limited") }, status: :too_many_requests }
     around_action :with_shop
 

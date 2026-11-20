@@ -12,18 +12,27 @@ class ProductPolicy < ApplicationPolicy
   end
 
   def create?
-    owner?
+    catalog?
   end
 
   def update?
-    owner?
+    catalog?
   end
 
   def publish?
-    owner?
+    catalog?
   end
 
   def unpublish?
+    catalog?
+  end
+
+  # Stock levels, movements and thresholds (bloc 13, permission `stock`): never the product sheet or prices.
+  def manage_stock?
+    owner? || staff_permission?(record.shop, :stock)
+  end
+
+  def manage_media?
     owner?
   end
 
@@ -31,6 +40,8 @@ class ProductPolicy < ApplicationPolicy
     def resolve
       if user&.platform_admin? && Current.session&.user_id == user.id && Current.session.mfa_verified_at.present?
         scope.all
+      elsif (shop_id = staff_shop_id(:catalog, :stock))
+        scope.where(shop_id:)
       else
         scope.joins(:shop).where(shops: { user_id: user&.id, closed_at: nil })
       end
@@ -44,5 +55,9 @@ class ProductPolicy < ApplicationPolicy
 
     def owner?
       user&.active? && user.seller? && record.shop.user_id == user.id && record.shop.closed_at.nil?
+    end
+
+    def catalog?
+      owner? || staff_permission?(record.shop, :catalog)
     end
 end

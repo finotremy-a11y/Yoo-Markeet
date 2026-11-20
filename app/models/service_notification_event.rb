@@ -64,22 +64,48 @@ class ServiceNotificationEvent < ApplicationRecord
     event
   end
 
-  def self.record_stock!(inventory:, event_key:)
+  def self.record_stock!(inventory:, event_key:, user: inventory.shop.user)
     event = create_or_find_by!(event_key:) do |event|
-      event.assign_attributes(user: inventory.shop.user, product_inventory: inventory, kind: "stock_low", email_status: "pending")
+      event.assign_attributes(user:, product_inventory: inventory, kind: "stock_low", email_status: "pending")
     end
-    raise ArgumentError unless event.product_inventory_id == inventory.id && event.user_id == inventory.shop.user_id
+    raise ArgumentError unless event.product_inventory_id == inventory.id && event.user_id == user.id
 
     event
+  end
+
+  # One event per recipient when the threshold is crossed: the owner (unchanged key) and every active
+  # collaborator holding `stock` at that moment (bloc 13). StockLowNotificationJob checks the right again
+  # before sending, so a right withdrawn in between suppresses the email.
+  def self.record_stock_alerts!(inventory:, event_key:)
+    shop = inventory.shop
+    staff = ActsAsTenant.with_tenant(shop) do
+      ShopStaffMembership.active.joins(:permissions).where(shop_staff_permissions: { permission: "stock" })
+        .includes(:user).order(:id).map(&:user)
+    end
+    [ record_stock!(inventory:, event_key:) ] + staff.filter_map do |user|
+      next unless ShopAccess.staff_allows?(user:, shop:, permission: :stock)
+
+      record_stock!(inventory:, event_key: "#{event_key}:user:#{user.id}", user:)
+    end
   end
 
   private
     def stock_source_matches
       if kind == "stock_low"
-        errors.add(:product_inventory, :invalid) unless product_inventory && product_inventory.shop.user_id == user_id
+        errors.add(:product_inventory, :invalid) unless product_inventory && stock_recipient_at_creation?
       elsif product_inventory_id.present? || (kind != "password_changed" && email_status != "not_applicable")
         errors.add(:base, :invalid)
       end
+    end
+
+    # Later deliveries re-check the right in StockLowNotificationJob; a revoked collaborator must not make
+    # the suppression update invalid.
+    def stock_recipient_at_creation?
+      shop = product_inventory.shop
+      return true if shop.user_id == user_id
+      return true if persisted?
+
+      user.present? && ShopAccess.staff_allows?(user:, shop:, permission: :stock)
     end
 
     def only_delivery_changes

@@ -51,7 +51,7 @@ Le dépôt est actuellement un socle Rails centré sur l’authentification : ut
 
 Stack déclarée dans le projet :
 
-- Ruby 4.0.9, Rails 8.1.4.1, PostgreSQL ;
+- Ruby 4.0.10, Rails 8.1.4.1, PostgreSQL ;
 - authentification Rails native et `bcrypt` ;
 - `acts_as_tenant` pour l’isolation multi-tenant, Pundit pour les autorisations ;
 - Pagy, AASM, money-rails, Active Storage avec `image_processing` ;
@@ -60,6 +60,8 @@ Stack déclarée dans le projet :
 - pas de Redis, Sidekiq, Devise, React, Vue, Webpack ou paiement Stripe dans le périmètre actuel.
 
 Les versions effectives des dépendances sont celles du `Gemfile.lock`. Avant toute intervention touchant les données, consulter `db/schema.rb` et les annotations des modèles disponibles.
+
+Le 20/11/2026, la version cible de Ruby est passée de 4.0.9 à 4.0.10 ; `.ruby-version` et le `Dockerfile` sont alignés. Les bilans antérieurs conservent leur version historique : leurs résultats ne constituent pas une validation sous 4.0.10. Vérifier les dépendances, la suite Rails et navigateur, les contrôles de qualité et la construction de l'image avec cette version avant de considérer la mise à jour validée. Les changements préexistants de `Gemfile.lock`, notamment Bundler, restent à examiner séparément.
 
 ## 3. Séquence des blocs
 
@@ -779,7 +781,7 @@ Aucun nouveau report métier n’est introduit. Les seuls critères non livrés 
 - Bloc 10 clôturé explicitement par le client le 16/11/2026. Architecture du bloc 11 validée explicitement le même jour, puis implémentation et vérifications terminées le 16/11/2026 ; résultats et tableau de critères ci-dessous.
 - **Clôture du bloc 11 validée explicitement le 17/11/2026** sur la base de ce bilan et des vérifications consignées. Les reports aux blocs 12 et 13 restent des critères obligatoires de leurs blocs. Cette clôture ne valide aucune nouvelle durée de conservation et ne lève aucun préalable de production. Seules l'analyse et l'architecture du bloc 12 sont autorisées, pas son implémentation.
 - Précisions validées : inclure les commandes soumises dans les accords collectifs sans acceptation vendeur implicite ; rendre une proposition obsolète si son périmètre change ; contexte groupe explicite avec tarif groupe sans cumul professionnel et habilitations B2B préservées ; annonces consultables sans promotion poussée, conversations/préférences au bloc 12. Aucune nouvelle durée de conservation n'est autorisée.
-- Fondations inspectées : commandes individuelles et B2B, panier unique par acheteur/boutique, tarifs par type de client, stock transactionnel, propositions de remise, groupes/adhésions/invitations, notifications et anonymisation. Stack inchangée : Ruby 4.0.9, Rails 8.1.4.1, PostgreSQL, `acts_as_tenant` 2.2.2, Pundit 2.5.2, AASM 6.0.0, Pagy 43.8.2 et Hotwire ; aucune dépendance nouvelle proposée.
+- Fondations inspectées : commandes individuelles et B2B, panier unique par acheteur/boutique, tarifs par type de client, stock transactionnel, propositions de remise, groupes/adhésions/invitations, notifications et anonymisation. Stack au moment de cette analyse : Ruby 4.0.9, Rails 8.1.4.1, PostgreSQL, `acts_as_tenant` 2.2.2, Pundit 2.5.2, AASM 6.0.0, Pagy 43.8.2 et Hotwire ; aucune dépendance nouvelle proposée.
 - Écarts constatés avant implémentation : aucune offre hebdomadaire structurée, aucun rattachement commande/groupe/offre, aucune livraison commune planifiée et aucun protocole de consentement collectif. Le point enregistré sur le groupe est un choix de configuration, pas une livraison confirmée.
 - Réutiliser [OrderSubmission](app/services/order_submission.rb), [OrderWorkflow](app/services/order_workflow.rb), [ProductPricing](app/services/product_pricing.rb) et les notifications existantes, sans dupliquer les moteurs de commande, de stock ou de règlement. Les commandes historiques sans contexte groupe gardent leur fonctionnement et ne sont pas rattachées rétroactivement.
 - Capacité déjà arbitrée au bloc 8 : **une place par commande individuelle**, pas une place par groupe ni une place supplémentaire pour la livraison commune. La publication d'une offre et les accords en attente ne réservent ni stock ni places cibles.
@@ -959,7 +961,7 @@ Deux défauts révélés par les vérifications ont été corrigés à la source
 | Fichiers | Active Storage privé, routes publiques désactivées, références directes `blob_id` et `ClamAvDocumentScanner` via ClamD privé. Le circuit vendeur actuel n'impose pas les mêmes limites que les messages : créer le workflow propre au message, réutiliser le scanner, ne pas modifier les limites des dossiers vendeurs. |
 | Autorisations et concurrence | Authentification native, Pundit, `acts_as_tenant`, sessions persistées/MFA administrateur, `ModerationAccess` et `PlatformAdminAccessLog`. Conserver l'ordre acteur `FOR NO KEY UPDATE` → session → boutique pour les chemins boutique, sans verrou de compte destinataire acquis après boutique. |
 | Conservation | La configuration enregistre déjà conversations et pièces jointes à 24 mois, différées au bloc 12 ; la matrice fait partir le délai de la clôture de la commande liée. Les conversations sans commande liée n'ont pas de déclencheur validé. Les signalements et décisions relèvent des catégories de modération existantes, à mapper explicitement, pas d'un délai inventé. |
-| Stack et design | Ruby 4.0.9, Rails 8.1.4.1, Pundit 2.5.2, `acts_as_tenant` 2.2.2, Pagy 43.8.2, AASM 6.0.0, Active Storage et Hotwire ; versions verrouillées conservées. La maquette prévoit fil de messages, fichiers en quarantaine, signalement et préférences. Reprendre cartes, couleurs et composition mobile à 375 px, sans son JavaScript inline ni ses préférences regroupant deux canaux. |
+| Stack et design | Au moment de cette analyse : Ruby 4.0.9, Rails 8.1.4.1, Pundit 2.5.2, `acts_as_tenant` 2.2.2, Pagy 43.8.2, AASM 6.0.0, Active Storage et Hotwire ; versions verrouillées conservées. La maquette prévoit fil de messages, fichiers en quarantaine, signalement et préférences. Reprendre cartes, couleurs et composition mobile à 375 px, sans son JavaScript inline ni ses préférences regroupant deux canaux. |
 
 ### Frontières d'accès validées — référence d'architecture
 
@@ -1257,6 +1259,14 @@ Cette comparaison locale ne fixe pas de budget de latence et ne constitue pas un
 
 Les régressions mesurent ici la croissance des lectures SQL, pas un débit, un p95 ou une capacité de pointe ; aucun objectif de latence local n'est déclaré atteint. Ces sondes locales ne valent pas une recette Render. Restent ouverts : essai manuel avec un vrai lecteur d'écran, contrôles après réception/intégration des maquettes validées, et profils chiffrés de charge/latence à approuver avant la recette distante. Le report de ces derniers critères Render au bloc 15 reste tel qu'approuvé.
 
+**Contrôles du 20/11/2026 sous Ruby 4.0.10 :** `Gemfile.lock` conserve les versions applicatives précédentes et ajoute les variantes génériques de `ffi` et `nokogiri`, la dépendance `mini_portile2` et Bundler 4.1.0 ; le bundle est satisfait et l'hôte comme l'image utilisent les variantes natives x86_64-linux-gnu. Le premier passage Rails a révélé une assertion `assert_equal nil` interdite par Minitest quand la commande individuelle gagne une course ; les deux issues gardent leur assertion métier avec `assert_nil` pour cette branche. Après correction : **639 tests / 5 322 assertions**, seed `273` ; navigateur complet : **22 tests / 433 assertions**, seed `39918`, sans échec, erreur ni test ignoré. RuboCop : **563 fichiers, aucune infraction** ; Brakeman : aucun avertissement ; Zeitwerk, Importmap Audit et `git diff --check` réussis. L'image Docker locale Ruby 4.0.10 est reconstruite, ses assets compilent et `bundle check` réussit ; la commande `bundle` de l'image utilise Bundler 4.1.0. Deux avertissements Ruby de `rack-test` 2.3.0 concernent un gel futur de chaînes, sans échec actuel.
+
+**Audit historique avant correctif :** la base locale d'avis arrêtée au 16/08/2026 ne signalait rien. Une base isolée actualisée au 19/11/2026 (`49bb1fb`) signalait **sept avis Puma 8.0.2**, dont les correctifs annoncés exigent Puma 8.0.3 ou ultérieur dans la branche 8. Le verrou fourni n'avait pas été modifié lors de ce premier bilan. Références : [avis Puma](https://github.com/puma/puma/security/advisories), notamment `GHSA-86xc-wrr9-xmmq`, `GHSA-jm4r-w4xx-qxw7`, `GHSA-m5xw-3hrw-qcmf`, `GHSA-r885-m39c-939g`, `GHSA-rf6g-xhmp-gm7v`, `GHSA-x646-wp7c-h9mg` et `GHSA-xw3h-pgr9-3vg7`.
+
+**Correctif Puma autorisé le 20/11/2026 :** cible **8.0.4**, qui inclut aussi les correctifs du 17/11/2026 `GHSA-4v6q-hvv7-49h9` (épuisement mémoire TLS) et `GHSA-rhww-p99c-hgj9` (parseur JRuby, distinct de notre exécution MRI). La contrainte `~> 8.0.4` interdit une mise à jour mineure générale ; `bundle update puma --patch --conservative` a uniquement changé la version Puma, sa contrainte et sa somme de contrôle par rapport au verrou utilisateur sauvegardé. L'ajout distinct de `twilio-ruby` 7.13.1 pour le vérificateur de signature officiel n'a changé aucune autre version existante. Audit isolé actualisé, commit `49bb1fbb35476f27f8cfbfcb943790633836dc1c` du 19/11/2026 : **aucune vulnérabilité signalée**, sans exclusion d'avis. Les suites finales et la reconstruction après les dernières modifications sont consignées ci-dessous.
+
+**Accessibilité complémentaire :** Chrome graphique isolé, largeur de fenêtre 1 280 px, zoom natif réglé par touches OS et vérifié par `devicePixelRatio` à **200 %** : nouvelle conversation, préférences, inbox personnelle et brouillon d'annonce sans débordement horizontal (**1 test / 17 assertions**). Le même contrôle couvre désormais les files administrateur de rapprochement et de modération, après authentification MFA (**1 test / 19 assertions**, seed `14971`). Un premier lancement de cette sonde n'a pas démarré Chrome avec le ChromeDriver système incompatible ; le lancement avec le pilote 157 explicitement configuré a réussi. Les autres parcours et le zoom natif mobile restent à vérifier. Orca 42.0 a été préparé sans installation système dans une session Xvfb/D-Bus isolée ; sa connexion à la synthèse et son initialisation n'ont pas été fiables. Les traces partielles ne constituent pas une validation au lecteur d'écran réel : un essai complet avec synthèse fonctionnelle reste obligatoire en local.
+
 **Twilio Programmable Messaging + Verify — préparation uniquement, hors report.** Aucun compte, crédit, appel, SMS ou coût réel. La configuration `sms_enabled` reste `false`, et téléphone/consentement ne peuvent pas être activés par ces tests.
 
 | Arbitrage à approuver | État, estimation publique et point à confirmer |
@@ -1266,7 +1276,323 @@ Les régressions mesurent ici la croissance des lectures SQL, pas un débit, un 
 | Données et conditions | Le mode Messaging IE1 annonce un traitement/stockage du corps SMS et du numéro dans la région UE jusqu'au raccordement opérateur ; routage de secours, opérateurs télécoms et support « follow-the-sun » peuvent impliquer d'autres régions. Le DPA public s'applique selon le contrat et renvoie aux politiques de conservation du service ; la résidence et la rétention **spécifiques à Verify**, la liste des sous-traitants, transferts, journaux et procédure d'effacement doivent être confirmés par écrit pour les deux produits. Aucun choix de durée ni purge n'est fait ici. Sources : [résidence SMS UE](https://www.twilio.com/docs/global-infrastructure/sms-eu-data-residency), [DPA Twilio](https://www.twilio.com/en-us/legal/data-protection-addendum), [Verify](https://www.twilio.com/docs/verify). |
 | Budget et plafonds | La configuration locale actuelle propose 100 SMS/jour, 500 unités de « cents »/jour et 10 cents par message ; aucune devise fournisseur n'est associée à ces valeurs. Le plafond de 10 cents ne couvre déjà pas le plancher indicatif d'une vérification réussie (~0,1298 USD, avant frais/taxes) : ne pas le reprendre comme budget réel. **Proposition non approuvée pour un essai contrôlé :** plafond de pilote de 15 USD au total, 5 USD/jour, au plus 20 démarrages Verify vers des téléphones de test consentis, en maintenant les limites validées de 3 demandes/15 minutes, 5/jour et 5 essais de code. Exiger un plafond fournisseur ou une protection de dépense équivalente, une réserve par opération couvrant le coût Verify + chaque SMS/renvoi et un arrêt ferme ; confirmer devise, taxes et frais avant approbation. Cette proposition n'est pas configurée ni activée. |
 
-**Garde-fous effectivement testés hors réseau :** `TwilioSmsGatewayTest` rejette toute opération sans transport de test et bloque aussi l'environnement production malgré un transport injecté ; les rejets/temps morts sont explicites, expurgés et sans renvoi ; numéros/SID/codes, corps et URL de callback invalides n'atteignent pas le transport ; les contrats d'URL, paramètres français SMS, références de réponse et absence de PII dans les traces sont testés. Les tests téléphone/préférences couvrent la vérification requise, le consentement SMS distinct et l'impossibilité de consentir sans numéro vérifié. Aucun callback Twilio réel ni vérificateur de signature/anti-rejeu n'est intégré ou attesté par ces résultats : ce volet reste à implémenter et tester hors réseau avant essai réel. Il reste également à intégrer/réserver atomiquement le budget aux niveaux compte, numéro et coût. Un accord explicite distinct sur tarifs complets, traitement des données, expéditeur et budget reste obligatoire avant compte, crédit, appel ou SMS.
+**Garde-fous du premier périmètre hors réseau :** `TwilioSmsGatewayTest` rejette toute opération sans transport de test et bloque aussi l'environnement production malgré un transport injecté ; les rejets/temps morts sont explicites, expurgés et sans renvoi ; numéros/SID/codes, corps et URL de callback invalides n'atteignent pas le transport ; les contrats d'URL, paramètres français SMS, références de réponse et absence de PII dans les traces sont testés. Les tests téléphone/préférences couvrent la vérification requise, le consentement SMS distinct et l'impossibilité de consentir sans numéro vérifié. Les signatures, reçus de callback et réservations atomiques sont désormais implémentés pour les tests hors réseau décrits ci-dessous ; aucun résultat ne concerne un callback réel. Un accord explicite distinct sur tarifs complets, traitement des données, expéditeur et budget reste obligatoire avant compte, crédit, appel ou SMS.
+
+#### Préparation technique Twilio — architecture validée le 20/11/2026, hors réseau uniquement
+
+| Brique | Proposition et tests hors réseau |
+|---|---|
+| Signature et origine | Un point d'entrée désactivé par défaut vérifierait `X-Twilio-Signature` avec le validateur officiel Twilio et le secret hors journaux ; URL publique exacte issue d'une configuration de confiance, jamais reconstruite à partir d'un en-tête client non fiable. Pour les formulaires, inclure tous les paramètres ; pour JSON, contrôler le corps brut et `bodySHA256` selon le contrat Twilio. Tester vecteurs officiels, paramètres ajoutés ou répétés, encodage, URL/proxy, secret absent ou tourné, signature absente/falsifiée et corps altéré. Une signature seule ne garantit pas la fraîcheur. Source : [sécurité des webhooks Twilio](https://www.twilio.com/docs/usage/webhooks/webhooks-security). |
+| Rejeu et ordre | Prévoir une table de reçus de callback à clé étrangère vers une tentative, empreinte HMAC des données nécessaires et contrainte d'unicité ; mise à jour d'état sous verrou, doublons idempotents, états terminaux non rétrogradés et callbacks contradictoires signalés. Si un callback arrive avant la réponse associant le `MessageSid`, le conserver en attente authentifiée avec métadonnées minimales, sans attribuer arbitrairement l'envoi ni lever la réserve de coût ; rapprochement ultérieur. Tester doublons simultanés, ordre inversé, identifiants inconnus, arrivée avant réponse et absence de contenu/numéro/secret dans les logs. Aucune nouvelle durée de conservation ni purge. |
+| Réservation atomique | Proposer `sms_budget_periods` avec période, devise, plafonds en unités entières, total réservé et engagé ; unicité période/devise et contraintes de valeurs non négatives. Une table `sms_attempts` référencerait la période et le compte, l'opération, une clé d'idempotence unique, le coût maximum réservé, l'état et la référence fournisseur facultative unique ; rattachement explicite à la source métier et à la révision du contact. Verrouiller les compteurs dans un ordre constant en transaction avant toute émission ; distinguer plafonds global, compte et numéro pseudonymisé. Devise, période, coût maximal incluant Verify, segments et frais restent à arbitrer. |
+| Incertitude et contrôle | Une panne après émission conserve la réservation et passe la tentative en état incertain ; ni reprise ni libération automatique sans preuve. Une émission doit revalider numéro vérifié, révision, consentement et limites. Tester concurrence PostgreSQL au dernier crédit, répétition d'idempotence, rollback, changement de numéro/consentement, dépassement du plafond, limite de période, interruption avant/après émission et callback concurrent. Le plafond applicatif ne garantit pas à lui seul un plafond de facturation fournisseur ; en prévoir un indépendamment. |
+
+Validation explicite du 20/11/2026 : implémentation et tests hors réseau autorisés, sans activation, compte, crédit, appel ni SMS réel. Clarifications approuvées : l'association d'un reçu de callback à une tentative est nullable tant que le rapprochement n'est pas sûr ; une tentative est créée avant émission et une référence opaque dans l'URL signée aide à la corrélation, sans jamais rapprocher sur le seul numéro. Conserver un reçu authentifié avant acquittement ; les contradictions doivent rester visibles. Une signature ne prouve pas la fraîcheur.
+
+Verify prouve la possession d'un numéro sur demande explicite : son démarrage ne peut pas exiger que ce numéro soit déjà vérifié ni le consentement aux alertes de livraison. Il reste soumis aux limites anti-abus et au budget. À l'inverse, les SMS de livraison exigent un numéro vérifié, la révision courante du contact et un consentement distinct actif. Une vérification réussie ne crée pas ce consentement ; un accusé de livraison ne vérifie pas le numéro.
+
+Les résultats de transport et de facturation sont distincts : `sent`, `failed` et `undelivered` ne suffisent pas à établir le coût final. Après une émission possible sans résultat certain, garder la réserve et l'état incertain, sans renvoi ni libération automatique. Toute reprise opérateur doit conserver rôle plateforme, MFA, motif, attestation explicite et audit. Les plafonds réels, la devise et les conditions fournisseur restent soumis à une autorisation distincte ; aucune nouvelle purge n'est autorisée.
+
+**Implémentation locale du 20/11/2026 :** tentatives persistantes avant émission, boîte de réception authentifiée à association nullable et registre budgétaire PostgreSQL ; route callback uniquement dans l'environnement de test. Le SDK officiel 7.13.1 sert au validateur local de signature, sans transport HTTP fourni. Les reçus conservent une empreinte HMAC de l'origine compte/service ; les alias `SmsSid`/`SmsStatus` sont normalisés avant stockage. L'authentification précède la persistance, les doublons sont idempotents, les états terminaux ne régressent pas et les contradictions restent visibles. Le filtrage Rails couvre aussi les paramètres fournisseur et les jetons de corrélation, sans exposer numéros, SID ni secrets.
+
+Le registre réserve sous verrou les enveloppes globales, compte et numéro pseudonymisé. Pour Verify, **une seule enveloppe par challenge**, partagée par les essais de code, doit couvrir explicitement le maximum autorisé (SMS et réussite compris) ; elle n'est pas un devis ni un estimateur tarifaire réel. Les limites centralisées de 10 minutes, 5 essais, 3 demandes/15 minutes et 5/jour sont contrôlées sous verrou, avec révision du contact et refus de réutilisation d'un succès. Le montant engagé consomme prudemment le maximum réservé, pas une facture définitive. Une interruption après émission possible conserve l'incertitude et interdit renvoi/libération automatiques. Le rapprochement conserve rôle plateforme, MFA, motifs, preuve attestée et audit, sans émettre de SMS. La migration d'origine refuse d'inventer une provenance pour une ancienne inbox sans preuve ; intervention explicite requise si de telles lignes existent. Aucun historique n'est purgé.
+
+#### Vérifications finales locales du 20/11/2026 après correctifs
+
+| Contrôle | Preuve et résultat |
+|---|---|
+| Rails complet, Ruby 4.0.10 / Puma 8.0.4 | `PARALLEL_WORKERS=1 bin/rails test --seed 273` : **682 tests / 5 574 assertions**, aucun échec, erreur ni test ignoré. Inclut les tests de signatures, callbacks orphelins/dupliqués/contradictoires, limites Verify, enveloppe unique, concurrence budgétaire et rapprochement protégé. |
+| Navigateur complet | Trois exécutions séparées et séquentielles, seeds **39918, 18456, 72831** : chacune **22 tests / 436 assertions**, aucun échec, erreur ni test ignoré. Chrome 157 et pilote 157 explicitement sélectionnés ; aucun retry automatique, clic JavaScript ou délai arbitraire. |
+| Régression mobile du contexte professionnel | Un premier passage 39918 a échoué avant le choix du créneau : le GET HTML du checkout avait bien reçu 200, mais le rendu issu du formulaire précédent pouvait encore remplacer la page. Le test avançait sans vérifier le retour serveur de l'enregistrement. Il attend désormais les trois valeurs persistées dans les champs cachés rendus par le serveur, et non les radios déjà cochées côté navigateur. Assertions d'URL, de créneau et de commande conservées. Scénario ciblé : **1 test / 25 assertions**, puis les trois suites complètes ci-dessus. Ce résultat ne suffit pas à attribuer l'incident à Ruby ou Puma. |
+| Qualité et sécurité | RuboCop : **587 fichiers, aucune infraction** ; Brakeman : **0 erreur, 0 avertissement** ; Zeitwerk, Importmap Audit, Bundler Audit et `git diff --check` réussis. L'alerte initiale Brakeman sur l'interpolation du verrou consultatif PostgreSQL a été corrigée par un paramètre `bigint` lié, sans exclusion ; son résultat `void` est explicitement converti en texte pour éviter un avertissement OID du pilote. |
+| Image Docker locale | Reconstruction réussie après le dernier code ; Ruby **4.0.10**, Puma **8.0.4**, SDK **7.13.1**, commande `bundle` et runtime `bundle exec` **4.1.0**, `bundle check` réussi. Conteneur exécuté avec **réseau désactivé**, sans préparation de base : démarrage Puma production, `/up`, deux lectures keep-alive, redirection HTTPS et arrêt après TERM vérifiés. Checkout/SMS désactivés et route callback absente. La sonde a d'abord considéré à tort le statut SIGTERM attendu comme un échec ; son contrôle accepte désormais uniquement le succès ou ce signal demandé, avec borne d'arrêt conservée. |
+| Limites non masquées | Deux avertissements de gel futur de chaînes de `rack-test` 2.3.0 subsistent. Zeitwerk rappelle que les previews de mailer de test ne font pas partie des répertoires eager-loadés. Les avertissements RubyGems/URI et RDoc de l'outillage LSP restent consignés. Aucune incompatibilité bloquante observée dans ces vérifications ; elles ne certifient pas un environnement distant. |
+
+**Critères encore ouverts :** écoute humaine NVDA des parcours YooMarkeet, reportée le 20/11/2026 après intégration des maquettes client validées et bloquante avant production ; approbation distincte des coûts/données/expéditeur/plafonds Twilio, estimateur réel revu et essai réel contrôlé (statuts suivis par API/console) ; recettes Render reportées au bloc 15 selon l'arbitrage précédent, y compris, depuis le 20/11/2026, le seul essai des callbacks Twilio réels, bloquant avant production. Le bloc 12 reste ouvert, le bloc 13 non démarré ; interfaces provisoires, aucune ressource Render, dépense, nouvelle purge ni activation du checkout de production. **Mise à jour du 20/11/2026 (13 h 47) :** bloc 12 en pause sans clôture ; essai Twilio réel reporté à la recette de fin de projet, NVDA après intégration du design final ; cadrage du bloc 13 autorisé (voir « Pause du bloc 12 »).
+
+#### Environnement de développement et recette NVDA — autorisation du 20/11/2026
+
+Workspace approuvé : application Rails `YooMarkeet`, cahiers des charges et maquettes en trois racines séparées. L'ancienne configuration Serena du parent est conservée ; le nouveau projet `YooMarkeet-Rails` utilise la racine Rails. La commande MCP utilisateur ne doit plus passer `serena@latest` comme nom de projet ; la configuration du dossier Rails fournit `--project` explicitement. Les deux serveurs Ruby LSP (extension VS Code et backend Serena) doivent être vérifiés séparément après activation.
+
+**Preuves locales du 20/11/2026 :** workspace créé et ouvert dans une nouvelle fenêtre WSL, extension Shopify Ruby LSP 0.10.8 installée côté WSL. Les journaux VS Code et Serena et les processus de chaque serveur confirment séparément la racine Rails, l'exécutable Ruby 4.0.10 et `BUNDLE_GEMFILE` vers le bundle composé de l'application ; ce dernier évalue le Gemfile Rails. VS Code utilise `rvm-auto-ruby`, Ruby LSP 0.26.11 et les extensions Rails 0.4.8/RuboCop 1.92.2. Une sonde temporaire a réellement interrogé les fournisseurs VS Code : trois racines attendues, diagnostics Prism sur un document volontairement invalide, navigation depuis le contrôleur vers `GroupDelivery` à la ligne 30 du modèle ; sonde et extension temporaire retirées ensuite. Serena retrouve la même déclaration, ses références et les erreurs Prism sur une sonde invalide distincte, retirée ensuite. Les fichiers de configuration Serena parent sont identiques à leur sauvegarde préalable et ses mémoires étaient vides ; aucun ancien projet, cache ou mémoire n'a été supprimé. Les journaux signalent encore des avertissements de constantes RubyGems/URI et RDoc réinitialisées lors de la composition ; ils ne sont pas masqués et n'empêchent pas l'initialisation des deux serveurs.
+
+**Installation NVDA Windows :** télécharger uniquement depuis [NV Access](https://www.nvaccess.org/download/), sélectionner l'option sans don si souhaité (aucun achat requis), vérifier la signature numérique « NV Access Limited », puis lancer l'installateur, accepter la licence et choisir « Installer NVDA sur cet ordinateur ». Confirmer les éventuelles demandes Windows soi-même ; le démarrage automatique à l'ouverture de session n'est pas requis pour la recette. Le téléchargement officiel 2026.3.1 a été préparé dans le dossier Téléchargements Windows, sa signature Authenticode est valide et son lancement interactif a été demandé. Cela ne vaut pas confirmation de l'installation ni validation de la synthèse.
+
+**Limite de cet environnement :** PowerShell Windows est accessible depuis WSL ; les processus et contrôles UI Automation peuvent être inspectés. L'assistant n'écoute pas la sortie sonore de la session Windows et ne peut pas attester seul l'intelligibilité des annonces. Le test doit utiliser Chrome/Firefox **Windows** avec NVDA Windows, pas le Chrome Linux/Xvfb de Selenium. Le compte rendu final exige l'écoute et la confirmation de l'utilisateur.
+
+Le lanceur NVDA démarre effectivement sa copie temporaire Windows : son journal annonce NVDA 2026.3.1 AMD64 et le chargement de la synthèse OneCore. La présence d'une installation permanente n'est pas encore confirmée ; il reste à terminer l'assistant Windows et à vérifier la voix à l'oreille. Ces preuves ne constituent pas une recette des parcours ni une validation humaine.
+
+**Mise à jour du 20/11/2026 — recette manuelle en pause :** l'utilisateur confirme que NVDA fonctionne bien dans le Bloc-notes. Ce retour confirme le fonctionnement rapporté dans cette application, sans attester une installation permanente ni une annonce sur YooMarkeet. L'écoute des parcours YooMarkeet n'a pas été réalisée et n'est pas validée ; elle reprendra avec l'utilisateur lorsqu'il sera disponible. Aucune annonce entendue sur le site ni aucun résultat de parcours ne sont inventés.
+
+**Report validé par l'utilisateur le 20/11/2026 :** la recette manuelle NVDA de YooMarkeet est reportée **après intégration des maquettes validées par le client**. L'essai dans le Bloc-notes prouve seulement que NVDA et sa synthèse fonctionnent sur le poste Windows ; il **ne prouve pas que YooMarkeet est accessible**. Ce report ne vaut ni validation ni dispense : la recette NVDA finale, sur l'interface définitive et selon la procédure ci-dessous, reste **obligatoire et bloquante avant la production**. Les contrôles automatisés ou clavier réalisés d'ici là sont des préparations ; ils ne remplacent pas l'écoute humaine.
+
+**Procédure de recette accompagnée :**
+
+1. Relever versions Windows, NVDA et navigateur. Démarrer NVDA, choisir une voix française audible, identifier la touche NVDA (Insertion ou Verr. maj.) et vérifier une annonce simple. Ouvrir si utile le visualiseur de parole via NVDA+N → Outils ; ne pas y exposer de secrets ni de données réelles.
+2. Utiliser uniquement des données synthétiques et un serveur Rails local lié à l'interface de boucle locale. Ouvrir son URL localhost dans le navigateur Windows ; ne pas exposer un port publiquement. Prévoir des comptes acheteur, vendeur et plateforme avec MFA de test, sans désactiver les permissions.
+3. Tester au clavier : connexion et erreur volontaire (annonce de l'alerte et focus après erreur), nouvelle conversation et ses champs, préférences (catégories/canaux et SMS toujours indisponibles), inbox personnelle et ouverture d'une notification, brouillon d'annonce sans diffusion, puis files administrateur de rapprochement et de modération après MFA. Ne lancer aucun envoi réel ni reprise d'envoi.
+4. Pour chaque tâche, vérifier titres/repères, ordre de lecture, noms et états des contrôles, liens compréhensibles, absence de piège clavier, erreurs annoncées et retour du focus. Utiliser Tab/Maj+Tab, les commandes de lecture NVDA, H pour les titres et NVDA+Tab pour le focus selon le mode de navigation.
+5. Régler le zoom natif du navigateur à 200 %, puis vérifier reflow, accès aux commandes et focus visible à la largeur mobile et ordinateur prévue. Revenir à 100 % après recette. Distinguer ce contrôle du redimensionnement CSS automatisé.
+6. Consigner, par parcours, annonce effectivement entendue, résultat métier, anomalie/reproduction et validation humaine. Aucun succès global tant qu'un parcours requis est bloqué. Refaire obligatoirement la recette après intégration du design client validé, avant production ; elle ne remplace pas les critères distants Render reportés au bloc 15.
+
+#### Contrôles autonomes pendant la pause NVDA — 20/11/2026
+
+Sondes navigateur ponctuelles exécutées via Ruby sur l'entrée standard, sans ajout de fichier de test ni changement du code applicatif. Elles complètent les preuves locales précédentes, sans relancer les suites complètes déjà vertes. Environnement Rails `test`, comptes synthétiques `example.test`, transport e-mail `:test` vérifié avant les scénarios, serveur Capybara limité à `127.0.0.1:39071`, Chrome et pilote 157 explicitement sélectionnés ; résolution Selenium hors ligne.
+
+| Périmètre | Contrôle et résultat |
+|---|---|
+| Conversation au clavier | À deux largeurs de fenêtre, 375 et 1 280 px : accès au sélecteur par Tab, parcours sélecteur → objet → destinataire → bouton, soumission par Entrée vers un destinataire synthétique inexistant. Le refus serveur revient sur la nouvelle conversation, place le focus sur l'alerte traduite et permet de rejoindre à nouveau le formulaire par Tab puis de le quitter par Maj+Tab. Aucune conversation créée ni e-mail ajouté au transport de test. |
+| Préférences au clavier | Aux mêmes largeurs : retrait des e-mails de messages directs par Espace, puis réactivation par Entrée. Confirmation serveur, état persistant et deux événements d'historique vérifiés. Les SMS restent indisponibles, sans bouton d'activation ; aucun e-mail ajouté au transport de test. |
+| Exécution et limite | Seed `273` : **4 tests / 52 assertions**, aucun échec, erreur ni test ignoré après correction d'un sélecteur de la sonde. Le premier passage avait deux échecs : `assert_button` ne trouvait pas le libellé ARIA attendu ; le contrôle a été remplacé par un sélecteur explicite de l'attribut `aria-label`, sans modification de l'application. Aucun défaut applicatif établi par ces sondes. Elles ne prouvent ni les annonces NVDA, ni le focus visuel dans tous les états, ni une recette exhaustive clavier ou zoom natif. |
+| Inbox, brouillon d'annonce et files administrateur au clavier (complément du même jour) | Sonde temporaire conservée hors dépôt (dossier de session Copilot), mêmes conditions, fenêtres de 375 et 1 280 px. Sur chaque page : **tous les éléments focalisables visibles atteints par Tab** dans l'ordre du document (inbox 22/22, brouillon 22/22, rapprochement et modération 26/26 chacune), **indicateur de focus calculé présent** (contour ou ombre) et élément focalisé dans la zone visible, retour Maj+Tab sur le dernier puis l'avant-dernier contrôle, donc aucun piège. Inbox, avec un événement de sécurité synthétique rattaché à l'acheteur de test : « Marquer comme lue » par Entrée (compteur non lu 3 → 2), puis lien « Ouvrir » atteint par Tab et activé par Entrée vers la page compte, qui expose un titre de niveau 1. Brouillon : objet et message saisis au clavier, envoi sans groupe refusé par le serveur avec **focus placé sur l'alerte**, case de groupe cochée par Espace, puis brouillon enregistré au statut `draft`, sans e-mail ni diffusion. Files administrateur après MFA de test. Seed `273` : **6 tests / 112 assertions**, aucun échec ni erreur. Les échecs des premiers passages venaient de la sonde (Tab envoyé à l'élément, identifiants tronqués identiques, contrôle Maj+Tab après sortie de page, validation native du navigateur sur message vide, élément périmé pendant un rendu Turbo) et ont été corrigés dans la sonde seule. |
+| Observations à reprendre en recette NVDA | Après enregistrement réussi du brouillon ou ouverture d'une notification, la nouvelle page place le focus au début du document ; le message « Brouillon enregistré. » est rendu en `role=status`. Vérifier à l'écoute qu'il est bien annoncé et que le titre de la page d'arrivée est perceptible. Le zoom natif mobile n'est pas couvert. Aucun défaut applicatif établi ; aucun code modifié. |
+
+**Périmètre inchangé :** recette humaine NVDA en pause et toujours obligatoire ; Twilio strictement hors ligne, essai réel toujours requis au bloc 12 après autorisations distinctes ; preuves Render au bloc 15 et bloquantes avant production. Aucun changement de schéma, migration, nouvelle purge, migration Serena, déploiement ou activation du checkout de production. Le bloc 12 reste ouvert et le bloc 13 n'est pas commencé.
+
+#### Migration de l'outillage Serena demandée le 20/11/2026 — préparation conservée, validation native bloquée
+
+Cette intervention ultérieure autorise uniquement la migration de configuration Serena ; elle ne change pas les fonctionnalités ni les gates du bloc 12.
+
+| Point | État et preuve |
+|---|---|
+| Sauvegarde et ancienne configuration | Sauvegarde préalable vérifiée par comparaison binaire dans le dossier de session Copilot. L'ancien `.vscode/mcp.json` est conservé intégralement sous `.vscode/mcp.legacy.json`, nom non chargé automatiquement ; aucun contenu de cette configuration n'est supprimé. SHA-256 de l'original, de la sauvegarde et de l'archive : `d3dceed3fefd3292891578a54a28da55b66f76e6a00f28f23e7a9211f3a64787`. Ne pas rétablir simultanément le fichier ancien et le fichier natif. |
+| Configuration native préparée | `.mcp.json` à la racine Rails, enveloppe `mcpServers`, serveur `oraios/serena`, transport `stdio`, commande `uvx` et arguments existants conservés, `--project` et `cwd` fixés explicitement à `/home/remy/Pro/Yoo-Markeet/YooMarkeet`. JSON et chemins vérifiés ; aucun nouvel outil installé. |
+| Contrôle dans un nouveau chat Copilot | Découverte puis appels réels de `oraios-serena-initial_instructions` et `oraios-serena-serena_repl`. `s.cfg.get_current_config()` indique le projet `YooMarkeet-Rails` et un backend LSP prêt ; `s.lsp.find_symbol('/GroupDelivery', relative_path='app/models/group_delivery.rb', include_body=False)` retrouve la classe à la ligne 30. Aucune modification par le chat de contrôle. |
+| Source native non validée | Le REPL identifie son processus `151548` et son répertoire courant Rails. La lecture de sa commande réelle montre cependant `start-mcp-server --context ide-assistant --project-from-cwd`, correspondant à la définition MCP utilisateur héritée, pas au `--project` explicite du nouveau fichier. La recherche de symbole réussie ne valide donc pas la bascule native. Serena rapporte aussi le contexte effectif `claude-code` malgré l'argument `ide-assistant` ; la cause de cet écart n'est pas établie. Les processus préexistants d'autres sessions n'ont pas été arrêtés. |
+| Préservation et suite nécessaire | Configurations Serena du projet Rails et du parent, configuration Serena globale, configuration MCP utilisateur et inventaires de mémoires conservés. Une intervention sur l'activation de l'entrée utilisateur héritée reste à arbitrer avant un nouveau contrôle de provenance ; aucune modification globale n'est autorisée par défaut en l'absence de réponse de l'utilisateur. Ne pas lancer un second serveur pour contourner ce blocage. |
+| Désactivation locale étudiée (même journée) | VS Code propose `Disable (Workspace)` sur un serveur MCP d'une session d'agent : l'état est enregistré par dossier de travail dans `~/.vscode-server/data/User/globalStorage/agent-host-storage.json` (WSL), sans modifier le `mcp.json` du profil Windows. Cette action ne peut être déclenchée que par l'utilisateur depuis l'interface ; aucun réglage n'y figure à ce jour. Prérequis constaté : l'hôte transmet les désactivations au moteur Copilot par nom exact (`disabledMcpServers`). Comme `.mcp.json` réutilise le nom `oraios/serena`, désactiver l'entrée héritée couperait aussi la nouvelle. Ordre retenu si la migration est reprise : 1) désactivation workspace de l'entrée héritée par l'utilisateur, 2) renommage de l'entrée de `.mcp.json` sous un nom distinct, 3) contrôle de provenance dans une nouvelle session. |
+| Décision utilisateur du 20/11/2026 | Conserver la configuration actuelle : Serena fonctionne depuis la racine Rails. Aucune désactivation, aucun renommage et aucune modification du profil VS Code. Migration native **en attente**, à reprendre seulement si elle devient nécessaire ; elle **ne bloque pas le bloc 12**. |
+| `@ruby` et `@supabase` | Les manifestes installés les déclarent comme participants de chat d'extensions, distincts de cette configuration MCP. Aucune migration automatique. Conserver Ruby LSP ; aucune action Supabase nécessaire au périmètre Rails/PostgreSQL local actuel. |
+
+**Statut :** préparation et sauvegarde terminées, recherche sémantique fonctionnelle depuis la bonne racine, mais **migration native non déclarée validée** et mise en attente par décision utilisateur, sans effet bloquant sur le bloc 12. Aucun code Rails, schéma ou donnée métier modifié ; NVDA en pause, Twilio hors ligne, bloc 13 non commencé.
+
+#### Fiche de décision — essai Twilio réel du bloc 12 (préparée le 20/11/2026, non approuvée)
+
+Cette fiche prépare la décision de l'utilisateur. Elle **n'autorise rien** : aucun compte, crédit, appel, SMS réel ni dépense sans accord distinct et explicite. Légende : **Écrit public** = page Twilio publique datée, consultée sans compte (ni devis, ni contrat, ni engagement de Twilio envers YooMarkeet) ; **À confirmer** = à obtenir par écrit (devis, console, support ou commercial) ou à décider par l'utilisateur. **Aucun élément n'est à ce jour confirmé par un écrit contractuel ou un devis Twilio adressé à YooMarkeet.**
+
+**1. Coûts unitaires** — pages revérifiées le 20/11/2026 ([SMS France](https://www.twilio.com/en-us/sms/pricing/fr), « Pricing current as of November 2026 » ; [Verify](https://www.twilio.com/en-us/verify/pricing), « as of October 2026 ») ; valeurs identiques aux relevés des 17 et 18/11.
+
+| Poste | Écrit public (USD, hors taxes) | À confirmer |
+|---|---|---|
+| SMS sortant France, Sender ID alphanumérique ou numéro international | 0,0798 par **segment** ; « additional carrier fees may apply » | Frais opérateur réels pour la France, devise de facture, TVA/autoliquidation |
+| Verify (OTP par SMS) | 0,05 par vérification **réussie** + frais du canal SMS ; pas de frais de base si échec/expiration, mais chaque SMS envoyé (y compris relance) reste facturable | Tarif du canal SMS Verify vers la France (le tableau Verify ne cite que les États-Unis et renvoie aux prix SMS) ; expéditeur utilisé par Verify |
+| Message terminé en `Failed` | 0,001 par message | Autres frais d'échec ou de rejet opérateur |
+| Sender ID alphanumérique | Location gratuite ; SMS uniquement, sens unique | Frais ou délais d'enregistrement France |
+| Options non retenues pour l'essai | SMS entrant 0,0075 ; numéro international dès 1,15/mois ; Engagement Suite 0,015 (1 000 gratuits/mois) ; protection SMS pumping 0,025/message | Ne pas activer ; confirmer si une protection anti-fraude Verify est incluse sans surcoût |
+
+**2. Coût de l'essai et plafond proposé** — remplace, pour l'essai seul, les propositions antérieures non approuvées (2 USD d'essai, pilote 15 USD, 5 USD/jour, 25 USD/mois). Ces dernières restent des pistes pour une activation générale, qui exigera un nouvel accord.
+
+| Scénario (France métropolitaine, 1 segment) | Calcul public | Total HT | Avec 20 % de TVA éventuelle |
+|---|---|---|---|
+| Nominal : 1 OTP réussi + 1 alerte | 2 × 0,0798 + 0,05 | **0,2096 USD** | 0,2515 USD |
+| Avec 1 relance OTP | 3 × 0,0798 + 0,05 | **0,2894 USD** | 0,3473 USD |
+| Maximum autorisé par le protocole d'essai (révisé le 20/11/2026) : 3 envois de code au total (relance ou second challenge compris), 1 seul succès, 1 alerte, 4 échecs `Failed` | 4 × 0,0798 + 0,05 + 4 × 0,001 | **0,3732 USD** | 0,4478 USD |
+
+**Plafond proposé : 2 USD tout compris pour l'essai**, afin d'absorber des frais opérateur inconnus. Le seuil d'arrêt strict de 1 USD, appliqué **avant** chaque appel sur les montants réservés, est défini à la section 11 ; il remplace la formule antérieure « arrêt au-delà de 1 USD réellement constaté ». Plafond appliqué à trois niveaux : réservation applicative atomique (devise USD, période limitée à l'essai), alerte d'usage côté Twilio et absence de recharge automatique. **À confirmer :** montant minimal de crédit éventuellement exigé à l'ouverture d'un compte payant (non publié sur les pages consultées : il s'agit d'une avance, pas de la dépense autorisée), sort du solde non utilisé, possibilité d'un plafond dur côté Twilio (les alertes d'usage ne coupent pas la dépense) et différences d'un compte d'essai gratuit (destinataires vérifiés uniquement, mention ajoutée au message susceptible de changer la segmentation, Sender ID possiblement indisponible).
+
+**3. Expéditeurs et formalités**
+
+| Point | Écrit public | À confirmer ou décider |
+|---|---|---|
+| Alerte transactionnelle | Trafic A2P France : pas de numéro mobile français ; Sender ID alphanumérique, short code ou numéro de plateforme technique ([restrictions France](https://help.twilio.com/articles/223133827-Limitations-on-sending-SMS-to-French-mobile-numbers-)) | Proposition : Sender ID `YooMarkeet` ; éligibilité, délai d'enregistrement et comportement en l'absence d'enregistrement |
+| Formalités Sender ID France | LOA signée et documents d'enregistrement ([procédure](https://help.twilio.com/articles/36973882933787-How-to-Register-an-Alphanumeric-Sender-ID-in-France)) | Signataire de la LOA (exploitant de la plateforme ou client GAEC), pièces à fournir, délai |
+| OTP Verify | « Managed number pool », « Regulations Compliance », messages modèles approuvés | Expéditeur effectivement affiché en France, possibilité d'utiliser `YooMarkeet`, texte et langue du message |
+| Organisation | Création de compte et acceptation des [conditions](https://www.twilio.com/en-us/legal/tos) (16/07/2026) | Titulaire du compte et de la facturation, moyen de paiement, personne habilitée |
+
+**4. Traitement des données**
+
+| Donnée ou point | Écrit public | À confirmer ou décider |
+|---|---|---|
+| Données transmises | Numéro E.164 du volontaire, OTP généré par Twilio, texte d'alerte synthétique, métadonnées (SID, statuts, horodatages, frais) | Texte exact sans donnée personnelle ni commerciale réelle |
+| Région | Messaging disponible en IE1 ; Verify SMS non listé en IE1 ([disponibilité régionale](https://www.twilio.com/docs/global-infrastructure/regional-product-and-feature-availability), [résidence SMS UE](https://www.twilio.com/docs/global-infrastructure/sms-eu-data-residency)) ; secours, opérateurs et support peuvent impliquer d'autres régions | Région de chaque produit, transferts hors UE et garanties ; aucune résidence UE de bout en bout n'est promise |
+| Cadre contractuel | [DPA](https://www.twilio.com/en-us/legal/data-protection-addendum) daté du 09/04/2026, rattaché au contrat | Acceptation du DPA, liste des sous-traitants, rétention des journaux de messages et de Verify, possibilité de suppression ou d'anonymisation après l'essai |
+| Côté YooMarkeet | Numéro chiffré, empreinte HMAC, SID et statuts seulement ; filtrage des journaux testé hors réseau | Consentement écrit du volontaire pour l'essai ; aucun OTP, numéro, corps ou secret dans les journaux, tickets ou rapport ; aucune nouvelle purge sans accord |
+
+**5. Prérequis techniques non encore réalisés** — à valider avant tout essai, par une proposition d'architecture distincte.
+- Le gateway refuse tout environnement autre que `test` et ne dispose d'aucun transport HTTP : il faut un transport réel, des credentials hors dépôt et une autorisation limitée à l'essai (environnement dédié, liste d'autorisation d'un seul numéro, coupe-circuit, `sms_enabled` réservé au volontaire).
+- **Callback de statut :** Twilio doit joindre une URL HTTPS publique. Sans Render (bloc 15), deux options sont possibles :
+  - **A** — tunnel HTTPS temporaire vers un serveur local : expose un port et ajoute un tiers qui voit les callbacks, numéro compris ;
+  - **B** — lire le statut final et le prix par l'API REST et la console, puis reporter le callback réel signé à la recette Render du bloc 15, ce qui modifie le périmètre de l'essai.
+- **Choix à faire par l'utilisateur. Recommandation : B**, qui n'expose rien et n'ajoute aucun tiers, à condition d'accepter que le callback réel bascule au bloc 15. **Option B retenue par l'utilisateur le 20/11/2026** (voir la section suivante).
+
+**6. Déroulé proposé** (une seule session, journal expurgé)
+
+1. Accords écrits : coûts et plafond, expéditeur, données, option callback, volontaire et numéro, compte.
+2. Création du compte par l'utilisateur, sans recharge automatique, avec alerte d'usage ; credentials dans le gestionnaire de secrets, jamais dans le dépôt ni dans le chat.
+3. Activation limitée au seul numéro autorisé ; tout autre numéro est refusé.
+4. Verify : démarrage, au plus 3 envois de code au total sur la séance (relances et second challenge compris), saisie d'un code faux puis du bon ; le numéro devient vérifié.
+5. Consentement distinct aux alertes, puis une alerte transactionnelle d'un segment.
+6. Contrôle du statut final par l'API REST ou la console Twilio (option B retenue, aucun callback réel), du rapprochement de la tentative et du coût facturé dans la console, comparé à la réservation.
+7. Retrait du consentement : la nouvelle alerte est refusée sans SMS. Changement de numéro : vérification invalidée et alerte refusée sans SMS.
+8. Coupure : SMS désactivés, credentials révoqués ou désactivés, solde et dépense relevés ; rapport expurgé consigné dans ce plan.
+
+**7. Critères de réussite**
+- Un seul numéro joint.
+- Réservé + engagé ≤ 1 USD à tout instant (toute opération qui le dépasserait est refusée avant l'appel) ; dépense facturée ≤ montant réservé, et en tout état de cause ≤ 2 USD.
+- Code faux refusé et bon code approuvé.
+- Alerte reçue avec l'expéditeur convenu et un seul segment.
+- Statut terminal cohérent et rattaché à la bonne tentative, sans doublon ni rétrogradation.
+- Coût réservé ≥ coût facturé.
+- Retrait du consentement et changement de numéro bloquants sans émission.
+- Aucun OTP, numéro complet, corps de message ou secret dans les journaux.
+- SMS de nouveau désactivés en fin d'essai.
+
+Tout écart (expéditeur réécrit, segment supplémentaire, frais imprévu, statut incohérent) fait échouer l'essai et ouvre un correctif avant nouvel accord.
+
+**8. Déjà vérifié en local, hors réseau — non relancé pour cette fiche :**
+- `TwilioSmsGateway` et ses contrats : refus hors test et sans transport, entrées invalides, 404, timeout, absence de rejeu, filtrage ;
+- signatures des callbacks avec le validateur officiel `twilio-ruby` 7.13.1, reçus idempotents, contradictions visibles et ordre inversé ;
+- registre budgétaire atomique avec enveloppe Verify unique par challenge et limites 10 min, 5 essais, 3/15 min, 5/jour ;
+- états incertains sans renvoi ni libération, rapprochement sous MFA, invalidation au changement de numéro, consentement distinct, `sms_enabled` à `false` ;
+- preuves de référence : suite Rails 682 tests / 5 574 assertions (seed 273), navigateur 3 × 22 tests, RuboCop, Brakeman, Bundler Audit et image Docker hors réseau.
+
+**Aucun de ces tests ne remplace l'essai réel**, qui reste un critère obligatoire de clôture du bloc 12.
+
+**9. Décision du 20/11/2026 — option B et report des callbacks réels**
+- **Option B retenue** : pendant l'essai du bloc 12, statut final, prix et nombre de segments sont lus par l'API REST ou la console Twilio. Aucun tunnel, aucune URL publique, aucune route de callback exposée.
+- **Seul l'essai des callbacks Twilio réels signés est reporté au bloc 15** (recette Render). Il reste **obligatoire et bloquant avant la production**.
+- Signature (validateur `twilio-ruby` 7.13.1) et idempotence des reçus : **acquises hors réseau uniquement**. Elles ne valent pas preuve de bout en bout.
+
+**10. Réponses préalables à l'autorisation** (pages publiques consultées le 20/11/2026, sans compte)
+
+| Question | Écrit public | À confirmer ou décider |
+|---|---|---|
+| Le compte gratuit suffit-il ? | **Non.** [Limites d'essai](https://help.twilio.com/articles/360036052753) : Sender ID alphanumérique interdit en projet d'essai ; envois uniquement vers des numéros vérifiés (le même numéro volontaire servirait aux deux produits) ; préfixe « Sent from a Twilio trial account » ; Verify limité à 35 SMS/jour avec nom verrouillé « SAMPLE TEST ». En France, l'expéditeur numérique international n'est ni supporté ni préservé ([guidelines France](https://www.twilio.com/en-us/guidelines/fr/sms)). | — L'essai gratuit ne remplit ni le critère d'expéditeur ni celui du texte ; il est écarté. |
+| Coût minimal du compte payant | Passage en payant par un solde prépayé : montants proposés 20, 50 ou 100 USD, ou « Custom amount » ([mise à niveau](https://help.twilio.com/articles/55716209928475)) ; solde d'essai perdu ; recharge automatique optionnelle ; nom légal, téléphone, éventuellement pièce d'identité. TVA : autoliquidation avec un numéro de TVA UE valide, sinon TVA française de 20 % ([TVA](https://help.twilio.com/articles/360037869013)). | **Minimum du montant personnalisé non publié.** Hypothèse prudente : avance de **20 USD HT**, soit **24 USD avec TVA** sans numéro de TVA, dont au plus 2 USD consommés. Remboursement du solde inutilisé non trouvé : à considérer **non remboursable** jusqu'à écrit contraire. Entité contractante Twilio (US ou Irlande) et devise de facture à confirmer. **L'avance de trésorerie dépasse le plafond de 2 USD : elle exige un accord distinct de celui sur la dépense.** |
+| Signataire de la LOA (Sender ID France) | « Authorized signatory of the Sender », sur papier à en-tête avec tampon, envoi à senderid@twilio.com ([procédure](https://help.twilio.com/articles/36973882933787)). | Représentant légal ou mandataire habilité **de l'entité qui exploite YooMarkeet et détient la marque**, logiquement aussi titulaire du compte Twilio. Le GAEC ne signe que s'il est l'émetteur. Délai non officiel : 5 à 10 jours ouvrés. Contradiction publique à lever : la page guidelines indique « Pre-registration: Not Required », la procédure d'aide exige la LOA. |
+| Expéditeur affiché — Messaging (alerte) | Sender ID alphanumérique préservé en France ; noms génériques à éviter ; sur NRJ Mobile et Truphone, réécriture en short code aléatoire. | Proposé : **`YooMarkeet`** après enregistrement. Comportement avant enregistrement (blocage ou réécriture) à confirmer. Le volontaire doit être hors NRJ Mobile/Truphone, sinon l'essai d'expéditeur échoue par construction. |
+| Expéditeur affiché — Verify (OTP) | Expéditeurs génériques AUTHMSG, TWVerify ou VerifyTWL par défaut dans 79 pays ; Sender ID propre possible en cochant l'usage Verify dans le formulaire d'enregistrement ([Verify](https://help.twilio.com/articles/19753651809947)). | Demander **`YooMarkeet` pour Messaging et Verify dans la même demande**. Présence de la France dans les 79 pays et expéditeur réel sans enregistrement : à confirmer par écrit. Texte et langue de l'OTP à confirmer. |
+| Données — Messaging | Disponible en région IE1 ; Message Redaction masque le corps et/ou les 4 derniers chiffres dans la console, l'API et le support ; données non masquées accessibles 24 h, puis stockage restreint « for compliance ». | Durée de ce stockage restreint non publiée. Activer la rédaction (compatible avec l'option B : on lit statut, prix, segments et SID, pas le corps). IE1 implique des identifiants propres à la région : à confirmer. |
+| Données — Verify | Verify SMS non listé en IE1 ([disponibilité régionale](https://www.twilio.com/docs/global-infrastructure/regional-product-and-feature-availability)) : traitement hors région UE. | Rétention et rédaction propres à Verify non trouvées. Garanties de transfert hors UE (DPA du 09/04/2026, clauses types) et liste des sous-traitants à confirmer. |
+| Cadre commun | [Conditions](https://www.twilio.com/en-us/legal/tos) du 16/07/2026 et [DPA](https://www.twilio.com/en-us/legal/data-protection-addendum) du 09/04/2026 pour les deux produits. | Acceptation par l'entité titulaire ; consentement écrit du volontaire ; mention dans le registre des traitements. |
+
+**11. Garde-fou de réservation du coût maximal** (proposition, non implémentée)
+
+Principe : **aucune émission sans réservation préalable de son coût maximal**. La facture Twilio, éventuellement tardive, n'est jamais la base de l'arrêt ; elle sert seulement au rapprochement.
+
+- **Unités :** `unit_exponent = 3` (millième d'USD), arrondi **au supérieur** ; le tarif 0,0798 est réservé à 80.
+- **Coût maximal par opération** = (SMS 1 segment + frais `Failed` + frais Verify si applicable) × 1,5 de marge pour frais opérateur inconnus × 1,2 de TVA éventuelle :
+  - `verification_start` (envoi ou relance) : (80 + 1 + 50) × 1,5 × 1,2 = **236** ; les 50 du succès Verify sont réservés à **chaque** envoi, par prudence ;
+  - `delivery` (alerte) : (80 + 1) × 1,5 × 1,2 = **146** ;
+  - `verification_check` : aucune nouvelle réservation, déjà couvert par l'enveloppe du challenge (comportement actuel).
+- **Trois montants distincts (corrigé le 20/11/2026)** :
+
+| Montant | Nature | Où il s'applique | Statut |
+|---|---|---|---|
+| **1 USD — seuil d'arrêt strict** | Limite technique de la séance, sur les montants **réservés** (majorés de la marge et de la TVA) | `global_limit_units = user_limit_units = number_limit_units = 1000` dans la période `approved` du pilote. Toute opération dont `réservé + engagé + coût maximal > 1000` est **refusée avant l'appel**, même si le scénario reste inachevé. | Proposé, non autorisé |
+| **2 USD — plafond de dépense de l'essai** | Dépense réellement facturée, tout compris, que l'utilisateur accepterait au pire | Aucune règle de code : c'est la tolérance si la facture dépasse la réservation (frais au-delà de la marge, opération incertaine). Un dépassement de la réservation arrête le pilote (voir « Rapprochement ») ; un dépassement de 2 USD serait un incident à consigner. | Proposé, non autorisé |
+| **≥ 20 USD (24 avec TVA) — avance prépayée** | Trésorerie exigée par Twilio pour ouvrir le compte payant, non dépensée | Solde Twilio, hors application ; minimum et remboursement à confirmer (section 13) | **Accord séparé requis** |
+
+- **Conséquence sur le protocole :** l'ancien maximum à 1 090 unités dépasse le seuil strict et est abandonné. Nouveau maximum : **3 envois de code au total + 1 alerte = 3 × 236 + 146 = 854 unités**. Comme un 4ᵉ envoi (944) passerait encore sous 1 000 mais empêcherait l'alerte, la porte du pilote refuse aussi tout 4ᵉ `verification_start` sur la période (compteur sous verrou). Séquence type : envoi (236), relance éventuelle (472), alerte (618 ou 382), un second challenge au plus si le premier a expiré (854).
+- **Ordre et atomicité** (déjà en place dans `SmsBudgetLedger.reserve!`) : verrou de la période puis des compartiments global, utilisateur et numéro. Refus si `réservé + engagé + coût maximal > limite`. Réservation créée avant tout appel réseau.
+- **Pas de libération sur incertitude :** un délai, une erreur réseau ou une réponse ambiguë passe en `uncertain` et reste comptée. La libération exige une attestation sous MFA (existant).
+- **Rapprochement (option B) :** lecture par l'API de `price` (valeur absolue, hors taxes), `price_unit` et `num_segments` pour l'alerte. Un segment supplémentaire ou un prix réel supérieur à la part hors taxes réservée déclenche une contradiction et **arrête le pilote**. Tant que le prix d'une alerte est encore vide, aucune nouvelle opération n'est autorisée. Pour Verify, le prix par SMS n'apparaît pas dans la ressource Verification : il n'est lisible que dans la console ou les relevés d'usage, possiblement en différé ; c'est pourquoi la borne Verify doit être documentée avant l'essai (ci-dessous). L'engagement conserve le montant réservé ; il n'est jamais réduit avant la facture.
+- **Bornes côté Twilio** (complémentaires, non suffisantes seules) : recharge automatique désactivée ; autorisations géographiques limitées à la France pour Messaging et Verify ; alerte d'usage. Le solde prépayé ne fait pas office de plafond (avance ≥ 20 USD probable).
+
+**Confirmation ou remplacement de la marge × 1,5**
+
+1. **Avant l'essai — borne documentée :** la demande écrite (section 13) réclame le prix maximal par segment vers la France, frais opérateur compris, pour Messaging (Sender ID alphanumérique) et pour le canal SMS de Verify, ainsi que tout autre frais par message ou par vérification. Si Twilio répond par écrit, la réservation devient : `arrondi_supérieur((prix documenté + frais documentés) × 1,2 si TVA facturée)`, sans marge arbitraire. La source et la date sont inscrites dans `approval_reference` de la période.
+2. **Sans réponse écrite :** la marge × 1,5 reste une **hypothèse** (couvre environ 0,04 USD de frais par SMS). Elle n'est utilisable que si l'utilisateur l'accepte explicitement dans l'autorisation de l'essai ; sinon l'essai attend la réponse.
+3. **Pendant l'essai — contrôle empirique seulement :** le prix observé peut **arrêter** le pilote s'il dépasse la réservation ; il ne peut jamais **réduire** la marge. Seul un document Twilio peut la remplacer.
+4. **TVA :** retirer le facteur 1,2 seulement si l'autoliquidation est confirmée (numéro de TVA intracommunautaire valide enregistré sur le compte).
+
+**12. Plan du pilote mono-numéro avec coupe-circuit** (architecture proposée ; aucun code avant validation, transport réel ajouté en dernier)
+
+| Brique | Proposition | Fichiers pressentis |
+|---|---|---|
+| Porte d'émission unique | Nouvel objet `SmsEmissionGate`, appelé sous verrou juste avant chaque appel au gateway. Il autorise soit le mode `test` hors réseau (existant), soit le pilote si **toutes** les conditions sont réunies : environnement autre que `production` ; variable `SMS_PILOT_ENABLED=1` dans le processus ; période `approved` en cours et non close ; empreinte HMAC du numéro égale à l'**unique** empreinte autorisée ; seuil strict de 1 000 unités respecté ; au plus 3 `verification_start` sur la période ; aucun prix d'alerte encore inconnu ou en contradiction. Production refusée jusqu'au bloc 15. | `app/services/sms_emission_gate.rb`, `twilio_sms_gateway.rb` (`ensure_offline!` remplacé par la porte) |
+| Liste d'autorisation | Une seule empreinte HMAC (`SmsSecurity.digest`) stockée dans les credentials chiffrés locaux. Le numéro en clair n'apparaît ni dans le dépôt, ni dans le chat, ni dans les journaux ; il est saisi par le volontaire dans l'interface existante `/phone_contact`. | credentials (hors dépôt en clair) |
+| Coupe-circuit | Trois interrupteurs indépendants, chacun suffisant : (1) retirer `SMS_PILOT_ENABLED` ; (2) clore la période (`ends_at` à maintenant), par une action administrateur sous MFA ou à son expiration automatique ; (3) révoquer la clé API Twilio. Arrêt automatique en cas de contradiction de rapprochement, de dépassement du seuil de 1 USD ou de numéro non autorisé. | `SmsEmissionGate`, période budgétaire existante |
+| `sms_enabled` | Reste `false` dans `config/communications.yml` ; la porte crée une exception pour le seul pilote, sans activer les SMS pour les autres utilisateurs. | inchangé |
+| Lecture des statuts (option B) | Service `SmsPilotStatusReader`, déclenché à la main par l'administrateur sous MFA : lecture du Message (`status`, `price`, `num_segments`) et de la Verification (`status`), mise à jour via `SmsDeliveryReconciliation` existant. Aucune route de callback activée. | `app/services/sms_pilot_status_reader.rb` |
+| Transport réel (dernière étape) | Transport HTTPS fondé sur `twilio-ruby` 7.13.1 (déjà présent) : délais courts, **aucune relance automatique**, clé API restreinte, journaux filtrés ; injecté seulement si la porte l'autorise. | `twilio_sms_gateway.rb` |
+| Rapport | Rapport expurgé : SID tronqués, statuts, prix, réservé/engagé ; ni numéro, ni OTP, ni corps. | ce plan |
+
+**Ordre de livraison proposé :**
+1. Porte et liste d'autorisation, avec transport factice.
+2. Rapprochement des prix et seuil d'arrêt.
+3. Lecture des statuts.
+4. Revue et audits.
+5. Seulement ensuite, transport réel, inactif tant que la variable et la période ne sont pas posées.
+
+**Tests hors réseau associés :**
+- refus si l'une des conditions de la porte manque ;
+- refus de tout numéro autre que l'empreinte autorisée, **avant** réservation ;
+- refus en `production` ;
+- refus après clôture ou expiration de la période ;
+- refus **avant l'appel** de toute opération qui porterait réservé + engagé au-delà de 1 000 unités, y compris quand le scénario reste inachevé ;
+- refus du 4ᵉ envoi de code de la période, et alerte toujours possible après 3 envois (854 ≤ 1 000) ;
+- refus d'une nouvelle opération tant que le prix de l'alerte précédente est inconnu ;
+- une incertitude n'est pas libérée ;
+- prix réel supérieur au montant réservé ou segment en plus : contradiction et arrêt ;
+- aucune relance automatique du transport ;
+- journaux sans numéro, OTP, corps ni secret ;
+- `sms_enabled` inchangé pour les autres utilisateurs.
+
+**13. Projet de demande écrite à Twilio** (préparé le 20/11/2026 ; **non envoyé**, à relire et envoyer par l'utilisateur s'il le souhaite)
+
+Canal : formulaire commercial public ou adresse indiquée par Twilio. Un ticket au support exige un compte, non autorisé à ce stade. Les champs entre crochets sont à compléter par l'utilisateur ; ne joindre ni numéro de téléphone, ni identifiant, ni document d'identité à ce stade.
+
+> **Subject:** Pre-sales questions — SMS (France) with Messaging and Verify, alphanumeric Sender ID, minimum top-up and EU data processing
+>
+> Hello,
+>
+> We are [legal entity name], operator of the YooMarkeet e-commerce platform in France. Before creating a paid account, we would like written answers to the following questions for a small one-recipient pilot (one OTP via Verify and one transactional SMS via Messaging, both to a French mobile number).
+>
+> **Billing**
+> 1. What is the minimum initial payment required to upgrade to a paid account (minimum "custom amount")? Which currency and which Twilio entity would invoice a French company?
+> 2. Is any unused prepaid balance refundable, at account closure or otherwise? Under which conditions?
+> 3. Can auto-recharge be fully disabled, and is there any hard spending limit that blocks traffic (not only usage alerts)?
+> 4. With a valid EU VAT number, is the reverse-charge mechanism applied (no VAT added)? Without it, is 20% French VAT added?
+>
+> **Pricing to France**
+> 5. What is the maximum all-inclusive price per SMS segment to French mobile networks with an alphanumeric Sender ID, including any carrier or regulatory fees?
+> 6. For Verify SMS to France: what is the SMS channel price per message, the fee per successful verification, and any other per-attempt fee? Are re-sends billed as separate SMS?
+> 7. Where can the actual price of Verify SMS be read per message (API resource, usage records, console), and with what delay?
+>
+> **Sender ID — Messaging and Verify**
+> 8. We would like to use the alphanumeric Sender ID "YooMarkeet" for both Messaging and Verify in France. Is it eligible, and can a single registration cover both products?
+> 9. Your France guidelines page states "Pre-registration: Not Required", while your help article requires a signed Letter of Authorization. Which applies today? Who must sign it (legal representative of the sending entity?), which documents are required, and what is the usual processing time?
+> 10. Before registration is approved, what happens to SMS sent to France with this Sender ID (blocked, or replaced by a generic or numeric sender)?
+> 11. Without a custom Sender ID, which sender is displayed for Verify SMS in France?
+> 12. Is the sender still rewritten for subscribers of NRJ Mobile or Truphone?
+>
+> **Data processing**
+> 13. Verify SMS does not appear to be available in the IE1 region. In which countries are Verify data (phone number, OTP, logs) processed and stored, and which transfer safeguards (e.g. Standard Contractual Clauses in the DPA dated 9 April 2026) apply?
+> 14. What is the retention period of Verify logs (phone numbers, codes, attempts), and can they be redacted or deleted on request after the pilot?
+> 15. For Messaging with Message Redaction enabled, how long is the restricted "for compliance" copy retained?
+> 16. Where is the current list of sub-processors for Messaging and Verify?
+>
+> Thank you for confirming these points in writing.
+>
+> Kind regards,
+> [Name, role, legal entity, contact e-mail]
+
+Les réponses seront reportées dans les sections 1, 3, 4, 10 et 11, en distinguant « confirmé par écrit Twilio » des autres sources. L'entité titulaire et le signataire seront validés ensuite par l'utilisateur.
+
+**Décision du 20/11/2026 (13 h 41) :**
+- Le protocole des sections 11 à 13 est validé **comme base de discussion uniquement**. Il n'autorise ni code, ni paiement, ni essai.
+- La marge × 1,5 **n'est pas acceptée comme garantie de coût**. Le cas 2 de la section 11 (essai sans réponse écrite) est donc exclu : l'essai attend une borne documentée par Twilio.
+- L'utilisateur envoie lui-même la demande de la section 13 via le formulaire commercial Twilio.
+- En attente de la réponse écrite de Twilio sur : versement minimum et remboursement, tarifs maximaux, expéditeurs Messaging et Verify, traitement des données Verify hors UE.
+- L'entité titulaire et le signataire seront validés après cette réponse.
+
+**Statut :** en attente de la réponse écrite de Twilio ; zéro dépense autorisée ; aucun compte, crédit, appel API ni SMS réel. Bloc 12 ouvert, bloc 13 non commencé, checkout de production bloqué, aucune ressource Render.
+
+### Pause du bloc 12 — décision de l'utilisateur du 20/11/2026 (13 h 47)
+
+**Le bloc 12 est mis en pause, sans être clôturé.** Aucune vérification ci-dessous n'est considérée comme validée ; toutes restent **obligatoires et bloquantes avant la production**.
+
+| Vérification | Nouveau moment | Conditions préalables |
+|---|---|---|
+| Essai réel Twilio (Verify + alerte, statuts suivis par API/console, option B) | **Recette de fin de projet** | Réponse écrite de Twilio (section 13 de la fiche) puis **autorisation distincte** de l'utilisateur sur avance, dépense, expéditeur, données, entité et signataire |
+| Essai des callbacks Twilio réels signés | Bloc 15 (recette Render), inchangé | Ressources Render autorisées après validation du site |
+| Recette d'écoute NVDA des parcours YooMarkeet | **Après intégration du design final** validé par le client | Maquettes validées et intégrées |
+| Autres preuves Render du bloc 12 | Bloc 15, inchangé | Idem |
+
+- Ces reports remplacent la mention « essai réel obligatoire au bloc 12 » : l'essai reste obligatoire, mais n'est plus attendu pour poursuivre le développement.
+- **Exception à la règle « bloc 13 interdit avant clôture du bloc 12 »** : l'utilisateur autorise le **cadrage** du bloc 13 malgré la pause. Aucun code ni migration du bloc 13 avant validation explicite de son architecture.
+- Twilio reste désactivé (`sms_enabled: false`, gateway limité aux tests hors réseau) : aucun compte, crédit, appel ni SMS réel. Aucun déploiement ; checkout de production bloqué.
 
 ### Dépendances validées depuis les blocs 8 et 10
 
@@ -1310,6 +1636,397 @@ Mettre en place des communications dont les destinataires, le contexte et la con
 ---
 
 ## Bloc 13 — Espaces et opérations d’administration
+
+### Cadrage d'architecture — version corrigée du 20/11/2026 ; principes, schéma de l'incrément 1, matrice cible et délégation validés le 20/11/2026 à 13 h 59 ; incréments 1 et 2 réalisés et validés ; incrément 3 : seul le volet catalogue et stocks est réalisé (autres domaines NON AUTORISÉS) ; incréments 4 à 6 NON AUTORISÉS
+
+Cadrage autorisé malgré la pause du bloc 12. Il s'appuie sur l'existant inspecté le 20/11/2026 :
+- `shops.user_id` est unique, donc un seul responsable par boutique.
+- Les comptes portent `users.seller` et `users.platform_admin`, avec un index unique sur ce dernier : un seul administrateur plateforme.
+- `group_memberships` connaît les rôles `primary`, `deputy` et `member`.
+- Les contrôleurs `Seller::*` résolvent la boutique par `Current.user.shop`, puis appellent `ActsAsTenant.with_tenant` sous `with_lock`.
+- 21 policies testent `user.shop` ou `shop.user_id == user.id`.
+- L'accès administrateur motivé dure 10 minutes et reste lié à la session MFA (`ModerationAccess`, `PlatformAdminAccessLog`).
+- Les alertes de stock sont créées pour le seul responsable (`ServiceNotificationEvent.record_stock!`).
+- `config/retention.yml` contient déjà les règles différées `invitations` (ligne 14 de la matrice, `deferred_to_block: 13`) et `collaborator_permission_history` (ligne 11, 36 mois). Le `deferred_to_block: 10` de cette dernière est obsolète : il sera corrigé à 13.
+- Aucune diffusion Turbo Stream ni Action Cable n'existe aujourd'hui.
+- Aucune matrice des droits n'existe en fichier séparé. La matrice ci-dessous deviendra la référence après validation.
+
+#### Décisions validées par l'utilisateur le 20/11/2026 (13 h 53)
+- Les principes ci-dessous sont validés : refus par défaut, isolation entre boutiques, révocation immédiate et séparation des rôles.
+- Une même personne peut être responsable d'une boutique et collaboratrice d'une autre. **Ses droits ne se cumulent jamais entre les deux** : chaque requête est évaluée pour la seule boutique active, avec le rôle et les permissions qu'elle y détient.
+- Les décisions sur les demandes de création ou de rattachement de groupe restent **réservées au responsable de la boutique**. Elles ne sont pas délégables, même à un collaborateur `staff`.
+- Restent à valider : le schéma, la matrice, la délégation, la conservation, le périmètre plateforme et le détail de l'incrément 1. Aucune migration ni ligne de code n'est écrite avant cette validation.
+
+#### 1. Principes non négociables (validés)
+1. **Refus par défaut**
+   - Tout accès vendeur passe par un objet unique `ShopAccess` : utilisateur, boutique, rôle `owner` ou `staff`, permissions.
+   - Une permission absente vaut refus. Une route vendeur sans règle déclarée est elle aussi refusée (section 6).
+2. **Isolation entre boutiques**
+   - La boutique active est résolue côté serveur à chaque requête.
+   - Toutes les lectures passent par `ActsAsTenant.with_tenant` et `policy_scope`.
+   - Clés `shop_id` en `null: false` et clés étrangères composites `(id, shop_id)`.
+   - Aucune union de droits entre boutiques (voir la décision ci-dessus).
+3. **Révocation immédiate**
+   - Aucune permission n'est mise en cache dans la session ou un cookie.
+   - Les droits sont relus en base à chaque requête et, pour les écritures, sous verrou de l'adhésion.
+   - Les jobs revérifient la permission au moment de l'envoi.
+4. **Séparation des rôles, sans élévation**
+   - Collaborateur, responsable, administrateur de groupe et administrateur plateforme sont des rôles distincts, sans héritage entre eux.
+   - Un délégataire ne transmet jamais plus que son propre périmètre (section 3 bis).
+5. **Traçabilité**
+   - Chaque invitation, acceptation, attribution, retrait et révocation est journalisé : auteur, date, action et objet.
+   - Le journal ne contient ni adresse IP, ni jeton, ni contenu consulté.
+
+#### 2. Schéma proposé (à valider) — invitation temporaire distincte de l'adhésion durable
+
+| Table | Nature | Colonnes principales | Contraintes, index et conservation |
+|---|---|---|---|
+| `shop_staff_invitations` | **Temporaire** : une invitation en attente, nominative, à usage unique | `shop_id`, `invited_by_id`, `recipient_email` (normalisé), `token_digest`, `permissions` (liste fermée figée à l'émission), `expires_at` (émission + 7 jours), `accepted_at`, `revoked_at` | Même modèle que `group_invitations` : `acts_as_tenant :shop`, `token_digest` unique, `(id, shop_id)` unique, index `(shop_id, created_at)` et `(shop_id, recipient_email, expires_at)`, `CHECK` excluant `accepted_at` et `revoked_at` à la fois. Une seule invitation en attente par boutique et par adresse. **Seul le condensé SHA-256 du jeton est stocké** ; le jeton clair n'existe que dans l'e-mail. Matrice, ligne 14 : invalide à 7 jours, puis **supprimée sous 30 jours** après l'expiration. Une invitation acceptée ou révoquée est supprimée sous la même échéance. |
+| `shop_staff_memberships` | **Durable** : le lien entre un compte vérifié et une boutique, créé seulement à l'acceptation | `shop_id`, `user_id`, `status` (`active`/`revoked`), `accepted_at`, `revoked_at`, `revoked_by_id`, `lock_version` | `acts_as_tenant :shop` ; unique `(shop_id, user_id)` et `(id, shop_id)` ; index `(user_id, status)` ; `CHECK` de cohérence entre statut et dates. Le responsable ne peut pas être collaborateur de sa propre boutique (contrôle sous verrou et test). **Aucune colonne de jeton ni d'e-mail d'invitation.** Ré-inviter une personne révoquée réactive la même ligne après une nouvelle acceptation. |
+| `shop_staff_permissions` | État courant des droits | `shop_id`, `shop_staff_membership_id`, `permission`, `granted_by_id`, `granted_at` | Une ligne par permission accordée ; **l'absence de ligne vaut refus**. Unique `(membership_id, permission)`, `CHECK` sur la liste fermée de la section 3, FK composite vers `(id, shop_id)`. Les lignes sont supprimées au retrait ou à la révocation : l'historique vit dans le journal. |
+| `shop_staff_events` | **Historique des changements de droits** (matrice, ligne 11) | `shop_id`, `actor_id`, `subject_user_id` (null tant que l'invitation n'est pas acceptée), `shop_staff_membership_id` (nullable), `invitation_reference` (UUID aléatoire propre à l'invitation, sans lien avec le jeton), `action` (`invited`, `invitation_revoked`, `invitation_expired`, `accepted`, `granted`, `withdrawn`, `revoked`), `permission`, `occurred_at` | Ajout seul, jamais modifié. Index `(shop_id, occurred_at)` et `(invitation_reference)`. **Conservé 3 ans à compter de la date du changement, puis supprimé** (ligne 11). Visible par le responsable de la boutique et l'administrateur global, comme le prévoit la matrice. |
+
+**Garder l'audit sans garder le jeton**
+- Le journal référence l'invitation par `invitation_reference`, un UUID tiré au hasard. Ce n'est ni le jeton, ni son condensé, ni une empreinte de l'e-mail.
+- À la suppression de l'invitation, au plus tard 30 jours après l'échéance, le journal conserve uniquement :
+  - qui a invité, quand, et quelles permissions étaient proposées ;
+  - le devenir de l'invitation : acceptée, révoquée ou expirée ;
+  - après acceptation, le compte concerné (`subject_user_id`).
+- Une invitation jamais acceptée ne laisse dans le journal aucune adresse e-mail ni aucun identifiant de compte. C'est le minimum de données qui permet encore de répondre à « qui a proposé quels droits, et quand ».
+- L'événement `invitation_expired` est écrit par le job de purge. Il ne garde aucune donnée de l'invitation au-delà de sa référence.
+
+**Mise en œuvre de la conservation**
+- Activer dans `config/retention.yml` les deux règles déjà validées : `staff_invitations` (7 jours puis 30 jours) et `collaborator_permission_history` (36 mois).
+- Les exécuter par `RetentionPurge` avec `RetentionPurgeLog`, sur le modèle de `group_invitations` : verrou par ligne et journal de purge sans contenu.
+- Ces règles appliquent la matrice existante et n'introduisent aucune nouvelle durée.
+- L'activation reste toutefois incluse dans la validation de l'incrément 2. Les tests portent uniquement sur des données de test à horloge figée ; aucune purge n'est lancée sur des données réelles.
+
+Aucun champ `role`, `shop_id`, `user_id`, `status` ou `permission` n'est accepté depuis les strong parameters. Les permissions sont choisies dans une liste fermée et converties côté serveur.
+
+#### 3. Matrice des permissions collaborateurs (refus par défaut)
+
+| Permission (clé) | Autorise | N'autorise jamais |
+|---|---|---|
+| `catalog` | Produits, médias, prix, publication, réponses de modération produit ; import catalogue (bloc 14) | Stock ; offres envoyées aux groupes sans `group_offers` |
+| `stock` | Stocks, mouvements, seuils ; **réception des alertes de stock faible ou épuisé** (report du bloc 6) | Modifier les prix ou les fiches |
+| `orders` | Commandes particulières et de groupe : acceptation, refus, préparation, propositions de prix ou de remise, annulations | Règlements, documents |
+| `deliveries` | Points de retrait, créneaux, livraisons groupées, bons de livraison | Commandes au-delà de la remise |
+| `payments` | Suivi `pending`/`paid` et corrections motivées | Encaissement (inexistant en V1) |
+| `messaging` | Conversations de la boutique (lecture, réponse) ; messages signés « Boutique — prénom du collaborateur » | Annonces groupées |
+| `communications` | Annonces, actualités et envois ciblés de la boutique, avec aperçu et confirmation | Promotions sans consentement (règle inchangée) |
+| `group_offers` | Offres hebdomadaires : préparation, aperçu, publication, clôture | **Décisions sur les demandes de groupe** (réservées au responsable) |
+| `professional_customers` | Fiches professionnelles, adresses, contacts et accès des contacts (report du bloc 9) | Brouillons de facturation |
+| `invoice_drafts` | Brouillons, versions et PDF (report du bloc 9) ; exige `professional_customers` | Émission fiscale (hors V1) |
+| `exports` | Exports du bloc 14, **limités aux domaines où le collaborateur détient aussi la permission métier** | Exports d'autres boutiques ou de données non autorisées |
+| `staff` | Inviter, modifier et révoquer des collaborateurs selon les règles de la section 3 bis | Voir la section 3 bis |
+
+**Réservé au responsable, jamais délégable :**
+- le profil et la fermeture de la boutique ;
+- le transfert de responsabilité ;
+- l'attribution ou le retrait de `staff` ;
+- toute action sur un collaborateur qui détient `staff` ;
+- les décisions sur les demandes de création ou de rattachement de groupe.
+
+**Lecture minimale implicite :** le tableau de bord n'affiche que les blocs correspondant aux permissions détenues. Un collaborateur sans permission voit un espace vide, pas une erreur.
+
+#### 3 bis. Délégation : ce que peut faire un collaborateur `staff` (« gestionnaire »)
+
+On note `P(g)` les permissions du gestionnaire et `P(c)` celles du collaborateur visé. Un gestionnaire peut **inviter, modifier ou révoquer** un collaborateur `c` de la même boutique seulement si **toutes** les conditions suivantes sont réunies :
+1. `c` n'est ni le responsable de la boutique, ni le gestionnaire lui-même.
+2. `c` ne détient pas `staff`. **Seul le responsable intervient sur un autre gestionnaire.**
+3. `P(c) ⊆ P(g)`, en excluant `staff`. Si `c` détient une seule permission hors du périmètre du gestionnaire, **seul le responsable peut le modifier ou le révoquer**, même pour lui retirer un droit.
+4. Après la modification, `P(c)` reste incluse dans `P(g)` et ne contient pas `staff`. Le gestionnaire ne peut accorder ni `staff`, ni une permission qu'il ne détient pas.
+5. Pour une invitation, les permissions proposées respectent la règle 4. L'invitation est figée à l'émission. Si le gestionnaire perd ensuite une permission, l'acceptation est refusée et doit être réémise.
+6. La vérification a lieu **dans une transaction, sous verrou des deux adhésions**, prises dans l'ordre croissant des identifiants pour éviter les interblocages. Les permissions sont relues après la prise du verrou. Une révocation concurrente du gestionnaire l'emporte : son action est refusée.
+7. Chaque refus renvoie une erreur 403 sans fuite d'information. Il ne révèle pas les permissions de `c` au-delà de ce que le gestionnaire voit déjà ; aucune action n'est journalisée comme réussie.
+
+Visibilité : un gestionnaire voit la liste des collaborateurs de la boutique avec leurs permissions. Les actions qui lui sont interdites ne sont pas proposées, et le serveur refuse quand même toute tentative.
+
+#### 4. Espaces
+
+| Espace | Accès | Contenu | Garde-fous |
+|---|---|---|---|
+| **Vendeur** `/seller` | Responsable ou collaborateur actif | Tableau de bord par bloc de permission : commandes, livraisons, stocks, groupes (lecture), clients pro, brouillons, messages en attente ; page « Collaborateurs » pour le responsable ou `staff` ; demandes de groupe visibles et traitées par le responsable seul | Sélecteur de boutique quand l'utilisateur en a plusieurs. La boutique choisie est conservée en session et **revalidée à chaque requête** ; le changement de boutique vide le contexte (aucun cumul). Boutique fermée ou accès révoqué : retour à l'accueil vendeur. |
+| **Groupe** `/groups/:id/admin` | `primary` ou `deputy` actifs du groupe | Membres, invitations, lieu et planning commun, demandes, conversation du groupe | Ni détail, ni montant, ni règlement des commandes des membres. Aucun droit vendeur ou plateforme. Un collaborateur d'une boutique n'obtient rien sur ses groupes par ce rôle. |
+| **Plateforme** `/admin` | Administrateur plateforme unique, session MFA | Voir la section 4 bis | Données détaillées et conversations accessibles seulement après motif et journal (`ModerationAccess` étendu). Actions sensibles motivées et auditées. Aucun export général. **Aucune gestion des collaborateurs d'une boutique.** |
+
+#### 4 bis. Plateforme : périmètre V1 rapproché du cahier des charges administrateur
+
+Sources :
+- le cahier administrateur (§1 à §3 et §6) ;
+- les décisions du bloc 0 : administrateur unique, collaborateurs invités par le responsable, frais fixés par la boutique, publication sans validation préalable, import par nom exact de catégorie, sans création automatique.
+
+Tous les besoins du §3 sont repris. Ceux dont le cahier ne précise pas les règles sont marqués **à confirmer**, sans comportement inventé.
+
+| Besoin du cahier (§3) | Existant | Périmètre V1 proposé | À confirmer |
+|---|---|---|---|
+| Tableau de bord (§2) | Files de demandes, modération, rapprochements, communications | Compteurs et liens vers les éléments à traiter : demandes à examiner ou en attente d'informations, boutiques actives ou fermées, comptes, conversations non lues ou en attente, alertes produits et commandes | — |
+| Comptes : consulter, créer, modifier, suspendre, désactiver | `moderation_suspended_at`, `account_closed_at`, fermeture ordinaire | Consulter avec motif ; suspendre et réactiver avec motif, notification et historique (existant étendu) ; désactiver par le parcours de fermeture existant, en appliquant ses règles de conservation | **Création** d'un compte par l'administrateur, et ce que peut **modifier** l'administrateur (nom, e-mail ?). Proposition : la création envoie un lien personnel de 24 h, sans mot de passe défini par l'administrateur ; e-mail modifié uniquement par la récupération assistée déjà validée. |
+| Attribuer ou modifier un profil | Profil vendeur par demande acceptée ; administrateur unique (index) ; collaborateur par le responsable ; administrateur de groupe par invitation | Profil vendeur : attribué par l'acceptation de la demande (existant) ; retrait par suspension ou fermeture de la boutique, avec motif. Aucune attribution manuelle de `platform_admin`, de collaborateur ou d'administrateur de groupe : ces droits suivent leurs parcours validés au bloc 0. | Autres profils attribuables manuellement : aucun n'est prévu à ce jour. |
+| Boutiques : consulter et gérer | `shops.closed_at`, demandes vendeur, pièces configurables | Consulter avec motif ; fermer ou suspendre une boutique avec motif, notification au responsable et historique ; demandes et pièces (existant) | La suspension temporaire d'une boutique (distincte de la fermeture) est-elle voulue ? Aucune colonne n'est ajoutée avant cette réponse. |
+| **Catégories** : consulter et gérer | **Aucune table** : `products.category` est une chaîne libre (200 caractères), utilisée par le filtre public (`Catalog::CategoriesController`, valeurs distinctes de toutes les boutiques). Le bloc 14 exige le nom exact d'une catégorie existante, sans création automatique. | Référentiel **global de la plateforme** `product_categories` : `name` unique sans tenir compte de la casse, `archived_at`. Pas de `shop_id` : c'est une donnée plateforme, comme les comptes. L'administrateur crée, renomme et archive. **Une catégorie utilisée ne peut pas être supprimée**, seulement archivée : elle n'est plus proposée pour de nouvelles fiches, mais les fiches existantes la conservent et restent filtrables. Le vendeur choisit dans la liste et ne crée pas de catégorie. Le filtre public et l'import du bloc 14 s'appuient sur ce référentiel. | Sous-catégories (non prévues par les cahiers, donc hors V1 sauf demande) ; possibilité pour un vendeur de **demander** une nouvelle catégorie ; fusion de catégories. |
+| Traitement des catégories déjà utilisées | Chaînes libres saisies par chaque boutique | 1. **Inventaire en lecture seule** : valeurs distinctes, nombre de fiches et boutiques concernées, avec rapport à l'administrateur, sans modification. 2. **Rapprochement validé par l'administrateur** : chaque valeur est rattachée à une catégorie du référentiel, créée à partir de cette valeur ou choisie parmi les existantes. Aucun regroupement automatique, y compris sur la casse ou les accents. 3. **Bascule** : ajout de `products.product_category_id` (nullable, indexé, avec clé étrangère) renseigné en transaction. **La colonne texte `category` est conservée intacte** : aucune perte. 4. Une fiche dont la valeur n'est pas rattachée reste visible avec sa valeur d'origine, est signalée au vendeur comme « catégorie à rattacher » et ne bloque pas la vente. 5. Suppression éventuelle de la colonne texte seulement quand tout est rattaché, après validation séparée. | Validation de la liste initiale par le client. |
+| Produits et contenus publiés | Modération des fiches (masquer ou suspendre avec motif, révision) ; actualités de boutique | Existant conservé ; modération des actualités de boutique selon les mêmes règles (motif, notification, historique) | — |
+| Commandes « selon les règles de la plateforme » | Accès motivé aux données | Consultation en lecture seule avec motif et journal ; **aucune modification des modalités commerciales** par l'administrateur en V1 | Interventions éventuelles de l'administrateur sur une commande (annulation pour litige ?) : aucune règle validée à ce jour. |
+| Points de retrait, zones de livraison et paramètres associés | `fulfillment_points` par boutique (`pickup`/`delivery`, frais, consignes, `active`) ; frais fixés par la boutique (bloc 0) | Consulter tous les points avec motif ; **désactiver** un point avec motif, notification et historique, sans modifier les frais ni les consignes de la boutique | **Sens de « zone de livraison »** : point `delivery` existant ou périmètre géographique (aucune table aujourd'hui) ? Paramètres attendus à ce niveau. |
+| Informations générales et contenus du site | Aucune page de contenu éditable | Pages de contenu en liste fermée (à fournir), éditées par l'administrateur avec historique des versions ; textes juridiques soumis au contrôle de fin de projet | Liste des pages et des informations générales (coordonnées, présentation, mentions) ; maquettes. |
+| Paramètres de la plateforme | Durées de conservation et canaux dans `config/*.yml` (paramètres centraux de la matrice) ; pièces exigées configurables (`seller_document_requirements`) | Pièces exigées (existant). Durées et canaux **restent en configuration versionnée**, non modifiables depuis l'interface, pour préserver la traçabilité. | **Liste exacte des paramètres attendus par le client** : aucun réglage n'est créé avant cette liste. |
+| Indicateurs d'activité | — | Compteurs du tableau de bord, sans données personnelles | Indicateurs supplémentaires souhaités |
+| Messagerie et envois groupés (§5) | Livrés au bloc 12 | Inchangés | — |
+
+#### 5. Résolution d'accès et révocation
+- **Concern `SellerContext`**
+  - Résout `Current.shop_access` à chaque requête : `owner` si `shops.user_id` correspond, sinon adhésion `active`.
+  - Remplace `Current.user.shop` dans les contrôleurs `Seller::*`, toujours sous `with_lock` et `with_tenant`.
+- **Policies**
+  - Elles interrogent `ShopAccess#allows?(:permission)`.
+  - Les scopes filtrent sur le `shop_id` de l'accès courant uniquement.
+- **Révocation**
+  - Transaction qui verrouille l'adhésion, passe le statut à `revoked`, supprime les permissions et écrit l'événement.
+  - Aucune session n'est supprimée, car le compte reste personnel, mais la requête suivante est refusée.
+  - Un formulaire ouvert avant la révocation est refusé à la soumission.
+- **Alertes et notifications** : les destinataires sont calculés au moment de la livraison (responsable et collaborateurs `stock` actifs).
+- **Invitation**
+  - Envoi par e-mail, avec un jeton haché à usage unique, valable 7 jours.
+  - L'acceptation exige un compte personnel dont l'e-mail est vérifié et identique à l'adresse invitée. Ajouter `accept_invitation` à `may_perform?` (action déjà existante).
+  - L'acceptation est refusée si l'invitation a expiré ou a été révoquée, si la boutique est fermée, si l'émetteur n'est plus habilité à accorder les permissions proposées ou si la personne est responsable de cette boutique.
+- **Diffusion** : toute future diffusion Turbo Stream devra réautoriser l'abonnement et couper les connexions à la révocation. Il n'en existe aucune aujourd'hui.
+
+#### 6. Tests prévus
+
+| Critère | Tests |
+|---|---|
+| **Couverture des routes : registre explicite** | Un registre unique `AccessRegistry` associe **chaque** `contrôleur#action` de l'application à une règle : `public`, `account`, `seller: <permission>`, `seller_owner_only`, `group_admin` ou `platform_admin`. Le test parcourt `Rails.application.routes.routes`, en excluant seulement les routes internes de Rails : Active Storage, health check et routes du moteur Turbo. **Il échoue si une route n'a pas d'entrée, même si elle renvoie déjà 403**, ou si le registre contient une entrée sans route. Ainsi, une nouvelle route ne peut pas « passer » grâce au refus par défaut : elle reste rouge tant que quelqu'un n'a pas décidé explicitement sa règle. À l'exécution, `SellerContext` consulte le même registre et refuse toute action non répertoriée, mais **le test ne s'appuie pas sur ce refus** : il compare la liste des routes au registre. |
+| Refus par défaut (bloc 13) | Pour chaque route `seller:*`, un collaborateur sans permission reçoit 403 ou une redirection, sans aucune écriture (comptage des lignes avant et après) |
+| Chaque permission isolée | Pour chaque permission, seules ses actions passent ; toutes les autres restent refusées (tests générés à partir du registre) |
+| **Délégation (section 3 bis)** | Refus pour un gestionnaire qui : modifie ou révoque un **autre gestionnaire** ; modifie ou révoque un collaborateur détenant **une permission qu'il n'a pas**, y compris pour la retirer ; accorde `staff` ; accorde une permission qu'il ne détient pas ; se modifie ou se révoque lui-même ; agit sur le responsable ; invite avec des permissions hors de son périmètre ; voit son invitation acceptée après avoir perdu la permission proposée ; agit sur un collaborateur d'une autre boutique (404). Concurrence : gestionnaire révoqué pendant son action, refusée après verrou. Succès de contrôle : le gestionnaire modifie un collaborateur sans `staff` dont les droits sont inclus dans les siens ; le responsable peut tout faire, y compris sur un gestionnaire. |
+| Demandes de groupe | Un collaborateur, même `staff` avec toutes les permissions, est refusé sur l'acceptation et le refus des demandes ; le responsable est autorisé |
+| Double rôle sans cumul | Responsable de A et collaborateur `catalog` de B : sur B, refus des commandes, des collaborateurs et des demandes de groupe ; sur A, droits complets ; requête vers B avec la boutique A en session et inversement ; boutique en session falsifiée vers une boutique sans adhésion → refus |
+| Isolation entre boutiques | Un collaborateur de A sur les identifiants de B (produits, commandes, fiches, brouillons, PDF, conversations) reçoit 404 |
+| Révocation immédiate | Requête suivante refusée ; formulaire ouvert puis soumis après révocation, refusé ; job d'alerte programmé avant la révocation, sans envoi ; concurrence entre révocation et écriture sous verrou |
+| **Conservation** | Horloge figée : invitation acceptable à J+7 moins 1 seconde, refusée à J+7 ; supprimée par `RetentionPurge` au plus tard à expiration + 30 jours, avec `RetentionPurgeLog` sans contenu ; aucune colonne de jeton ni d'e-mail dans `shop_staff_memberships` ni dans `shop_staff_events` ; après suppression, le journal garde l'action, l'auteur, la date, les permissions et `invitation_reference` ; événement supprimé à 3 ans + 1 jour et conservé à 3 ans moins 1 jour ; deuxième exécution sans effet (idempotence) |
+| Absence d'élévation | Un collaborateur, même `staff`, est refusé sur `/admin` et sur l'administration de groupe |
+| Journal | Chaque invitation, attribution, retrait et révocation crée un événement sans IP ; journal en lecture seule ; visible par le responsable et l'administrateur global, refusé aux collaborateurs non `staff` |
+| **Report du bloc 6** | Alerte de stock faible ou épuisé reçue par le responsable et les seuls collaborateurs `stock` actifs de la boutique ; refus après révocation ; aucune alerte vers une autre boutique |
+| **Report du bloc 9** | Fiches pro, contacts, accès des contacts, brouillons, versions et PDF : refus par défaut, `professional_customers` et `invoice_drafts` séparés, isolation, révocation immédiate |
+| **Reports des blocs 11 et 12** | Conversation de boutique accessible avec `messaging` seulement ; message signé par le collaborateur ; refus après révocation pour les anciens et nouveaux messages ; aucun accès aux conversations de groupe par le rôle collaborateur ; offres hebdomadaires avec `group_offers` uniquement |
+| Catégories | Inventaire sans écriture ; rapprochement sans perte de la valeur texte ; catégorie utilisée impossible à supprimer ; catégorie archivée absente des choix mais conservée sur les fiches ; vendeur incapable de créer une catégorie ; accès administrateur avec MFA seulement |
+| Espace groupe | `primary` et `deputy` voient le planning et les membres, jamais les montants, détails ou règlements ; un ancien administrateur sorti perd l'accès |
+| Espace plateforme | MFA exigée, motif obligatoire, journal d'accès ; refus pour tout autre rôle |
+| Données sensibles | Pas d'e-mail ni de téléphone complet hors besoin ; aucun secret ni paiement en clair |
+| Mobile | Tests système à 375 px et 1 280 px par rôle, clavier compris, avec la sonde du bloc 12 réutilisée |
+
+#### 7. Incréments proposés (chacun validé avant le suivant)
+
+**Incrément 1 — socle d'accès, sans changement visible** (détail ; aucune migration écrite avant validation)
+1. **Migrations proposées**, réversibles :
+   - création de `shop_staff_memberships`, `shop_staff_permissions` et `shop_staff_events` (section 2) ;
+   - `shop_staff_invitations` reste dans l'incrément 2, avec son parcours.
+2. **Modèles** :
+   - `ShopStaffMembership`, `ShopStaffPermission` et `ShopStaffEvent` (en ajout seul) ;
+   - `acts_as_tenant :shop` et constante `ShopStaffPermission::KEYS`, liste fermée des 12 clés ;
+   - dépendance `invoice_drafts` → `professional_customers` validée dans le modèle.
+3. **`ShopAccess`** (objet valeur immuable, construit par requête) :
+   - `ShopAccess.for(user:, shop:)` renvoie `owner` si `shop.user_id == user.id`, sinon `staff` si une adhésion `active` existe, sinon `nil` ;
+   - `allows?(permission)`, `owner?`, `can_manage_staff_member?(membership)` (section 3 bis) ;
+   - aucune union entre boutiques.
+4. **`SellerContext`** (concern) :
+   - remplace `with_shop` dans les contrôleurs `Seller::*` ;
+   - résout la boutique, que l'utilisateur ait une boutique propre ou une seule adhésion ;
+   - le sélecteur de boutique arrive à l'incrément 4 ;
+   - garde `with_lock`, `authorize` et `ActsAsTenant.with_tenant` ; consulte `AccessRegistry` ; expose `Current.shop_access`.
+5. **`AccessRegistry`** :
+   - registre des 275 routes applicatives actuelles, dont les 72 du namespace `seller` ;
+   - à cet incrément, toutes les routes vendeur sont classées `seller_owner_only`, sauf celles que la matrice associe déjà à une permission. Le comportement reste identique pour le responsable, et aucun collaborateur n'existe encore.
+6. **Policies** : `ApplicationPolicy` reçoit `shop_access` par `pundit_user` (contexte `Current.user` + `Current.shop_access`). Les 21 policies ne sont pas encore basculées : elles le seront domaine par domaine à l'incrément 3.
+7. **Tests de l'incrément** :
+   - couverture des routes (route sans entrée ou entrée sans route → échec) ;
+   - `ShopAccess` : responsable, collaborateur actif, révoqué, autre boutique, double rôle sans cumul, règles de délégation en test unitaire ;
+   - contraintes de base de données (`CHECK`, unicités, FK composites) ;
+   - non-régression : toute la suite Rails et les tests navigateur existants doivent rester verts sans modification.
+8. **Hors incrément** : aucune interface, aucun e-mail, aucune activation de purge, aucune donnée réelle.
+
+**Incréments suivants**
+
+2. Invitations (`shop_staff_invitations`), acceptation, attribution, délégation, révocation, journal, et activation des deux règles de conservation existantes.
+3. Bascule des policies par domaine :
+   - catalogue et stock, avec les alertes du bloc 6 ;
+   - commandes, livraisons et règlements ;
+   - clients pro et brouillons (bloc 9) ;
+   - messagerie, communications et offres (blocs 11 et 12) ;
+   - demandes de groupe verrouillées sur `seller_owner_only`.
+4. Tableaux de bord vendeur (avec sélecteur), groupe et plateforme. Interfaces provisoires jusqu'aux maquettes.
+5. Référentiel des catégories : inventaire, rapprochement validé, bascule sans perte ; puis éléments plateforme confirmés par le client (section 4 bis).
+6. Bilan : suite Rails, tests navigateur, `bin/rubocop -a`, `bin/brakeman`, `bin/bundler-audit`, Importmap Audit, Zeitwerk.
+
+**Validation du 20/11/2026 à 13 h 59 :**
+- validés : schéma de l'incrément 1, matrice de la section 3 **comme cible**, règles de délégation de la section 3 bis ;
+- autorisé : **incrément 1 uniquement**, sans changement visible. Toutes les routes vendeur restent réservées au responsable, même si leur permission future figure déjà dans le registre ; les règles d'accès existantes restent en place ;
+- conservation : `MATRICE_CONSERVATION.md` reste la référence ; l'activation des règles de purge attend la validation de l'incrément 2 ;
+- catégories : le référentiel est retenu **comme principe**, sans regroupement automatique ni retrait des produits existants ; les autres décisions plateforme (section 4 bis) restent ouvertes ;
+- migrations sur la base de **test uniquement**.
+
+**Validation du 20/11/2026 à 14 h 22 :** incrément 1 validé sur la base du bilan de la section 8 ; **incrément 2 uniquement** autorisé (invitations nominatives, acceptation, attribution et retrait des droits, révocation, délégation, journal). Aucune route métier vendeur n'est ouverte aux collaborateurs ; seules les actions d'invitation et de gestion deviennent accessibles, selon la section 3 bis. Conservation (expiration à 7 jours, suppression des invitations sous 30 jours, historique 3 ans) implémentée et vérifiée sur la base de test uniquement ; aucune purge sur données réelles ni aucun e-mail réel.
+
+**Validation du 20/11/2026 à 14 h 48 :**
+- incrément 2 validé sur la base du bilan de la section 9 ;
+- la durée de conservation des **adhésions révoquées** reste à arbitrer : leur conservation sans limite **n'est pas validée**, et aucune purge n'est ajoutée sans accord ;
+- autorisé : **volet catalogue et stocks de l'incrément 3 uniquement**. Les deux permissions sont testées séparément, avec refus par défaut, isolation entre boutiques et révocation immédiate. Les alertes de stock faible ou épuisé ne vont qu'au responsable et aux collaborateurs actifs autorisés, et une alerte déjà programmée ne part pas si le droit a été retiré avant l'envoi. Les autres domaines restent fermés aux collaborateurs ;
+- aucun envoi réel, aucune migration hors base de test, aucun commit ni push.
+
+**Décisions encore attendues :**
+- accord pour le domaine suivant de l'incrément 3 (commandes, livraisons et règlements) ;
+- conservation des **adhésions révoquées** : la matrice ne fixe aucune durée (seul l'historique des droits a 3 ans). Elles restent en base faute de règle, **sans que cela vaille décision** (voir section 9) ;
+- permissions futures marquées `undecided` dans le registre : `shops#show`, `seller/shop_media` (média de produit ou profil de boutique), `seller/order_events` (`orders` ou `payments`), `groups#new`/`create` et actions d'administration de groupe ;
+- périmètre plateforme de la section 4 bis et ses points « à confirmer ».
+
+#### 8. Bilan de l'incrément 1 — réalisé le 20/11/2026, en attente d'accord avant l'incrément 2
+
+**Livré (aucune interface, aucun e-mail, aucune donnée réelle, aucune purge activée) :**
+- migration `db/migrate/20261120130000_create_shop_staff_access.rb`, exécutée **uniquement** sur la base de test. La base de développement n'est pas migrée (une migration reste en attente) ; `db/schema.rb` ne reçoit que les 3 tables et leurs clés étrangères ;
+  - `shop_staff_memberships` : unicité `(shop_id, user_id)`, `CHECK` statut/dates de révocation, `lock_version` ;
+  - `shop_staff_permissions` : liste fermée des 12 clés en `CHECK`, unicité par adhésion, clé étrangère composite `(membership, shop)` qui interdit une permission rattachée à l'adhésion d'une autre boutique ;
+  - `shop_staff_events` : journal en ajout seul, `invitation_reference` UUID sans lien avec un jeton, aucune adresse e-mail ni IP ;
+- modèles `ShopStaffMembership`, `ShopStaffPermission` (prérequis `invoice_drafts` → `professional_customers`), `ShopStaffEvent` (lecture seule une fois enregistré) ;
+- `ShopAccess` : objet figé, recalculé à chaque requête, jamais mis en session. Responsable = toutes les clés de **sa** boutique ; collaborateur = clés de son adhésion active ; boutique fermée → aucun accès collaborateur ; aucune union entre boutiques. `may_change_staff?` et `may_invite?` appliquent la section 3 bis (testées en unitaire, sans interface) ;
+- `AccessRegistry` + `config/access_registry.yml` : **278 routes**, clé = **méthode HTTP + motif de chemin** (`PATCH` et `PUT` distincts, `HEAD` traité comme `GET`), cible `contrôleur#action`, règle, permission future. Répartition : 84 `seller_owner_only` (72 du namespace `seller` + profil/fermeture de boutique, création de groupe, livraisons groupées), 79 `account`, 45 `platform_admin`, 33 `shared`, 24 `authentication`, 11 `public`, 1 `webhook` (route Twilio de test uniquement), 1 `internal` (`/cable`). Seules les demandes de groupe et le profil/la fermeture de boutique portent `owner` ;
+- `SellerContext` (concern) via `Seller::BaseController`, hérité par les 23 contrôleurs `Seller::*` (seule la superclasse change). À chaque requête : refus 403 si la route n'a pas d'entrée, si l'entrée cible une autre action ou n'est pas `seller_owner_only` ; puis `Current.shop_access` ; puis 404 si l'accès n'est pas celui du responsable (même réponse qu'aujourd'hui pour un non-responsable).
+
+**Écarts assumés par rapport au détail initial (pour ne rien changer de visible) :**
+- `SellerContext` **s'ajoute** aux `with_shop`, `with_lock`, `authorize` et `ActsAsTenant.with_tenant` existants au lieu de les remplacer ; le remplacement viendra domaine par domaine à l'incrément 3 ;
+- `pundit_user` reste `Current.user` : le passage de `shop_access` aux policies est reporté à l'incrément 3 ;
+- les routes hors namespace `seller` classées `seller_owner_only` restent protégées par leurs règles actuelles (non modifiées) ; le registre documente leur décision.
+
+**Tests ajoutés (22) :**
+- `test/models/shop_access_test.rb` (10) : responsable, collaborateur actif puis révoqué, autre boutique, boutique fermée, double rôle sans cumul, résolution ambiguë, délégation (autre gestionnaire, droits plus larges même pour un retrait, `staff`, permission non détenue, soi-même, prérequis, invitation hors périmètre, autre boutique), contraintes SQL (statut, permission inconnue, doublon, FK composite inter-boutiques, journal incohérent) et journal non modifiable ;
+- `test/integration/access_registry_test.rb` (6) : toute route a une décision, aucune entrée orpheline ni redirigée ; une **nouvelle route vers une action déjà connue** (`GET /seller/products/export` → `products#index`, `POST …/quick_update` → `products#update`) est signalée ; un couple méthode + chemin connu pointant vers une autre action est signalé ; tous les contrôleurs `Seller::*` héritent du contexte ;
+- `test/integration/seller_context_test.rb` (6) : le responsable garde ses pages ; un collaborateur actif détenant **les 12 permissions** reçoit 404 sur **les 72 routes vendeur** (toutes méthodes) sans aucune écriture en base ; il n'obtient ni l'édition ni la fermeture de la boutique ni la création de groupe ; la révocation s'applique à la requête suivante ; panier et groupes restent accessibles et les contrôleurs hors vendeur n'incluent pas le contexte ; une route vendeur non enregistrée (ou redirigée) est refusée en 403 même au responsable, alors que l'action existe.
+
+**Résultats :** tests ciblés 22/22 ; suite Rails **704 tests, 5 740 assertions, 0 échec** ; tests navigateur **22 tests, 436 assertions, 0 échec** ; `bin/rubocop` 598 fichiers sans infraction ; `bin/brakeman` 0 alerte ; `bin/bundler-audit` et Importmap Audit sans vulnérabilité ; `zeitwerk:check` OK.
+
+**Toujours en vigueur :** bloc 12 en pause et non clôturé ; Twilio désactivé (aucun compte, crédit, appel ni SMS réel) ; recette NVDA après le design final ; aucun déploiement ni ressource Render ; checkout de production bloqué. **Incrément 2 : autorisé le 20/11/2026 à 14 h 22, voir section 9.**
+
+#### 9. Bilan de l'incrément 2 — réalisé le 20/11/2026, validé le 20/11/2026 à 14 h 48
+
+**Livré (interfaces provisoires, aucun e-mail réel, aucune purge sur données réelles) :**
+- migration `db/migrate/20261120143000_create_shop_staff_invitations.rb`, exécutée **uniquement** sur la base de test (la base de développement a désormais 2 migrations en attente) ; `db/schema.rb` ne reçoit que ces changements :
+  - `shop_staff_invitations` : adresse du destinataire normalisée (≤ 254), **condensé SHA-256 du jeton seulement**, permissions proposées (liste fermée en `CHECK`), `invitation_reference` UUID aléatoire, `expires_at`, `accepted_at`/`revoked_at` exclusifs (`CHECK`), `expires_at > created_at` ; index sur la boutique, l'expiration et le couple (boutique, destinataire, expiration) ;
+  - `shop_staff_events.actor_id` devient facultatif **uniquement** pour l'action `invitation_expired` (`CHECK`) ;
+- modèle `ShopStaffInvitation` : transitions limitées à « acceptée » ou « révoquée », aucune autre colonne modifiable ;
+- service `ShopStaffWorkflow` : `invite!`, `accept!`, `update_permissions!`, `revoke!`, `revoke_invitation!`, `revoke_for_closed_account!`. Chaque opération verrouille dans l'ordre le compte de l'acteur, la boutique, puis les adhésions concernées par identifiant croissant, et **recalcule les droits après verrouillage**. La session courante doit appartenir à l'acteur et le compte doit être vérifié (`:manage_staff` ajouté aux actions soumises à vérification) ;
+- acceptation : jeton inconnu, invitation acceptée, révoquée ou expirée (`expires_at` ≤ maintenant), boutique fermée, adresse différente du compte vérifié, responsable lui-même, adhésion déjà active → refus. L'émetteur doit être **encore actif et encore autorisé à déléguer exactement ces permissions** au moment de l'acceptation. Une adhésion révoquée est réactivée sur la même ligne ;
+- délégation (section 3 bis) appliquée côté serveur : un gestionnaire n'invite et ne modifie que dans son périmètre hors `staff` ; il ne touche ni à un autre gestionnaire, ni à un collaborateur ayant un droit hors de son périmètre, ni à lui-même, ni aux invitations hors de son périmètre ; une clé inconnue est refusée, jamais ignorée ;
+- révocation : retrait de toutes les permissions et statut `revoked` dans la même transaction ; effet dès la requête suivante. La clôture d'un compte révoque ses adhésions (`AccountClosure`) ;
+- journal `shop_staff_events` : `invited` (une ligne par permission proposée), `invitation_revoked`, `invitation_expired`, `accepted`, `granted`, `withdrawn`, `revoked` ; référence d'invitation sans lien avec le jeton, aucune adresse invitée ;
+- e-mail `ShopStaffMailer#invitation` en texte brut, envoyé **hors transaction et sans tâche** (`deliver_now`) : le jeton n'existe qu'en mémoire et dans le message ; si l'envoi échoue, l'invitation est révoquée et journalisée. Charge utile de l'e-mail filtrée dans les journaux, `filter_redirect` étendu à `/staff-invitations`, page d'acceptation en `Cache-Control: no-store` et `Referrer-Policy: no-referrer`, limitation de débit sur l'envoi (20/h) et l'acceptation (10/15 min) ;
+- routes et registre (**288 routes**) : nouvelle règle `seller_permission` (champ `permission`), appliquée par `SellerContext`. Seules 7 routes l'utilisent, toutes avec `permission: staff` : `seller/staff_members` (`index`, `edit`, `PATCH`/`PUT update`, `destroy`) et `seller/staff_invitations` (`create`, `destroy`). Le journal `GET /seller/staff_events` reste `seller_owner_only` (`owner`, ligne 11 de la matrice). Les 2 routes d'acceptation (`GET /staff-invitations`, `POST /staff-invitations/accept`) sont `account`. Les **73 autres routes vendeur restent réservées au responsable** ;
+- policies `ShopStaffMembershipPolicy`, `ShopStaffInvitationPolicy`, `ShopStaffEventPolicy` ; refus de délégation → 403 ; enregistrement d'une autre boutique → 404 ; refus d'acceptation → message générique sans détail ;
+- vues provisoires (mobile d'abord) : liste des collaborateurs et invitations en attente (paginées), formulaire d'invitation, modification des droits, historique (responsable seul), page d'acceptation ; lien « Collaborateurs » sur la page de la boutique du responsable ; libellés dans `config/locales/shop_staff.fr.yml` ;
+- conservation (`config/retention.yml`, `RetentionPurge`), **vérifiée sur la base de test uniquement** :
+  - `shop_staff_invitations` (ligne 14) : inutilisable à J+7 exactement, supprimée 30 jours après l'expiration, quel que soit son sort ; une invitation jamais utilisée laisse un événement `invitation_expired` daté de son expiration, sans acteur ni jeton ;
+  - `collaborator_permission_history` (ligne 11) : événements supprimés 3 ans après leur date ; suppression SQL, le journal n'étant jamais modifié ;
+  - la catégorie générique `invitations` passe à `handled_elsewhere` (groupes et collaborateurs).
+
+**Tests ajoutés (24) :**
+- `test/services/shop_staff_workflow_test.rb` (13) : condensé seul et aucune tâche en file ; acceptation unique avec permissions et émetteur tracés ; autre compte et compte non vérifié refusés ; acceptée à J+7 − 1 s, refusée à J+7 ; invitation révoquée ; émetteur ayant perdu la permission puis révoqué ; responsable, membre actif, doublon, clé inconnue, boutique fermée ; délégation complète (autre gestionnaire, droits plus larges, ajout hors périmètre, soi-même, invitation du responsable) ; révocation et réactivation ; isolation entre boutiques ; session d'un autre compte ; échec d'envoi ; clôture de compte ;
+- `test/integration/shop_staff_invitations_test.rb` (7) : parcours HTTP complet, **jeton absent du journal Rails** (capture vérifiée non vide, paramètres `[FILTERED]`) ; page d'invitation refusée à un autre compte ; gestionnaire : pages collaborateurs accessibles, routes métier et historique en 404, refus de délégation en 403 ; collaborateur sans `staff` : 404 ; révocation effective à la requête suivante ; enregistrements d'une autre boutique en 404 sans effet ; historique lisible par le responsable ;
+- `test/services/shop_staff_concurrency_test.rb` (2, vraies transactions parallèles) : acceptation contre révocation de l'invitation (5 tours, jamais les deux) ; acceptation contre révocation de l'émetteur (jamais de droit accordé par un émetteur déjà révoqué) ;
+- `test/jobs/retention_purge_job_test.rb` (+2) : invitations à expiration + 30 jours (idempotence et `RetentionPurgeLog`) ; historique supprimé à 3 ans, conservé à 3 ans − 1 s ;
+- tests de l'incrément 1 adaptés : un collaborateur détenant les 12 permissions reçoit toujours 404 sur **toutes les routes métier vendeur** ; seules `seller/staff_members` et `seller/staff_invitations` portent `seller_permission`.
+
+**Résultats :** tests ciblés verts ; suite Rails **728 tests, 5 878 assertions, 0 échec** ; tests navigateur **22 tests, 436 assertions, 0 échec** ; `bin/rubocop` 612 fichiers sans infraction ; `bin/brakeman` 0 alerte ; `bin/bundler-audit` et Importmap Audit sans vulnérabilité ; `zeitwerk:check` OK. Les tests en transactions réelles ne laissent aucune donnée en base de test (vérifié).
+
+**Limites et points ouverts :**
+- pas de sélecteur de boutique : un compte responsable d'une boutique et collaborateur d'une autre ne gère que la sienne ; un compte ayant deux adhésions n'obtient aucun contexte vendeur (incrément 4) ;
+- la vue de l'historique par l'administrateur global (ligne 11 de la matrice) est reportée à l'incrément 4 ;
+- les adhésions révoquées sont conservées sans durée (aucune règle dans la matrice) : **décision à prendre** ;
+- l'événement `invitation_expired` est écrit au moment de la suppression (expiration + 30 jours), daté de l'expiration ;
+- un collaborateur gestionnaire ne peut toujours ouvrir aucune page métier : la bascule des policies par domaine reste l'incrément 3.
+
+**Toujours en vigueur :** bloc 12 en pause et non clôturé ; Twilio désactivé (aucun compte, crédit, appel ni SMS réel) ; recette NVDA après le design final ; aucun déploiement ni ressource Render ; checkout de production bloqué. **Incrément 3 : seul le volet catalogue et stocks est autorisé (20/11/2026, 14 h 48), voir section 10.**
+
+#### 10. Bilan de l'incrément 3, volet catalogue et stocks — réalisé le 20/11/2026, en attente d'accord avant le domaine suivant
+
+**Livré (aucune migration, aucun e-mail réel, interfaces provisoires) :**
+- registre (**290 routes**, dont 82 vendeur) :
+  - les 14 routes vendeur du catalogue passent en `seller_permission` avec `permission: catalog` : produits (`index`, `new`, `create`, `edit`, `PATCH`/`PUT update`, `publish`, `unpublish`), import CSV, revues de modération (`index`, `show`, `provide_information`, demande depuis le produit) et leurs pièces jointes ;
+  - les 3 routes de stock existantes passent en `permission: stock` (`PATCH`/`PUT …/inventory`, `POST …/stock_movements`) ;
+  - 2 nouvelles routes de stock, chacune avec sa propre décision dans le registre : `GET /seller/stock` (liste) et `GET /seller/products/:product_id/inventory` (fiche stock). Un collaborateur qui n'a que `stock` dispose ainsi d'écrans à lui, sans accès à la fiche produit ;
+  - la route partagée de téléchargement d'une pièce jointe de revue (`shared`) est ouverte à `catalog` par sa policy ;
+  - **56 routes vendeur restent réservées au responsable** : commandes, livraisons, règlements, clients pro, brouillons, messagerie, communications, offres, médias (`undecided`), journal des droits, demandes de groupe ;
+- `SellerContext` : une route `seller_permission` est ouverte au responsable ou au collaborateur qui détient la permission ; toute autre route vendeur reste réservée au responsable. Le nouvel `around_action :with_locked_seller_shop` verrouille la boutique active, **reconstruit les droits depuis la base après le verrou**, refuse en 404 si la permission a disparu, puis applique le tenant. Il remplace les 6 `with_shop` propres au responsable (produits, inventaires, mouvements, import, revues, pièces jointes). Comme `ShopStaffWorkflow` verrouille la boutique avant toute révocation, une révocation validée pendant l'attente est vue par la requête ;
+- policies : `ProductPolicy` (`create`, `update`, `publish`, `unpublish` → `catalog` ; nouvelle règle `manage_stock?` → `stock` ; médias → responsable seul), `ProductModerationReviewPolicy`, `ProductReviewAttachmentPolicy`. Scopes : responsable inchangé ; collaborateur limité à **la boutique de son accès** ;
+- contrôles internes des services étendus au collaborateur autorisé, sans changer les conditions du responsable : `ProductInventory` (stock), `ProductPricing` (catalogue, les prix font partie de la fiche), `ProductCsvImporter` (catalogue), `ProductModerationReviewWorkflow`. Une revue de modération reste **adressée au responsable** ; son journal enregistre le collaborateur comme auteur ;
+- vues : sur la fiche produit, la section stock n'apparaît qu'avec `stock` et la section médias qu'au responsable ; la section stock devient un partiel commun à la fiche produit et à la nouvelle page stock. Pages « Stocks » (liste paginée) et « Gérer le stock de … » ; lien « Gérer le stock » sur la liste des produits si l'accès le permet ; après une action de stock, retour à la fiche produit si l'accès couvre le catalogue, sinon à la page stock. Libellés dans `config/locales/fr.yml` ;
+- alertes de stock :
+  - au franchissement du seuil, un événement est créé par destinataire : le responsable (clé inchangée) et chaque collaborateur **actif** qui détient `stock` à ce moment. Le collaborateur `catalog` seul, le collaborateur révoqué et ceux des autres boutiques n'en reçoivent pas ;
+  - avant l'envoi, la tâche verrouille le compte destinataire, l'événement, puis l'adhésion du collaborateur (`FOR SHARE`, sérialisé avec les retraits de droits de `ShopStaffWorkflow`) et **revérifie le droit** : sans `stock` actif, l'e-mail est `suppressed` ;
+  - l'e-mail est adressé au destinataire de l'événement ; les tâches mises en file avant ce changement continuent d'écrire au responsable ;
+  - la notification interne déjà créée reste dans l'historique du collaborateur même si son droit est retiré ensuite. Elle ne contient qu'un titre générique, sans nom de produit ni quantité.
+
+**Tests (12 ajoutés, 3 adaptés) :**
+- `test/integration/seller_catalog_stock_access_test.rb` (8) :
+  - `catalog` seul : fiches, prix et publication accessibles ; aucun formulaire de stock ni de médias ; les 4 routes de stock en 404 sans écriture ; commandes, publications, offres, collaborateurs et profil de boutique refusés ;
+  - `stock` seul : liste et fiche stock, mouvement (auteur tracé) et seuil ; les 8 routes catalogue testées en 404 sans écriture ; autres domaines refusés ;
+  - permission sans rapport (`orders`) : catalogue et stock refusés sans écriture ;
+  - isolation : produits d'une autre boutique absents des listes et en 404 (lecture, modification, publication, stock), sans effet ;
+  - révocation par `ShopStaffWorkflow` avec un formulaire déjà ouvert : la requête suivante est en 404, sans effet ;
+  - retrait du seul droit `stock` : le stock est refusé et le catalogue reste ouvert, sans section stock ;
+  - modération par un collaborateur `catalog` : revue adressée au responsable, auteur tracé ; un collaborateur `stock` seul reçoit 404 ;
+  - non-régression du responsable : fiche complète (stock et médias), page stock, commandes ;
+- `test/jobs/stock_low_notification_job_test.rb` (+2) :
+  - destinataires : responsable et collaborateur `stock` actif seulement, deux e-mails ;
+  - alerte programmée puis droit retiré, ou adhésion révoquée, avant l'envoi : `suppressed` sans e-mail, le responsable reçoit le sien ;
+- `test/integration/seller_catalog_stock_concurrency_test.rb` (2, vraies transactions parallèles) : une révocation validée pendant qu'une requête de stock attend le verrou de la boutique donne 404 sans mouvement ; un retrait de `stock` validé pendant qu'une alerte attend le verrou de l'adhésion supprime l'e-mail. **Ces deux tests échouent si l'on retire la reconstruction des droits après verrou ou le verrou `FOR SHARE`** (contre-épreuve faite puis annulée) ;
+- adaptés :
+  - registre : seuls `staff`, `catalog` et `stock` sont ouverts, contrôleur par contrôleur, et aucune route vendeur réservée ne porte encore `catalog` ou `stock` comme permission future ;
+  - gestionnaire de l'incrément 2 (détenteur de `catalog`) : refus vérifié sur les commandes au lieu des produits ;
+  - bouchon du mailer de stock : il accepte le nouveau paramètre destinataire.
+- inchangé et toujours vert : le test de l'incrément 1 qui exige 404 sans écriture, pour un collaborateur détenant les 12 permissions, sur **toutes les routes vendeur restées réservées** au responsable.
+
+**Résultats :** tests ciblés verts ; suite Rails **740 tests, 6 004 assertions, 0 échec** ; tests navigateur **22 tests, 436 assertions, 0 échec** ; `bin/rubocop` 615 fichiers sans infraction ; `bin/brakeman` 0 alerte ; `bin/bundler-audit` et Importmap Audit sans vulnérabilité ; `zeitwerk:check` OK ; `git diff --check` propre.
+
+**Limites et points ouverts :**
+- aucun lien de navigation vers les pages vendeur pour un collaborateur : la page de la boutique reste réservée au responsable et le tableau de bord arrive à l'incrément 4. Le collaborateur passe aujourd'hui par l'adresse directe (`/seller/products` ou `/seller/stock`) ;
+- les médias de produit restent réservés au responsable tant que leur permission (`undecided`) n'est pas décidée ;
+- un compte qui est responsable d'une boutique n'agit que sur celle-ci, et un compte ayant deux adhésions n'a aucun contexte vendeur (sélecteur à l'incrément 4) ;
+- la conservation des adhésions révoquées reste à arbitrer (voir section 7).
+
+**Toujours en vigueur :** bloc 12 en pause et non clôturé ; Twilio désactivé (aucun compte, crédit, appel ni SMS réel) ; recette NVDA après le design final ; aucun déploiement ni ressource Render ; checkout de production bloqué ; aucun commit ni push. **Volet commandes, livraisons et règlements autorisé le 20/11/2026 à 15 h 16, voir section 11.**
+
+#### 11. Incrément 3 — commandes, livraisons et règlements : périmètre validé avant implémentation (20/11/2026, 15 h 16)
+
+Le registre et les contrôles métier décident selon **l'action effective**, pas selon la seule route `POST /seller/orders/:order_id/events`. Pour cette route, une permission unique et explicite est requise par action ; le responsable conserve toutes les actions existantes. Une action inconnue ou absente de la liste reste réservée au responsable. Le contrôleur et `OrderWorkflow` doivent appliquer la même décision, et le workflow doit relire le droit après ses verrous avant toute écriture.
+
+| Permission | Routes/actions ouvertes au collaborateur |
+|---|---|
+| `orders` | `GET /seller/orders` et `GET /seller/orders/:id` ; événements `accept`, `refuse`, `prepare`, `mark_ready`, `accept_cancellation`, `deny_cancellation`, `propose_price_change`. Cela suit la matrice (« acceptation, refus, préparation, propositions de prix, annulations »). |
+| `deliveries` | Configuration des points et créneaux vendeur ; événements `dispatch` et `deliver` ; création, consultation et proposition/retrait des changements de livraison groupée ; consultation des bons de livraison. L'accès collaborateur aux livraisons groupées ne doit pas révéler la liste ni le contenu des commandes privées du groupe. |
+| `payments` | Événements `mark_paid` et `correct_payment` uniquement. La correction exige toujours un motif et conserve l'audit existant (auteur, date, ancien/nouveau statut et motif), avec notification prévue ; elle ne déclenche aucun encaissement ni mouvement financier. |
+
+`propose_fulfillment_change`, `accept_fulfillment_change`, `deny_fulfillment_change` et `withdraw_fulfillment_change` restent réservés au responsable : leur parcours associe une décision de commande à la sélection ou à l'application de créneaux de livraison et nécessiterait de cumuler `orders` et `deliveries`. `report_fulfillment_incident` reste aussi réservé au responsable : le rapport d'incident figure comme option à étudier au cahier vendeur, pas comme action explicitement attribuée dans la matrice. Tout autre événement qui demanderait plusieurs permissions, toute action non tranchée par la matrice et toute valeur inconnue restent également réservés au responsable et seront soumis avant ouverture. Les pages génériques de commande restent réservées à `orders` parce qu'elles exposent ensemble l'identité de l'acheteur, les lignes et les montants ; les permissions livraison et règlement ne donnent pas accès à ces détails. Aucun droit de collaborateur n'est ajouté aux décisions d'administration de groupe.
+
+Tests d'acceptation prévus : chaque permission exercée seule et refus des deux autres domaines ; action `mark_paid` refusée à `orders` même sur la route commune ; action de commande refusée à `payments` ; action de livraison refusée à `orders` ; refus par défaut ; isolation stricte entre boutiques ; formulaire ouvert puis droit révoqué avant soumission, sans écriture ; non-régression des accès du responsable. Les corrections de règlement seront vérifiées pour leur motif et leur journal d'audit. Les changements de livraison groupée préserveront le consentement individuel existant.
+
+#### Bilan de l'incrément 3 — commandes, livraisons et règlements — réalisé le 20/11/2026, en attente d'accord avant le domaine suivant
+
+**Livré (aucune migration, aucun envoi réel, aucun mouvement financier) :**
+- registre des accès et `SellerContext` : les pages de commande sont ouvertes uniquement à `orders` ; la route commune des événements exige la permission propre à l'action envoyée. `OrderWorkflow` refait le contrôle après verrouillage avant toute écriture ; action inconnue ou non mappée reste réservée au responsable ;
+- `orders` seul : lecture des commandes et actions de commande prévues dans le cadrage ; les événements et boutons de règlement restent masqués sans `payments` ;
+- `deliveries` seul : points et créneaux, transitions `dispatch`/`deliver`, livraisons groupées et consultation des bons de livraison. Les propositions de livraison groupée sont désormais séparées de la liste des commandes privées dans la vue : un collaborateur autorisé peut gérer les changements sans voir les commandes ni leurs détails. Le bon de livraison ne lui montre pas de lien vers une commande qu'il ne peut pas consulter ;
+- `payments` seul : `mark_paid` et `correct_payment`. La correction exige un motif et l'historique immuable conserve l'auteur, les statuts avant/après, la date et le motif. Ces actions modifient uniquement le statut interne, sans encaissement ;
+- les parcours cumulant plusieurs permissions et les actions non attribuées par la matrice restent réservés au responsable, comme décidé avant implémentation.
+
+**Tests ajoutés :**
+- `test/integration/seller_order_delivery_payment_access_test.rb` (7) : chaque permission testée seule, refus des autres domaines et des actions inconnues, isolation inter-boutiques, permission retirée après ouverture de la page mais avant soumission, audit des corrections, lien de bon de livraison absent sans droit `orders` et non-régression du responsable ;
+- `test/controllers/group_deliveries_controller_test.rb` : parcours `deliveries` sans exposition des commandes privées, avec consultation et proposition d'un changement groupé ;
+- les tests existants de lecture de l'historique après fermeture de boutique ont aussi été conservés : le responsable peut consulter ses anciennes commandes même si son rôle vendeur a été clôturé.
+
+**Résultats :** tests ciblés **24 tests, 314 assertions, 0 échec** ; suite Rails **748 tests, 6 108 assertions, 0 échec** ; tests navigateur **22 tests, 436 assertions, 0 échec** ; `bin/rubocop` (**617 fichiers**) sans infraction ; `bin/brakeman` **0 alerte** ; `bin/bundler-audit` et Importmap Audit sans vulnérabilité ; `zeitwerk:check` OK ; `git diff --check` propre.
+
+**Note d'environnement navigateur :** le ChromeDriver présent (149) ne correspond pas à Chrome (157). La suite navigateur a réussi avec un ChromeDriver 157 temporaire ajouté au `PATH` pour cette exécution ; aucune configuration du dépôt n'a été modifiée pour cela.
+
+**Toujours en vigueur :** aucun envoi réel, aucune migration hors base de test, aucun commit ni push. Le bloc 12 reste en pause, Twilio désactivé et le checkout de production bloqué ; NVDA reste prévu après le design final. Aucun autre domaine de l'incrément 3 n'est autorisé avant l'accord explicite.
 
 ### Objectif
 

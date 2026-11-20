@@ -22,6 +22,7 @@
 #
 class UserPhoneContact < ApplicationRecord
   belongs_to :user
+  has_many :sms_attempts, dependent: :restrict_with_exception
 
   encrypts :phone_number
 

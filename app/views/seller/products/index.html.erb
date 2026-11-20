@@ -21,6 +21,11 @@
         <h2 class="font-serif text-xl"><%= product.name %></h2>
         <p class="mt-2 text-sm text-slate-700"><%= product.category %></p>
         <%= link_to t("products.edit"), edit_seller_product_path(product), class: "mt-3 inline-flex font-semibold text-emerald-900 underline" %>
+        <% if Current.shop_access.allows?(:stock) %>
+          <%= link_to seller_product_inventory_path(product), class: "mt-3 ml-4 inline-flex font-semibold text-emerald-900 underline" do %>
+            <%= t("inventory.manage") %><span class="sr-only"> — <%= product.name %></span>
+          <% end %>
+        <% end %>
         <% if product.moderation_status == "suspended" %>
           <p class="mt-2 text-red-800"><%= t("products.suspended") %></p>
         <% elsif product.published? %>

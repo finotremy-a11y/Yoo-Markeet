@@ -1,5 +1,5 @@
 module Seller
-  class WeeklyOffersController < ApplicationController
+  class WeeklyOffersController < BaseController
     around_action :with_shop
 
     def index

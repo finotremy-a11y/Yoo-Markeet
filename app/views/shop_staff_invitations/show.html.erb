@@ -1,0 +1,12 @@
+<section class="mx-auto w-full max-w-2xl rounded-3xl bg-white p-6 shadow-sm sm:p-8">
+  <h1 class="font-serif text-3xl font-semibold text-emerald-950"><%= t("shop_staff.invitation_title") %></h1>
+  <p class="mt-4"><%= @invitation.shop.name %></p>
+  <p class="mt-2 text-slate-700">
+    <%= @invitation.permissions.map { t("shop_staff.permissions.#{_1}") }.join(", ").presence || t("shop_staff.no_permission") %>
+  </p>
+  <p class="mt-2 text-slate-700"><%= t("shop_staff.invitation_expires", time: l(@invitation.expires_at, format: :short)) %></p>
+  <%= button_to t("shop_staff.accept_invitation"), accept_shop_staff_invitation_path,
+    params: { token: params[:token] }, method: :post,
+    form: { data: { turbo: false } },
+    class: "mt-6 min-h-11 rounded-full bg-emerald-900 px-5 py-2 font-semibold text-white" %>
+</section>

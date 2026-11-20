@@ -1,5 +1,5 @@
 module Seller
-  class OrdersController < ApplicationController
+  class OrdersController < BaseController
     around_action :with_shop
 
     def index
@@ -12,7 +12,10 @@ module Seller
       @order = policy_scope(Order, policy_scope_class: SellerOrderPolicy::Scope).includes(:user).find(params[:id])
       authorize @order, policy_class: SellerOrderPolicy
       @items_pagy, @items = pagy(:offset, @order.order_items.order(:id), page_key: "items_page")
-      @events_pagy, @events = pagy(:offset, @order.order_events.includes(:order_fulfillment_proposal, order_price_proposal: :order_item).order(created_at: :desc, id: :desc), page_key: "events_page")
+      events = @order.order_events
+      events = events.where.not(action: %w[mark_paid correct_payment]) unless Current.shop_access.allows?("payments")
+      @events_pagy, @events = pagy(:offset, events.includes(:order_fulfillment_proposal, order_price_proposal: :order_item)
+        .order(created_at: :desc, id: :desc), page_key: "events_page")
       @pending_cancellation = @order.order_cancellation_requests.find_by(status: "pending")
       @pending_price_proposal = @order.order_price_proposals.includes(:order_item).find_by(status: "pending")
       @pending_fulfillment_proposal = @order.order_fulfillment_proposals.find_by(status: "pending")
@@ -22,8 +25,8 @@ module Seller
 
     private
       def with_shop(&block)
-        @shop = Current.user.shop || raise(ActiveRecord::RecordNotFound)
-        authorize @shop, :show?
+        @shop = Current.shop_access&.shop || raise(ActiveRecord::RecordNotFound)
+        authorize @shop, :show? if Current.shop_access.owner?
         ActsAsTenant.with_tenant(@shop, &block)
       end
   end

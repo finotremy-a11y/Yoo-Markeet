@@ -71,6 +71,47 @@ class GroupDeliveriesControllerTest < ActionDispatch::IntegrationTest
     assert_response :forbidden
   end
 
+  test "a deliveries collaborator can plan and change delivery terms without seeing private orders" do
+    staff = create_user("delivery-staff")
+    invitation = begin
+      Current.session = @seller.sessions.create!
+      ShopStaffWorkflow.new(actor: @seller, shop: @shop).invite!(email: staff.email_address, permissions: %w[deliveries])
+    end
+    token = ActionMailer::Base.deliveries.last.body.to_s[/token=([\w-]+)/, 1]
+    assert invitation && token
+    Current.session = staff.sessions.create!
+    ShopStaffWorkflow.accept!(actor: staff, token:)
+
+    sign_in_as(staff)
+    get new_group_delivery_path(group_id: @group.id)
+    assert_response :success
+    post group_deliveries_path(group_id: @group.id), params: {
+      group_delivery: { weekly_offer_id: @offer.id, slot_id: @slot.id, final_at: local_time(@slot) }
+    }
+    delivery = in_shop { GroupDelivery.order(:id).last }
+    assert_redirected_to group_delivery_path(delivery)
+    assert_equal "confirmed", in_shop { delivery.reload.status }
+
+    order = submit_order(@member, delivery)
+    assert GroupDeliveryPolicy.new(staff, delivery).propose?
+    get group_group_deliveries_path(@group)
+    assert_response :success
+    assert_select "a[href=?]", group_delivery_path(delivery)
+    get group_delivery_path(delivery)
+    assert_response :success
+    assert_not_includes response.body, I18n.t("group_deliveries.private_orders")
+    assert_select "a[href=?]", seller_order_path(order), count: 0
+    assert_select "form[action=?]", group_delivery_proposals_path(delivery)
+    get seller_order_path(order)
+    assert_response :not_found
+
+    post group_delivery_proposals_path(delivery), params: proposal_params
+    assert_redirected_to group_delivery_path(delivery)
+    event = in_shop { order.order_events.find_by!(action: "propose_group_delivery") }
+    assert_equal staff.id, event.actor_id
+    assert_equal "seller", event.actor_role
+  end
+
   test "invalid scheduling input gives an explicit error and creates no delivery" do
     sign_in_as(@seller)
     assert_no_difference -> { in_shop { GroupDelivery.count } } do
