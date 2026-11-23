@@ -1,6 +1,6 @@
 # YooMarkeet
 
-## Stack and setup
+## Stack and setup :
 
 The project targets Ruby 4.0.10 (`.ruby-version`) and Rails 8.1.4.1; gem versions are locked in `Gemfile.lock`. The GitHub Actions workflow uses `.ruby-version` and runs the Rails tests, RuboCop, Brakeman, Bundler Audit, and Importmap Audit. PostgreSQL is required for application and system tests. Set `CHROME_BIN` and `SE_CHROMEDRIVER` to a browser and driver with matching major versions; `CHROME_NO_SANDBOX=1` is available only for constrained local environments. The verified local pair is Google Chrome 157.0.8103.38 with ChromeDriver 157.0.8103.78, using Selenium 4.52.0 and Capybara 3.40.0.
 
@@ -66,6 +66,7 @@ Seller application documents are stored privately and served only through the au
 Production configures an internal Kamal accessory using the official `clamav/clamav:1.4.6` image. Its `clamd` daemon scans streamed uploads while FreshClam maintains signatures. The official image needs 4 GB of memory; the TCP port must remain private and must not be published publicly. Accessories are managed separately, so boot it with `bin/kamal accessory boot clamav` before deploying the application. The app connects through `CLAMD_HOST` and `CLAMD_PORT`; scanner errors or malware detection still reject and purge the document. Keep the pinned ClamAV image version updated.
 
 ### Data retention (block 4)
+
 - `config/retention.yml` records retention categories and durations from `MATRICE_CONSERVATION.md`, read through `RetentionPolicy`.
 - `RetentionPurgeJob` (daily at 4am, `config/recurring.yml`) purges rejected and abandoned seller applications, rejected scan events and security events after 12 months; closed assistance requests 12 months after closure; administrative access logs after 36 months; and purge logs after 12 months.
 - `deferred` categories are recorded for the block named in the file; active conversation rules are described in the block 12 section below.
