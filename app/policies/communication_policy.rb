@@ -5,7 +5,7 @@ class CommunicationPolicy < ApplicationPolicy
 
   def show?
     return false unless user&.active?
-    return true if record.author_id == user.id
+    return true if record.author_id == user.id && author_access?
     return false unless record.confirmed?
     if record.target_kind == "groups" && record.category == "group_announcements"
       return self.class::Scope.new(user, Communication.where(id: record.id)).resolve.exists?
@@ -33,7 +33,13 @@ class CommunicationPolicy < ApplicationPolicy
 
   def create?
     return false unless user&.active? && user.email_verified?
-    return user.seller? && user.shop.present? && user.shop.closed_at.nil? if record.scope_kind == "shop"
+    if record.scope_kind == "shop"
+      access = ShopAccess.resolve(user:)
+      return false unless access && access.shop.closed_at.nil?
+      return false if record.shop_id && record.shop_id != access.shop.id
+
+      return (access.owner? && user.seller?) || (access.staff? && access.allows?("communications"))
+    end
     return false unless record.scope_kind == "platform"
 
     platform_access?
@@ -56,7 +62,12 @@ class CommunicationPolicy < ApplicationPolicy
       return scope.none unless user&.active?
 
       ActsAsTenant.without_tenant do
-        owned = scope.where(author_id: user.id)
+        owned = scope.where(author_id: user.id).where(scope_kind: "platform")
+          .or(scope.where(author_id: user.id, scope_kind: "shop", shop_id: owner_shop_id))
+        access = ShopAccess.resolve(user:)
+        if access&.staff? && access.allows?("communications")
+          owned = owned.or(scope.where(author_id: user.id, scope_kind: "shop", shop_id: access.shop.id))
+        end
         recipients = CommunicationRecipient.where(user_id: user.id, status: %w[sent unknown])
         group_recipients = CommunicationRecipientGroup.joins(:group)
           .joins("INNER JOIN group_memberships ON group_memberships.group_id = communication_recipient_groups.group_id " \
@@ -88,6 +99,14 @@ class CommunicationPolicy < ApplicationPolicy
   end
 
   private
+    def author_access?
+      return true unless record.scope_kind == "shop"
+      return true if selected_owner?(record.shop)
+
+      access = ShopAccess.resolve(user:)
+      access&.staff? && access.shop.id == record.shop_id && access.allows?("communications")
+    end
+
     def platform_access?
       session = Current.session
       user.platform_admin? && session&.mfa_verified_at.present? &&

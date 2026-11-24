@@ -113,8 +113,10 @@ class WeeklyOfferWorkflow
           @session = Session.lock.find_by(id: Current.session.id, user_id: @actor.id)
           raise Pundit::NotAuthorizedError unless @session&.resume!
           @shop.lock!
-          raise Pundit::NotAuthorizedError unless @actor.may_perform?(:administer_group) && @actor.seller? &&
-            @shop.user_id == @actor.id && @shop.closed_at.nil?
+          access = ShopAccess.resolve(user: @actor)
+          allowed = (@actor.seller? && @shop.user_id == @actor.id) ||
+            (access&.staff? && access.shop.id == @shop.id && access.allows?("group_offers"))
+          raise Pundit::NotAuthorizedError unless @actor.may_perform?(:administer_group) && allowed && @shop.closed_at.nil?
           yield
         end
       end

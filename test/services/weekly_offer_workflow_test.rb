@@ -68,6 +68,15 @@ class WeeklyOfferWorkflowTest < ActiveSupport::TestCase
     assert_equal "draft", offer.reload.status
   end
 
+  test "an obsolete seller context cannot prepare an offer" do
+    @session.update!(selected_shop_id: @shop.id, shop_context_version: 2)
+    Current.set(shop_context_snapshot: [ @session.id, @shop.id, 1 ]) do
+      assert_no_difference "WeeklyOffer.count" do
+        assert_raises(ShopSelection::StaleContext) { prepare }
+      end
+    end
+  end
+
   test "foreign products and groups are rejected without partial preparation" do
     other_seller = User.create!(email_address: "other-weekly@example.com", password: "password", email_verified_at: Time.current, seller: true)
     application = SellerApplication.create!(user: other_seller, status: "accepted")
@@ -171,6 +180,51 @@ class WeeklyOfferWorkflowTest < ActiveSupport::TestCase
         product_ids: [ @product.id ], group_ids: [ @group.id ])
     end
     assert_equal "Panier de saison", offer.reload.title
+  end
+
+  test "staff publication preview is session-bound and withdrawn permission denies every operation" do
+    staff = User.create!(email_address: "weekly-workflow-staff@example.com", password: "password", email_verified_at: Time.current)
+    membership = ShopStaffMembership.create!(shop: @shop, user: staff, accepted_at: Time.current)
+    membership.permissions.create!(shop: @shop, permission: "group_offers", granted_by: @seller, granted_at: Time.current)
+    offer = prepare
+    Current.session = staff.sessions.create!
+    preview = WeeklyOfferWorkflow.preview!(actor: staff, offer:)
+    Current.session = @session
+    assert_raises(WeeklyOfferWorkflow::StalePreview) do
+      WeeklyOfferWorkflow.publish!(actor: @seller, offer:, token: preview.fetch(:token))
+    end
+    Current.session = staff.sessions.create!
+    assert_raises(WeeklyOfferWorkflow::StalePreview) { WeeklyOfferWorkflow.publish!(actor: staff, offer:, token: preview.fetch(:token)) }
+    token = WeeklyOfferWorkflow.preview!(actor: staff, offer:).fetch(:token)
+    membership.permissions.where(permission: "group_offers").delete_all
+    assert_no_difference "WeeklyOfferEvent.count" do
+      assert_raises(Pundit::NotAuthorizedError) { WeeklyOfferWorkflow.preview!(actor: staff, offer:) }
+      assert_raises(Pundit::NotAuthorizedError) { WeeklyOfferWorkflow.publish!(actor: staff, offer:, token:) }
+      assert_raises(Pundit::NotAuthorizedError) do
+        WeeklyOfferWorkflow.prepare!(actor: staff, shop: @shop, offer:, expected_revision: offer.revision,
+          attributes: attributes, product_ids: [ @product.id ], group_ids: [ @group.id ])
+      end
+      assert_raises(Pundit::NotAuthorizedError) { WeeklyOfferWorkflow.close!(actor: staff, offer:) }
+    end
+    assert_equal "draft", offer.reload.status
+  end
+
+  test "staff access is rejected if the resolved shop is different or ambiguous" do
+    staff = User.create!(email_address: "weekly-resolved-staff@example.com", password: "password", email_verified_at: Time.current)
+    membership = ShopStaffMembership.create!(shop: @shop, user: staff, accepted_at: Time.current)
+    membership.permissions.create!(shop: @shop, permission: "group_offers", granted_by: @seller, granted_at: Time.current)
+    offer = prepare
+    Current.session = staff.sessions.create!
+    other_owner = User.create!(email_address: "weekly-other-owner@example.com", password: "password", email_verified_at: Time.current, seller: true)
+    application = SellerApplication.create!(user: other_owner, status: "accepted")
+    other_shop = Shop.create!(user: other_owner, seller_application: application, name: "Autre ferme")
+    ActsAsTenant.with_tenant(other_shop) { ShopStaffMembership.create!(shop: other_shop, user: staff, accepted_at: Time.current) }
+    assert_raises(Pundit::NotAuthorizedError) { WeeklyOfferWorkflow.preview!(actor: staff, offer:) }
+    staff.update!(seller: true)
+    application = SellerApplication.create!(user: staff, status: "accepted")
+    Shop.create!(user: staff, seller_application: application, name: "Ferme personnelle")
+    assert_raises(Pundit::NotAuthorizedError) { WeeklyOfferWorkflow.preview!(actor: staff, offer:) }
+    assert_equal [ "prepared" ], offer.weekly_offer_events.pluck(:action)
   end
 
   private

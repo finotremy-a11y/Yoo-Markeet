@@ -42,13 +42,19 @@ class ShopAccessTest < ActiveSupport::TestCase
 
   test "owner of one shop and collaborator of another never combines rights" do
     add_staff(@other_shop, @owner, %w[catalog])
-    resolved = ShopAccess.resolve(user: @owner)
-    assert_equal @shop, resolved.shop
-    assert resolved.owner?
+    Current.session = @owner.sessions.create!
+    assert_nil ShopAccess.resolve(user: @owner)
 
-    staff_access = ShopAccess.for(user: @owner, shop: @other_shop)
+    Current.session.update!(selected_shop_id: @shop.id, shop_context_version: 1)
+    assert ShopAccess.resolve(user: @owner).owner?
+
+    Current.session.update!(selected_shop_id: @other_shop.id, shop_context_version: 2)
+    staff_access = ShopAccess.resolve(user: @owner)
     assert staff_access.staff?
+    assert_equal @other_shop, staff_access.shop
     assert_not staff_access.allows?(:orders)
+  ensure
+    Current.reset
   end
 
   test "resolve picks a single active membership and nothing when ambiguous" do

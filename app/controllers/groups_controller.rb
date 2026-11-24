@@ -5,6 +5,8 @@ class GroupsController < ApplicationController
 
   def index
     @pagy, @groups = pagy(:offset, policy_scope(Group).order(:name, :id))
+    @administrator_group_ids = policy_scope(GroupMembership).administrators.where(user_id: Current.user.id,
+      group_id: @groups.map(&:id)).pluck(:group_id)
   end
 
   def new

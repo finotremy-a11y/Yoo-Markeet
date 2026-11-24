@@ -38,11 +38,7 @@ class GroupDeliveryPolicy < ApplicationPolicy
         memberships = GroupMembership.where(user_id: user.id, status: "active").select(:group_id)
         groups = Group.where(id: memberships, status: "active").select(:id)
         member_deliveries = scope.where(group_id: groups, status: %w[confirmed closed])
-        seller_shop = if user.seller? && user.shop
-          user.shop.id
-        else
-          staff_shop_id("deliveries")
-        end
+        seller_shop = (owner_shop_id if user.seller?) || staff_shop_id("deliveries")
         seller_deliveries = seller_shop ? scope.where(shop_id: seller_shop) : scope.none
         seller_deliveries.or(member_deliveries)
       end
@@ -55,6 +51,6 @@ class GroupDeliveryPolicy < ApplicationPolicy
     end
 
     def owner_for_shop?
-      user&.seller? && user.shop&.id == record.shop_id
+      user&.seller? && selected_owner?(record.shop)
     end
 end

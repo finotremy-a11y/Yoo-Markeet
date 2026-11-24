@@ -26,16 +26,17 @@ class GroupPolicy < ApplicationPolicy
   class Scope < ApplicationPolicy::Scope
     def resolve
       return scope.none unless user&.active?
-      return scope.where(shop_id: user.shop.id) if user.seller? && user.shop
-
       ActsAsTenant.without_tenant do
-        scope.joins(:group_memberships).where(group_memberships: { user_id: user.id, status: "active" })
+        groups = GroupMembership.active.where(user_id: user.id).select(:group_id)
+        member_groups = scope.where(id: groups)
+        owner_shop = owner_shop_id
+        owner_shop && user.seller? ? member_groups.or(scope.where(shop_id: owner_shop)) : member_groups
       end
     end
   end
 
   private
     def seller_for_shop?
-      user&.seller? && user.shop&.id == record.shop_id
+      user&.seller? && selected_owner?(record.shop)
     end
 end

@@ -1,6 +1,10 @@
 class ConversationsController < ApplicationController
   include ModerationAccess
   around_action :without_tenant
+  around_action :with_shop_read_context, only: %i[index new show]
+  around_action :with_locked_conversation, only: :show
+  around_action :with_locked_staff_index, only: :index
+  around_action :with_shop_creation_context, only: :create
   rate_limit to: 20, within: 3.minutes, only: :create, with: -> { redirect_to conversations_path, alert: t("flash.rate_limited") }
 
   def index
@@ -63,7 +67,35 @@ class ConversationsController < ApplicationController
   end
 
   private
+    def with_shop_creation_context
+      values = params[:conversation]
+      shop = Shop.find_by(id: values[:shop_id]) if values.is_a?(ActionController::Parameters) && values[:scope_kind] == "shop"
+      ShopAccess.for(user: Current.user, shop:) ? with_shop_context_guard { yield } : yield
+    end
+
     def without_tenant(&block)
       ActsAsTenant.without_tenant(&block)
+    end
+
+    def with_locked_conversation
+      conversation = policy_scope(Conversation).find(params[:id])
+      Conversation.transaction do
+        ConversationWorkflow.lock_actor!(Current.user, conversation:)
+        MessageWorkflow.lock_context!(conversation)
+        raise Pundit::NotAuthorizedError unless ConversationPolicy.new(Current.user, conversation).show?
+
+        yield
+      end
+    end
+
+    def with_locked_staff_index
+      return yield unless Current.user.active?
+
+      Conversation.transaction do
+        ConversationWorkflow.lock_actor!(Current.user)
+        access = ShopAccess.resolve(user: Current.user)
+        Shop.lock.find(access.shop.id) if access&.staff?
+        yield
+      end
     end
 end

@@ -15,6 +15,10 @@
         <article class="rounded-2xl border border-slate-200 p-4">
           <h2 class="font-serif text-xl"><%= link_to group.name, group_path(group), class: "underline" %></h2>
           <p class="mt-2 text-slate-700"><%= t("groups.statuses.#{group.status}") %></p>
+          <% if @administrator_group_ids.include?(group.id) %>
+            <%= link_to t("group_dashboard.open", name: group.name), group_dashboard_path(group),
+              class: "mt-3 inline-flex min-h-11 items-center font-semibold text-emerald-900 underline" %>
+          <% end %>
         </article>
       <% end %>
     </div>

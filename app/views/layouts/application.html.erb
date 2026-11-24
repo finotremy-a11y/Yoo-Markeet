@@ -8,6 +8,9 @@
     <meta name="mobile-web-app-capable" content="yes">
     <%= csrf_meta_tags %>
     <%= csp_meta_tag %>
+    <% if shop_context_present? || content_for?(:protect_page_restore) %>
+      <meta name="turbo-cache-control" content="no-cache">
+    <% end %>
 
     <%= yield :head %>
 
@@ -19,7 +22,7 @@
     <%= javascript_importmap_tags %>
   </head>
 
-  <body class="min-h-screen bg-slate-50 text-slate-900">
+  <body class="min-h-screen bg-slate-50 text-slate-900" <%= tag.attributes(data: { controller: "shop-context" }) if shop_context_present? || content_for?(:protect_page_restore) %>>
     <header class="border-b border-slate-200 bg-white">
       <div class="container mx-auto flex min-w-0 flex-col items-start gap-4 px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
         <%= link_to t("app.name"), authenticated? && Current.user.moderation_suspended? ? moderation_reviews_path : root_path,

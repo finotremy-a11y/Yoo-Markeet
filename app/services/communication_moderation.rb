@@ -132,13 +132,19 @@ class CommunicationModeration
     user.update!(moderation_suspended_at: suspend ? Time.current : nil, moderation_decision_id: event.id)
     user.sessions.delete_all
     if suspend
+      shop_ids = Communication.where(author: user, scope_kind: "shop", status: "confirmed")
+        .where.not(shop_id: nil).distinct.order(:shop_id).pluck(:shop_id)
+      Shop.where(id: shop_ids).order(:id).lock.each do |shop|
+        CommunicationDeliveryControl.pause_for!(shop:, author: user, reason: "account_suspended", actor:)
+      end
       messages = Message.where(author: user)
       messages.where(status: %w[pending_scan awaiting_text_confirmation attachment_failed]).update_all(status: "hidden")
       MessageNotification.where(status: %w[pending failed]).where(recipient_id: user.id)
         .or(MessageNotification.where(status: %w[pending failed], message_id: messages.select(:id)))
         .update_all(status: "suppressed")
       CommunicationRecipient.where(user_id: user.id, status: "pending")
-        .or(CommunicationRecipient.where(status: "pending", communication_id: Communication.where(author: user).select(:id)))
+        .or(CommunicationRecipient.where(status: "pending",
+          communication_id: Communication.where(author: user, scope_kind: "platform").select(:id)))
         .update_all(status: "suppressed", suppression_reason: "account_suspended")
     else
       CommunicationModerationEvent.where(subject_user: user, action: "suspend_account", closed_at: nil).update_all(closed_at: Time.current)

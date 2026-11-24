@@ -23,6 +23,15 @@
     <%= link_to t("invoicing.list"), invoice_drafts_path, class: "font-medium text-emerald-900 underline-offset-4 hover:underline" %>
     <%= link_to t("order_notifications_list.title"), order_notifications_path, class: "font-medium text-emerald-900 underline-offset-4 hover:underline" %>
     <%= link_to t("navigation.groups"), groups_path, class: "font-medium text-emerald-900 underline-offset-4 hover:underline" %>
+    <% if ShopAccess.available(user: Current.user).exists? %>
+      <%= link_to t("shop_selection.title"), shop_selection_path, class: "font-medium text-emerald-900 underline-offset-4 hover:underline" %>
+      <%= link_to t("seller_dashboard.title"), seller_dashboard_path, class: "font-medium text-emerald-900 underline-offset-4 hover:underline" %>
+    <% end %>
+    <% @offer_navigation_access = Current.shop_access || ShopAccess.resolve(user: Current.user) unless defined?(@offer_navigation_access) %>
+    <% offer_access = @offer_navigation_access %>
+    <% if offer_access && ((offer_access.owner? && Current.user.seller?) || (offer_access.staff? && offer_access.allows?("group_offers"))) %>
+      <%= link_to t("group_order_context.manage_offers"), seller_weekly_offers_path, class: "font-medium text-emerald-900 underline-offset-4 hover:underline" %>
+    <% end %>
     <%= link_to t("navigation.account"), account_path, class: "font-medium text-emerald-900 underline-offset-4 hover:underline" %>
   <% end %>
   <span class="max-w-full break-all text-sm text-slate-600"><%= Current.user.email_address %></span>

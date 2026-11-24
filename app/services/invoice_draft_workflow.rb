@@ -101,10 +101,13 @@ class InvoiceDraftWorkflow
 
       user = User.lock("FOR NO KEY UPDATE").find(actor.id)
       session = Session.lock.find_by(id: Current.session.id, user_id: user.id)
-      raise Pundit::NotAuthorizedError unless user.active? && user.seller? && session&.resume!
+      raise Pundit::NotAuthorizedError unless user.active? && session&.resume!
 
       shop = Shop.lock.find(ActsAsTenant.current_tenant.id)
-      raise Pundit::NotAuthorizedError unless shop.user_id == user.id && shop.closed_at.nil?
+      access = ShopAccess.resolve(user:)
+      allowed = (shop.user_id == user.id && user.seller?) ||
+        (access&.staff? && access.shop.id == shop.id && access.allows?("invoice_drafts"))
+      raise Pundit::NotAuthorizedError unless allowed && shop.closed_at.nil?
 
       yield user, shop
     end

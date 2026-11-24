@@ -1,4 +1,8 @@
 class CommunicationsController < ApplicationController
+  around_action :with_shop_read_context, only: %i[index new edit show preview]
+  around_action :with_locked_staff_access, only: %i[index new edit show]
+  around_action :with_shop_communication_context, only: %i[create update confirm]
+
   def index
     communications = policy_scope(Communication).includes(:shop, :author)
       .order(created_at: :desc, id: :desc)
@@ -79,13 +83,34 @@ class CommunicationsController < ApplicationController
   def confirm
     @communication = policy_scope(Communication).find(params[:id])
     authorize @communication, :confirm?
-    CommunicationWorkflow.confirm!(actor: Current.user, communication: @communication, token: params[:token])
+    CommunicationWorkflow.confirm!(actor: Current.user, communication: @communication, token: params[:token],
+      shop_sender_first_name: params[:shop_sender_first_name])
     redirect_to communication_path(@communication), notice: t("communications.confirmed")
   rescue CommunicationWorkflow::InvalidAction, Pundit::NotAuthorizedError
     redirect_to edit_communication_path(@communication), alert: t("communications.preview_stale")
   end
 
   private
+    def with_shop_communication_context
+      shop_scope = if action_name == "create"
+        params[:communication].is_a?(ActionController::Parameters) && params[:communication][:scope_kind] == "shop"
+      else
+        Communication.where(id: params[:id]).pick(:scope_kind) == "shop"
+      end
+      shop_scope ? with_shop_context_guard { yield } : yield
+    end
+
+    def with_locked_staff_access
+      return yield unless Current.user.active?
+
+      Communication.transaction do
+        ConversationWorkflow.lock_actor!(Current.user)
+        access = ShopAccess.resolve(user: Current.user)
+        Shop.lock.find(access.shop.id) if access&.staff?
+        yield
+      end
+    end
+
     def communication_params
       params.require(:communication).permit(:scope_kind, :category, :target_kind, :subject, :body,
         :idempotency_key, :revision)
@@ -104,8 +129,9 @@ class CommunicationsController < ApplicationController
     end
 
     def load_target_options
-      @groups = if @communication.scope_kind == "shop" && Current.user.shop
-        ActsAsTenant.with_tenant(Current.user.shop) { Group.where(status: "active").order(:name, :id).to_a }
+      access = ShopAccess.resolve(user: Current.user)
+      @groups = if @communication.scope_kind == "shop" && access
+        ActsAsTenant.with_tenant(access.shop) { Group.where(status: "active").order(:name, :id).to_a }
       else
         []
       end

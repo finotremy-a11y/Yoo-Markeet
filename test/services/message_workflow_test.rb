@@ -10,6 +10,18 @@ class MessageWorkflowTest < ActiveSupport::TestCase
     ActsAsTenant.current_tenant = nil
   end
 
+  test "an obsolete seller context cannot publish a shop message" do
+    Current.session = @seller_session
+    conversation = ConversationWorkflow.create!(actor: @seller, scope_kind: "shop", shop: @shop,
+      recipient: @buyer, subject: "Boutique")
+    @seller_session.update!(selected_shop_id: @shop.id, shop_context_version: 2)
+    Current.set(shop_context_snapshot: [ @seller_session.id, @shop.id, 1 ]) do
+      assert_no_difference [ "Message.count", "MessageNotification.count" ] do
+        assert_raises(ShopSelection::StaleContext) { publish(@seller, conversation, "Ancien message", "stale") }
+      end
+    end
+  end
+
   test "direct conversations need no shop and publication is personal and idempotent" do
     Current.session = @buyer_session
     conversation = ConversationWorkflow.create!(actor: @buyer, scope_kind: "direct", subject: "Private", recipient: @member)

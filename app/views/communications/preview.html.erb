@@ -32,8 +32,12 @@
     <% end %>
   </ul>
   <p class="text-sm text-slate-600"><%= t("communications.preview_privacy") %></p>
-  <%= form_with url: confirm_communication_path(@communication), method: :post do |form| %>
+  <%= shop_context_form_with url: confirm_communication_path(@communication), method: :post do |form| %>
     <%= form.hidden_field :token, value: @token %>
+    <% if @publication_group_count.positive? && ShopAccess.resolve(user: Current.user)&.staff? %>
+      <%= form.label :shop_sender_first_name, t("messaging.shop_sender_first_name") %>
+      <%= form.text_field :shop_sender_first_name, required: true, maxlength: 80, autocomplete: "off", class: "block w-full rounded-xl border p-3" %>
+    <% end %>
     <%= form.button t("communications.confirm"), class: "min-h-11 w-full whitespace-normal rounded-full bg-emerald-900 px-5 py-2 font-semibold text-white",
       data: { turbo_submits_with: t("communications.confirming") } %>
   <% end %>

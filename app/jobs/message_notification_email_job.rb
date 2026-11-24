@@ -18,7 +18,9 @@ class MessageNotificationEmailJob < ApplicationJob
 
         category = conversation.scope_kind == "group" ? "group_announcements" : "direct_messages"
         allowed = if notification.attachment_failure?
-          notification.message.author_id == recipient.id && notification.message.status == "awaiting_text_confirmation"
+          notification.message.author_id == recipient.id && notification.message.status == "awaiting_text_confirmation" &&
+            (notification.message.shop_sender_first_name.nil? ||
+              ConversationPolicy.new(recipient, conversation).staff_shop_access?)
         else
           author = notification.message.author
           sender_allowed = author.active? || author.moderation_review_conversation?(conversation)

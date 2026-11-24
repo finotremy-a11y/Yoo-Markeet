@@ -3,7 +3,7 @@
   <h1 class="font-serif text-3xl font-semibold"><%= t("communications.share_weekly_offer") %></h1>
   <p><%= @offer.title %></p>
   <p class="text-sm text-slate-600"><%= t("communications.weekly_offer_share_notice") %></p>
-  <%= form_with scope: :weekly_offer_share, url: preview_seller_weekly_offer_conversation_share_path(@offer),
+  <%= shop_context_form_with scope: :weekly_offer_share, url: preview_seller_weekly_offer_conversation_share_path(@offer),
     method: :post, class: "space-y-4" do |form| %>
     <fieldset class="space-y-2">
       <legend class="font-semibold"><%= t("communications.groups") %></legend>

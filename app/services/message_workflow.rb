@@ -2,7 +2,7 @@ class MessageWorkflow
   class InvalidAction < StandardError; end
   class LimitExceeded < InvalidAction; end
 
-  def self.publish!(actor:, conversation:, body:, idempotency_key:, uploads: [], access_reason: nil)
+  def self.publish!(actor:, conversation:, body:, idempotency_key:, uploads: [], access_reason: nil, shop_sender_first_name: nil)
     Message.transaction do
       ConversationWorkflow.lock_actor!(actor, conversation:)
       lock_context!(conversation)
@@ -10,9 +10,11 @@ class MessageWorkflow
       raise Pundit::NotAuthorizedError unless ConversationPolicy.new(actor, conversation).update?
       raise InvalidAction unless idempotency_key.is_a?(String) && idempotency_key.present? && idempotency_key.length <= 128
 
+      signature = signature_for!(actor:, shop: conversation.shop,
+        required: ConversationPolicy.new(actor, conversation).staff_shop_access?, value: shop_sender_first_name)
       existing = conversation.messages.find_by(author_id: actor.id, idempotency_key:)
       if existing
-        raise InvalidAction unless existing.body == body && uploads.empty?
+        raise InvalidAction unless existing.body == body && existing.shop_sender_first_name == signature && uploads.empty?
 
         next existing
       end
@@ -22,7 +24,8 @@ class MessageWorkflow
       raise LimitExceeded if count >= CommunicationLimits.message_limit
 
       message = conversation.messages.create!(author: actor, body:, idempotency_key:, order_id: conversation.order_id,
-        status: uploads.any? ? "pending_scan" : "published", published_at: uploads.empty? ? Time.current : nil)
+        shop_sender_first_name: signature, status: uploads.any? ? "pending_scan" : "published",
+        published_at: uploads.empty? ? Time.current : nil)
       if uploads.any?
         MessageAttachmentUpload.call(message:, uploads:)
       else
@@ -44,12 +47,14 @@ class MessageWorkflow
       return unless message && message.status == "pending_scan"
       return unless message.message_attachments.exists? && message.message_attachments.all?(&:clean?)
 
-      if (actor.active? || actor.moderation_review_conversation?(conversation)) && ConversationPolicy.new(actor, conversation).update?
+      policy = ConversationPolicy.new(actor, conversation)
+      signature_authorized = message.shop_sender_first_name.nil? || policy.staff_shop_access?
+      if signature_authorized && (actor.active? || actor.moderation_review_conversation?(conversation)) && policy.update?
         message.update!(status: "published", published_at: Time.current)
         MessageNotification.record!(message)
       else
         message.update!(status: "awaiting_text_confirmation")
-        MessageNotification.record_attachment_failure!(message)
+        MessageNotification.record_attachment_failure!(message) if signature_authorized
       end
     end
   end
@@ -61,7 +66,8 @@ class MessageWorkflow
       message.lock!
       ConversationAccess.authorize!(actor:, conversation: message.conversation, reason: access_reason)
       raise Pundit::NotAuthorizedError unless message.author_id == actor.id &&
-        ConversationPolicy.new(actor, message.conversation).update?
+        ConversationPolicy.new(actor, message.conversation).update? &&
+        (message.shop_sender_first_name.nil? || ConversationPolicy.new(actor, message.conversation).staff_shop_access?)
       next message if message.status == "published" && message.message_attachments.empty?
       raise InvalidAction unless message.status.in?(%w[awaiting_text_confirmation attachment_failed])
 
@@ -78,5 +84,15 @@ class MessageWorkflow
       ActsAsTenant.with_tenant(conversation.shop) { Group.lock.find(conversation.group_id) } if conversation.group_id
     end
     conversation.lock!
+  end
+
+  def self.signature_for!(actor:, shop:, required:, value:)
+    return nil unless required
+
+    raise InvalidAction unless shop && actor && value.is_a?(String)
+    signature = value.strip
+    raise InvalidAction if signature.blank? || signature.length > 80
+
+    signature
   end
 end

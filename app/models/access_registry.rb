@@ -1,12 +1,16 @@
 # Loads config/access_registry.yml: one explicit access rule per application route (verb + path pattern).
 class AccessRegistry
-  RULES = %w[public authentication webhook internal account shared seller_owner_only seller_permission
+  RULES = %w[public authentication webhook internal account shared seller_access seller_owner_only seller_permission
              seller_action_permission platform_admin].freeze
   FUTURE_PERMISSIONS = (ShopStaffPermission::KEYS + %w[owner undecided]).freeze
   # Framework engines whose routes are not application decisions.
   FRAMEWORK_CONTROLLER_PREFIXES = %w[action_mailbox/ active_storage/ rails/conductor/ turbo/ view_components].freeze
 
   Entry = Data.define(:key, :to, :rule, :future_permission, :permission, :action_permissions, :environments) do
+    def seller_access?
+      rule == "seller_access"
+    end
+
     def seller_owner_only?
       rule == "seller_owner_only"
     end

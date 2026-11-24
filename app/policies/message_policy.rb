@@ -20,7 +20,7 @@ class MessagePolicy < ApplicationPolicy
         )
       SQL
       non_group = Conversation.where.not(scope_kind: "group").select(:id)
-      owned = Conversation.joins(:shop).where(shops: { user_id: user&.id }).select(:id)
+      owned = Conversation.where(shop_id: owner_shop_id).select(:id)
       readable = published.where(conversation_id: non_group).or(published.where(conversation_id: owned))
         .or(published.where(group_period, user_id: user&.id))
       readable.or(visible.where(author_id: user&.id, published_at: nil).where.not(status: "hidden"))

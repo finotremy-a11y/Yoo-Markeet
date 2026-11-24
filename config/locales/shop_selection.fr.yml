@@ -1,0 +1,19 @@
+fr:
+  shop_selection:
+    title: "Choisir une boutique"
+    description: "Sélectionnez la boutique dans laquelle vous souhaitez travailler. Vos droits restent propres à chaque boutique."
+    current: "Boutique sélectionnée : %{name}"
+    no_selection: "Aucune boutique sélectionnée. Choisissez explicitement une boutique pour continuer."
+    no_available_shops: "Vous n’avez actuellement accès à aucune boutique."
+    choose: "Boutiques accessibles"
+    closed_history: "Boutique fermée — accès à votre historique uniquement."
+    submit: "Utiliser cette boutique"
+    submitting: "Sélection en cours…"
+    selected: "Boutique sélectionnée : %{name}."
+    selected_history: "Boutique sélectionnée : %{name}. Cette boutique est fermée : accès à votre historique uniquement."
+    back: "Retour à mon compte"
+    errors:
+      invalid: "Cette sélection est invalide ou vous n’avez plus accès à cette boutique. Choisissez une boutique accessible."
+      stale: "Votre sélection a changé dans un autre onglet. Vérifiez le contexte actuel et sélectionnez à nouveau une boutique."
+      busy: "Une autre action utilise votre sélection de boutique. Réessayez dans quelques instants."
+      lock_lost: "La connexion a été interrompue. Vérifiez le résultat de votre action avant de réessayer."

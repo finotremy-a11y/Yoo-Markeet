@@ -20,11 +20,14 @@ class ConversationWorkflow
         end
       when "shop"
         raise InvalidAction unless shop && !shop.closed_at?
-        recipient = User.find(shop.user_id) unless actor.id == shop.user_id
+        access = ShopAccess.resolve(user: actor)
+        staff = access&.staff? && access.shop.id == shop.id && access.allows?("messaging")
+        recipient = User.find(shop.user_id) unless actor.id == shop.user_id || staff
         raise InvalidAction unless recipient&.active? && recipient.id != actor.id
         if order
           raise Pundit::NotAuthorizedError unless order.shop_id == shop.id &&
-            [ actor.id, recipient.id ].include?(order.user_id) && [ actor.id, recipient.id ].include?(shop.user_id)
+            [ actor.id, recipient.id ].include?(order.user_id) &&
+            (staff || [ actor.id, recipient.id ].include?(shop.user_id))
         end
       when "support"
         recipient = actor.platform_admin? ? recipient : User.find_by(platform_admin: true)
@@ -38,7 +41,8 @@ class ConversationWorkflow
         raise InvalidAction if scope_kind == "support" && !actor.platform_admin? && !recipient.platform_admin?
       end
       conversation = Conversation.create!(scope_kind:, subject:, created_by: actor, shop:, group:, order:)
-      [ actor, recipient ].compact.uniq.each do |user|
+      participants = scope_kind == "shop" && staff ? [ User.find(shop.user_id), recipient ] : [ actor, recipient ]
+      participants.compact.uniq.each do |user|
         conversation.conversation_participants.create!(user:, joined_at: Time.current)
       end
       ConversationAccess.authorize!(actor:, conversation:, reason: access_reason)

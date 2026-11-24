@@ -143,6 +143,139 @@ class InvoiceDraftsControllerTest < ActionDispatch::IntegrationTest
     assert_equal "generated", ActsAsTenant.with_tenant(@shop) { draft.reload.status }
   end
 
+  test "switching shops removes the seller's direct access to the first shop's PDFs" do
+    draft, version = create_draft
+    other_owner = User.create!(email_address: "pdf-context-owner@example.com", password: "password",
+      email_verified_at: Time.current, seller: true)
+    application = SellerApplication.create!(user: other_owner, status: "accepted")
+    other_shop = Shop.create!(user: other_owner, seller_application: application, name: "Autre boutique")
+    ActsAsTenant.with_tenant(other_shop) do
+      membership = ShopStaffMembership.create!(user: @seller, accepted_at: Time.current)
+      membership.permissions.create!(permission: "catalog", granted_by: other_owner, granted_at: Time.current)
+    end
+    sign_in_as(@seller)
+    patch shop_selection_path, params: { shop_selection: { shop_id: @shop.id, version: 0 } }
+    assert_response :see_other
+    get invoice_draft_version_path(draft, version, format: :pdf)
+    assert_response :success
+    patch shop_selection_path, params: { shop_selection: { shop_id: other_shop.id, version: 2 } }
+    assert_response :see_other
+    get invoice_draft_version_path(draft, version, format: :pdf)
+    assert_response :not_found
+    get delivery_note_path(@note, format: :pdf)
+    assert_response :not_found
+  end
+
+  test "staff with both permissions can prepare generate download and abandon audited drafts" do
+    staff, = create_invoice_staff(%w[professional_customers invoice_drafts])
+    sign_in_as(staff)
+    get seller_professional_customer_path(@customer)
+    assert_response :success
+    assert_select "a[href=?]", new_seller_professional_customer_invoice_draft_path(@customer)
+    get new_seller_professional_customer_invoice_draft_path(@customer), params: { month: @month }
+    assert_response :success
+    post seller_professional_customer_invoice_drafts_path(@customer),
+      params: { invoice_draft: { month: @month, delivery_note_ids: [ @note.id ], preparation_key: "staff-prepare" } }
+    draft = ActsAsTenant.with_tenant(@shop) { InvoiceDraft.sole }
+    assert_redirected_to invoice_draft_path(draft)
+    get invoice_drafts_path
+    assert_select "a[href=?]", invoice_draft_path(draft)
+    post seller_invoice_draft_versions_path(draft), params: { generation_key: "staff-generation" }
+    version = ActsAsTenant.with_tenant(@shop) { draft.invoice_draft_versions.sole }
+    assert_redirected_to invoice_draft_version_path(draft, version)
+    get invoice_draft_version_path(draft, version, format: :pdf)
+    assert_response :success
+    assert_equal "application/pdf", response.media_type
+    assert_equal "no-store", response.headers["Cache-Control"]
+    post seller_invoice_draft_abandonment_path(draft)
+    assert_redirected_to invoice_draft_path(draft)
+    ActsAsTenant.with_tenant(@shop) do
+      assert_equal "abandoned", draft.reload.status
+      assert_equal [ [ "prepare", staff.id ], [ "generate", staff.id ], [ "abandon", staff.id ] ],
+        draft.invoice_draft_events.order(:id).pluck(:action, :actor_id)
+    end
+  end
+
+  test "professional access alone and an incomplete invoice grant cannot reach drafts or direct PDFs" do
+    draft, version = create_draft
+    staff, membership = create_invoice_staff(%w[professional_customers])
+    sign_in_as(staff)
+    get seller_professional_customer_path(@customer)
+    assert_response :success
+    get invoice_draft_path(draft)
+    assert_response :not_found
+    get invoice_draft_version_path(draft, version, format: :pdf)
+    assert_response :not_found
+    post seller_invoice_draft_versions_path(draft), params: { generation_key: "denied" }
+    assert_response :not_found
+
+    ActsAsTenant.with_tenant(@shop) do
+      membership.permissions.create!(permission: "invoice_drafts", granted_by: @seller, granted_at: Time.current)
+      membership.permissions.where(permission: "professional_customers").delete_all
+      assert_not ShopAccess.for(user: staff, shop: @shop).allows?("invoice_drafts")
+      Current.session = staff.sessions.create!
+      assert_raises(Pundit::NotAuthorizedError) do
+        InvoiceDraftWorkflow.generate!(actor: staff, draft_id: draft.id, key: "direct-incomplete")
+      end
+    end
+    Current.reset
+    get seller_professional_customers_path
+    assert_response :not_found
+    get invoice_draft_version_path(draft, version, format: :pdf)
+    assert_response :not_found
+    post seller_invoice_draft_versions_path(draft), params: { generation_key: "incomplete" }
+    assert_response :not_found
+    assert_equal 1, ActsAsTenant.with_tenant(@shop) { draft.invoice_draft_versions.count }
+  end
+
+  test "an authorized collaborator of another shop cannot access professional records or direct PDFs" do
+    draft, version = create_draft
+    owner = User.create!(email_address: "other-invoice-owner@example.com", password: "password",
+      email_verified_at: Time.current, seller: true)
+    application = SellerApplication.create!(user: owner, status: "accepted")
+    other_shop = Shop.create!(user: owner, seller_application: application, name: "Autre boutique")
+    staff = User.create!(email_address: "other-invoice-staff@example.com", password: "password", email_verified_at: Time.current)
+    ActsAsTenant.with_tenant(other_shop) do
+      membership = ShopStaffMembership.create!(user: staff, accepted_at: Time.current)
+      %w[professional_customers invoice_drafts].each do |permission|
+        membership.permissions.create!(permission:, granted_by: owner, granted_at: Time.current)
+      end
+    end
+    sign_in_as(staff)
+    get seller_professional_customers_path
+    assert_response :success
+    assert_not_includes response.body, @customer.name
+    get seller_professional_customer_path(@customer)
+    assert_response :not_found
+    get invoice_draft_path(draft)
+    assert_response :not_found
+    get invoice_draft_version_path(draft, version, format: :pdf)
+    assert_response :not_found
+    post seller_invoice_draft_versions_path(draft), params: { generation_key: "foreign-shop" }
+    assert_response :not_found
+    assert_equal 1, ActsAsTenant.with_tenant(@shop) { draft.invoice_draft_versions.count }
+  end
+
+  test "revoked invoice access denies a direct PDF and a previously opened submission" do
+    draft, version = create_draft
+    staff, membership = create_invoice_staff(%w[professional_customers invoice_drafts])
+    sign_in_as(staff)
+    get invoice_draft_path(draft)
+    assert_response :success
+    get invoice_draft_version_path(draft, version, format: :pdf)
+    assert_response :success
+    Current.session = @seller_session
+    ShopStaffWorkflow.new(actor: @seller, shop: @shop).update_permissions!(membership.id, %w[professional_customers])
+    Current.reset
+    get invoice_draft_version_path(draft, version, format: :pdf)
+    assert_response :not_found
+    post seller_invoice_draft_versions_path(draft), params: { generation_key: "revoked" }
+    assert_response :not_found
+    assert_equal 1, ActsAsTenant.with_tenant(@shop) { draft.invoice_draft_versions.count }
+    get seller_professional_customer_path(@customer)
+    assert_response :success
+  end
+
   test "invalid month and duplicate selections report errors without partial documents" do
     sign_in_as(@seller)
     get new_seller_professional_customer_invoice_draft_path(@customer), params: { month: "2026-99" }
@@ -183,6 +316,16 @@ class InvoiceDraftsControllerTest < ActionDispatch::IntegrationTest
   end
 
   private
+    def create_invoice_staff(permissions)
+      staff = User.create!(email_address: "invoice-staff@example.com", password: "password", email_verified_at: Time.current)
+      membership = ActsAsTenant.with_tenant(@shop) do
+        membership = ShopStaffMembership.create!(user: staff, accepted_at: Time.current)
+        permissions.each { membership.permissions.create!(permission: _1, granted_by: @seller, granted_at: Time.current) }
+        membership
+      end
+      [ staff, membership ]
+    end
+
     def create_draft
       ActsAsTenant.with_tenant(@shop) do
         Current.session = @seller_session

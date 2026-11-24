@@ -101,7 +101,8 @@ class ShopStaffInvitationsTest < ActionDispatch::IntegrationTest
     assert_response :success
     with_session(@owner) { ShopStaffWorkflow.new(actor: @owner, shop: @shop).revoke!(manager.id) }
     get seller_staff_members_path
-    assert_response :not_found
+    assert_redirected_to shop_selection_path
+    assert_nil Current.session.reload.selected_shop_id
   end
 
   test "records of another shop are not found" do

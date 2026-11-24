@@ -36,10 +36,9 @@ module Seller
 
     private
       def with_customer
-        shop = Current.user.shop || raise(ActiveRecord::RecordNotFound)
-        @shop = shop
-        authorize shop, :update?
-        ActsAsTenant.with_tenant(shop) do
+        @shop = Current.shop_access.shop
+        authorize @shop, :update? if Current.shop_access.owner?
+        ActsAsTenant.with_tenant(@shop) do
           @customer = policy_scope(ProfessionalCustomer).find(params[:professional_customer_id])
           response.headers["Cache-Control"] = "no-store"
           yield

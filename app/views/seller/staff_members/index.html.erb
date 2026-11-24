@@ -21,7 +21,7 @@
         <% if policy(membership).update? %>
           <div class="flex flex-wrap gap-3">
             <%= link_to t("shop_staff.edit_permissions"), edit_seller_staff_member_path(membership), class: "inline-flex min-h-11 items-center rounded-full border border-emerald-900 px-5 py-2 font-semibold text-emerald-900" %>
-            <%= button_to t("shop_staff.revoke_member"), seller_staff_member_path(membership), method: :delete,
+            <%= shop_context_button_to t("shop_staff.revoke_member"), seller_staff_member_path(membership), method: :delete,
               form: { data: { turbo_confirm: t("shop_staff.revoke_confirmation") } },
               data: { turbo_submits_with: t("shop_staff.submitting") },
               class: "min-h-11 rounded-full bg-orange-800 px-5 py-2 font-semibold text-white" %>
@@ -42,7 +42,7 @@
         <p class="break-all font-semibold"><%= invitation.recipient_email %></p>
         <p class="text-sm text-slate-700"><%= t("shop_staff.invitation_expires", time: l(invitation.expires_at, format: :short)) %></p>
         <% if policy(invitation).destroy? %>
-          <%= button_to t("shop_staff.revoke_invitation"), seller_staff_invitation_path(invitation), method: :delete,
+          <%= shop_context_button_to t("shop_staff.revoke_invitation"), seller_staff_invitation_path(invitation), method: :delete,
             data: { turbo_submits_with: t("shop_staff.submitting") },
             class: "min-h-11 rounded-full border border-orange-800 px-5 py-2 font-semibold text-orange-800" %>
         <% end %>
@@ -54,7 +54,7 @@
   <div class="space-y-4">
     <h2 class="font-serif text-2xl"><%= t("shop_staff.invite") %></h2>
     <p class="text-sm text-slate-700"><%= t("shop_staff.invite_hint") %></p>
-    <%= form_with url: seller_staff_invitations_path, scope: :shop_staff_invitation, class: "space-y-4" do |form| %>
+    <%= shop_context_form_with url: seller_staff_invitations_path, scope: :shop_staff_invitation, class: "space-y-4" do |form| %>
       <%= form.label :recipient_email, t("shop_staff.recipient_email"), class: "block font-medium" %>
       <%= form.email_field :recipient_email, required: true, maxlength: 254, autocomplete: "off", class: "block w-full rounded-xl border border-slate-300 px-4 py-3" %>
       <%= render "permission_fields", scope: "shop_staff_invitation", selected: [] %>

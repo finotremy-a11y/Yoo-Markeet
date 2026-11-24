@@ -27,7 +27,7 @@ class SellerContextTest < ActionDispatch::IntegrationTest
   end
 
   test "active collaborator with every permission cannot use any business seller route" do
-    seller_entries = AccessRegistry.entries.values.select { _1.to.start_with?("seller/") && !_1.seller_permission? }
+    seller_entries = AccessRegistry.entries.values.select { _1.to.start_with?("seller/") && !_1.seller_permission? && !_1.seller_access? }
     sign_in_as(@staff)
     writes = capture_writes do
       seller_entries.each do |entry|
@@ -59,7 +59,8 @@ class SellerContextTest < ActionDispatch::IntegrationTest
     end
     assert_nil ShopAccess.resolve(user: @staff)
     get "/seller/products"
-    assert_response :not_found
+    assert_redirected_to shop_selection_path
+    assert_nil Current.session.reload.selected_shop_id
   end
 
   test "routes outside the seller namespace keep their rules and no seller context" do
@@ -79,6 +80,7 @@ class SellerContextTest < ActionDispatch::IntegrationTest
   test "seller route without registry decision is refused even to the owner" do
     with_routing do |routes|
       routes.draw do
+        get "seller", to: "seller/dashboards#show", as: :seller_dashboard
         get "seller/products/export", to: "seller/products#index"
         get "seller/products", to: "seller/products#new"
       end

@@ -21,10 +21,9 @@ module Seller
 
     private
       def with_shop(&block)
-        @shop = Current.user.shop || raise(ActiveRecord::RecordNotFound)
-        @shop.with_lock do
-          authorize @shop, :update?
-          ActsAsTenant.with_tenant(@shop, &block)
+        ShopPost.transaction do
+          ConversationWorkflow.lock_actor!(Current.user)
+          with_locked_seller_shop(&block)
         end
       end
 

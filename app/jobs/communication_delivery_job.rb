@@ -17,8 +17,9 @@ class CommunicationDeliveryJob < ApplicationJob
     def deliver_app(reference)
       ActsAsTenant.without_tenant do
         CommunicationRecipient.transaction do
-          user, _author, communication, recipient = lock_context(reference)
+          user, author, communication, recipient = lock_context(reference)
           return unless recipient&.pending?
+          return if paused_or_unauthorized?(author, communication)
           unless eligible?(user, communication, recipient)
             suppress!(recipient, suppression_reason(user, communication, recipient))
             return
@@ -39,8 +40,12 @@ class CommunicationDeliveryJob < ApplicationJob
 
       ActsAsTenant.without_tenant do
         CommunicationRecipient.transaction do
-          user, _author, communication, recipient = lock_context(reference)
+          user, author, communication, recipient = lock_context(reference)
           return unless NotificationEmailAttempt.current?(recipient, attempt)
+          if paused_or_unauthorized?(author, communication)
+            recipient.update!(status: "pending", attempts: recipient.attempts - 1, last_error_code: nil)
+            return
+          end
           unless eligible?(user, communication, recipient) && user.alert_email_addresses.any?
             suppress!(recipient, suppression_reason(user, communication, recipient))
             return
@@ -87,6 +92,29 @@ class CommunicationDeliveryJob < ApplicationJob
 
       context_valid, = CommunicationWorkflow.delivery_context(recipient)
       context_valid
+    end
+
+    def paused_or_unauthorized?(author, communication)
+      return false unless communication&.scope_kind == "shop" && communication.shop
+
+      shop = communication.shop
+      ActsAsTenant.with_tenant(shop) do
+        return true if CommunicationDeliveryPause.open.exists?(communication:)
+
+        access = ShopAccess.for(user: author, shop:)
+        return false if author&.active? && author.email_verified? && shop.closed_at.nil? &&
+          access&.allows?(:communications) && (!access.owner? || author.seller?)
+
+        reason = if author&.account_closed_at?
+          "account_closed"
+        elsif author&.moderation_suspended?
+          "account_suspended"
+        else
+          "access_unavailable"
+        end
+        CommunicationDeliveryControl.pause!(communication:, reason:)
+        true
+      end
     end
 
     def suppression_reason(user, communication, recipient)

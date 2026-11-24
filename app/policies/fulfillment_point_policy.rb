@@ -15,7 +15,7 @@ class FulfillmentPointPolicy < ApplicationPolicy
     def resolve
       return scope.none unless user&.active?
 
-      owner_points = scope.where(shop_id: Shop.where(user_id: user.id, closed_at: nil).select(:id))
+      owner_points = scope.where(shop_id: Shop.where(id: owner_shop_id, closed_at: nil).select(:id))
       staff_shop = staff_shop_id("deliveries")
       staff_shop ? owner_points.or(scope.where(shop_id: staff_shop)) : owner_points
     end
@@ -23,6 +23,6 @@ class FulfillmentPointPolicy < ApplicationPolicy
 
   private
     def owner?
-      user&.active? && user.seller? && record.shop.user_id == user.id && record.shop.closed_at.nil?
+      user&.active? && user.seller? && selected_owner?(record.shop) && record.shop.closed_at.nil?
     end
 end

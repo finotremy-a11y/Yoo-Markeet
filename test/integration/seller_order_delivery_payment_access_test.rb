@@ -184,7 +184,7 @@ class SellerOrderDeliveryPaymentAccessTest < ActionDispatch::IntegrationTest
     post seller_order_events_path(@order), params: { order_event: {
       action: "accept", idempotency_key: "revoked-orders", fulfillment_at: @order.summary.fetch("slot").fetch("starts_at")
     } }
-    assert_response :not_found
+    assert_redirected_to shop_selection_path
     assert_equal "submitted", @order.reload.status
     assert_empty ActsAsTenant.with_tenant(@shop) { @order.order_events.where.not(action: "submit") }
   end
@@ -206,13 +206,16 @@ class SellerOrderDeliveryPaymentAccessTest < ActionDispatch::IntegrationTest
     own_shop = create_shop(@staff, "Boutique propre du collaborateur")
     assert membership
     sign_in_as(@staff)
+    patch shop_selection_path, params: { shop_selection: { shop_id: own_shop.id, version: 0 } }
+    assert_response :see_other
 
     get seller_orders_path
     assert_response :success
     assert_not_includes response.body, seller_order_path(@order)
     get seller_order_path(@order)
     assert_response :not_found
-    post seller_order_events_path(@order), params: { order_event: { action: "mark_paid", idempotency_key: "other-shop" } }
+    post seller_order_events_path(@order), params: { shop_context_version: "2",
+      order_event: { action: "mark_paid", idempotency_key: "other-shop" } }
     assert_response :not_found
     assert_equal "pending", @order.reload.payment_status
     assert_equal own_shop.id, Shop.find_by!(user_id: @staff.id).id

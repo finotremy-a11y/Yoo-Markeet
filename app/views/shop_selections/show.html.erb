@@ -1,0 +1,40 @@
+<% content_for :title, t("shop_selection.title") %>
+<section class="mx-auto w-full max-w-3xl space-y-6 rounded-3xl bg-white p-6 shadow-sm sm:p-8">
+  <h1 class="font-serif text-3xl font-semibold text-emerald-950"><%= t("shop_selection.title") %></h1>
+  <p class="text-slate-700"><%= t("shop_selection.description") %></p>
+  <% if @selected_shop %>
+    <p class="break-words font-medium text-emerald-900"><%= t("shop_selection.current", name: @selected_shop.name) %></p>
+  <% else %>
+    <p class="text-slate-700"><%= t("shop_selection.no_selection") %></p>
+  <% end %>
+  <% if @selection_error %>
+    <p id="shop-selection-error" role="alert" class="rounded-xl bg-red-50 p-4 text-red-800"><%= @selection_error %></p>
+  <% end %>
+  <% if @shops.any? %>
+  <%= form_with url: shop_selection_path, scope: :shop_selection, method: :patch, authenticity_token: true, class: "space-y-6" do |form| %>
+    <%= form.hidden_field :version, value: Current.session.shop_context_version %>
+    <fieldset class="space-y-3" <%= tag.attributes("aria-describedby": "shop-selection-error") if @selection_error %>>
+      <legend class="mb-3 font-semibold text-slate-900"><%= t("shop_selection.choose") %></legend>
+      <% @shops.each do |shop| %>
+        <label class="flex min-h-11 cursor-pointer items-start gap-3 rounded-xl border border-slate-200 p-4">
+          <%= form.radio_button :shop_id, shop.id, checked: !@selection_error && @selected_shop&.id == shop.id, required: true, class: "mt-1 shrink-0" %>
+          <span class="min-w-0 break-words">
+            <span class="block font-semibold text-slate-900"><%= shop.name %></span>
+            <% if shop.closed_at? %>
+              <span class="block text-sm text-amber-900"><%= t("shop_selection.closed_history") %></span>
+            <% end %>
+          </span>
+        </label>
+      <% end %>
+    </fieldset>
+    <%= form.submit t("shop_selection.submit"), data: { turbo_submits_with: t("shop_selection.submitting") },
+      class: "min-h-11 rounded-full bg-emerald-900 px-5 py-2 font-semibold text-white hover:bg-emerald-800" %>
+  <% end %>
+  <% else %>
+    <p role="status" class="text-slate-700"><%= t("shop_selection.no_available_shops") %></p>
+  <% end %>
+  <% if @pagy.pages > 1 %>
+    <nav aria-label="<%= t("pagination.label") %>"><%== @pagy.series_nav %></nav>
+  <% end %>
+  <%= link_to t("shop_selection.back"), account_path, class: "inline-flex min-h-11 items-center underline" %>
+</section>

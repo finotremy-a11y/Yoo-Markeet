@@ -4,7 +4,7 @@
     <% if @pending_fulfillment_proposal %>
       <p><%= t("fulfillment.proposal_pending") %></p>
       <%= render "orders/fulfillment_proposal", proposal: @pending_fulfillment_proposal %>
-      <%= button_to t("fulfillment.withdraw_change"), seller_order_events_path(order),
+      <%= shop_context_button_to t("fulfillment.withdraw_change"), seller_order_events_path(order),
         params: { order_event: { action: "withdraw_fulfillment_change", fulfillment_proposal_id: @pending_fulfillment_proposal.id, idempotency_key: SecureRandom.uuid } },
         class: "min-h-11 rounded-full border border-emerald-900 px-5 py-2" %>
     <% elsif order.confirmed_fulfillment.present? && !@pending_cancellation && !order.group_delivery_id %>
@@ -17,7 +17,7 @@
         <article class="space-y-3 rounded-2xl border border-slate-200 p-4">
           <p><%= point.name %> · <%= point.location %></p>
           <p><%= l(slot.starts_at.in_time_zone("Paris"), format: :short) %> – <%= l(slot.ends_at.in_time_zone("Paris"), format: :short) %></p>
-          <%= form_with url: seller_order_events_path(order), class: "space-y-3" do |form| %>
+          <%= shop_context_form_with url: seller_order_events_path(order), class: "space-y-3" do |form| %>
             <%= hidden_field_tag "order_event[action]", "propose_fulfillment_change" %>
             <%= hidden_field_tag "order_event[idempotency_key]", SecureRandom.uuid %>
             <%= hidden_field_tag "order_event[target_slot_id]", slot.id %>
@@ -34,7 +34,7 @@
     <% end %>
     <% if Current.shop_access&.owner? %>
       <p><%= t("fulfillment.incident_notice") %></p>
-      <%= form_with url: seller_order_events_path(order), class: "space-y-3" do |form| %>
+      <%= shop_context_form_with url: seller_order_events_path(order), class: "space-y-3" do |form| %>
         <%= hidden_field_tag "order_event[action]", "report_fulfillment_incident" %>
         <%= hidden_field_tag "order_event[idempotency_key]", SecureRandom.uuid %>
         <%= label_tag "incident_message", t("fulfillment.incident_message"), class: "block" %>

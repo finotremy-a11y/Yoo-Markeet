@@ -8,7 +8,7 @@ class GroupInvitationPolicy < ApplicationPolicy
   def create?
     return false unless user&.may_perform?(:administer_group)
 
-    record.group.shop_id == user.shop&.id ||
+    selected_owner?(record.shop) ||
       ActsAsTenant.with_tenant(record.shop) do
         record.group.group_memberships.exists?(user_id: user.id, role: %w[primary deputy], status: "active")
       end
@@ -20,7 +20,7 @@ class GroupInvitationPolicy < ApplicationPolicy
     ActsAsTenant.with_tenant(record.shop) do
       record.group.group_memberships.exists?(user_id: user.id, role: %w[primary deputy], status: "active")
     end ||
-      (user.seller? && user.shop&.id == record.shop_id)
+      (user.seller? && selected_owner?(record.shop))
   end
 
   class Scope < ApplicationPolicy::Scope

@@ -1,4 +1,4 @@
-<%= form_with model: [:seller, @offer], class: "mt-6 space-y-4" do |form| %>
+<%= shop_context_form_with model: [:seller, @offer], class: "mt-6 space-y-4" do |form| %>
   <%= hidden_field_tag :revision, @offer.revision if @offer.persisted? %>
   <div><%= form.label :title, t("weekly_offers.title_field"), class: "block font-semibold" %><%= form.text_field :title, required: true, maxlength: 200, class: "mt-1 w-full rounded-lg border border-slate-300 p-2" %></div>
   <div><%= form.label :body, t("weekly_offers.body"), class: "block font-semibold" %><%= form.text_area :body, required: true, maxlength: 10000, rows: 5, class: "mt-1 w-full rounded-lg border border-slate-300 p-2" %></div>

@@ -3,12 +3,13 @@ module Seller
     around_action :with_shop
 
     def index
+      authorize WeeklyOffer.new(shop: @shop), :seller_show?
       @pagy, @offers = pagy(:offset, policy_scope(WeeklyOffer).where(shop_id: @shop.id).order(created_at: :desc, id: :desc))
     end
 
     def show
       @offer = policy_scope(WeeklyOffer).where(shop_id: @shop.id).find(params[:id])
-      authorize @offer
+      authorize @offer, :seller_show?
       if @offer.draft?
         @items_pagy, items = pagy(:offset, @offer.weekly_offer_items.includes(:product).order(:id), page_key: "items_page")
         @targets_pagy, targets = pagy(:offset, @offer.weekly_offer_targets.includes(:group).order(:id), page_key: "targets_page")
@@ -61,7 +62,7 @@ module Seller
 
     private
       def with_shop(&block)
-        @shop = Current.user.shop || raise(ActiveRecord::RecordNotFound)
+        @shop = Current.shop_access&.shop || raise(ActiveRecord::RecordNotFound)
         ActsAsTenant.with_tenant(@shop, &block)
       end
 

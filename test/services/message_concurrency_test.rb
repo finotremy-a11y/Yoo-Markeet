@@ -13,10 +13,67 @@ class MessageConcurrencyTest < ActiveSupport::TestCase
   end
 
   teardown do
+    if @shop_conversation
+      MessageNotification.where(message_id: @shop_conversation.messages.select(:id)).delete_all
+      @shop_conversation.messages.destroy_all
+      @shop_conversation.conversation_participants.delete_all
+      @shop_conversation.destroy!
+    end
+    if @staff
+      ActsAsTenant.with_tenant(@shop) do
+        ShopStaffPermission.where(shop_staff_membership_id: ShopStaffMembership.where(user_id: @staff.id).select(:id)).delete_all
+        ShopStaffMembership.where(user_id: @staff.id).delete_all
+      end
+      @staff.sessions.delete_all
+      @staff.destroy!
+    end
     MessageNotification.where(message_id: @conversation.messages.select(:id)).delete_all
     @conversation.messages.destroy_all
     @conversation.destroy!
     destroy_group_order_scenario
+  end
+
+  test "a reply waiting on the shop lock is denied after messaging permission is revoked" do
+    @staff = User.create!(email_address: "message-lock-worker@example.com", password: "password", email_verified_at: Time.current)
+    session = @staff.sessions.create!
+    membership = ActsAsTenant.with_tenant(@shop) do
+      member = ShopStaffMembership.create!(user: @staff, accepted_at: Time.current)
+      member.permissions.create!(permission: "messaging", granted_by: @seller, granted_at: Time.current)
+      member
+    end
+    Current.session = @seller_session
+    @shop_conversation = ConversationWorkflow.create!(actor: @seller, scope_kind: "shop", shop: @shop,
+      recipient: @buyer, subject: "Boutique")
+    worker = nil
+    backend_pid = Queue.new
+    ActiveRecord::Base.transaction do
+      @shop.lock!
+      ActsAsTenant.with_tenant(@shop) { membership.permissions.where(permission: "messaging").delete_all }
+      worker = Thread.new do
+        ActiveRecord::Base.connection_pool.with_connection do |connection|
+          Current.session = Session.find(session.id)
+          backend_pid << connection.select_value("SELECT pg_backend_pid()")
+          MessageWorkflow.publish!(actor: User.find(@staff.id), conversation: Conversation.find(@shop_conversation.id),
+            body: "Bloqué", idempotency_key: "revoked", shop_sender_first_name: "Camille")
+          :published
+        rescue Pundit::NotAuthorizedError
+          :denied
+        ensure
+          Current.reset
+        end
+      end
+      pid = Timeout.timeout(10) { backend_pid.pop }
+      sql = ActiveRecord::Base.sanitize_sql_array([ "SELECT cardinality(pg_blocking_pids(?))", pid ])
+      Timeout.timeout(10) do
+        ActiveRecord::Base.uncached do
+          sleep 0.02 until ActiveRecord::Base.connection.select_value(sql).to_i.positive?
+        end
+      end
+    end
+    assert_equal :denied, Timeout.timeout(30) { worker.value }
+    assert_empty @shop_conversation.messages
+  ensure
+    worker&.join(30)
   end
 
   test "simultaneous replays publish a single message and notification per recipient" do

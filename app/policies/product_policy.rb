@@ -43,7 +43,7 @@ class ProductPolicy < ApplicationPolicy
       elsif (shop_id = staff_shop_id(:catalog, :stock))
         scope.where(shop_id:)
       else
-        scope.joins(:shop).where(shops: { user_id: user&.id, closed_at: nil })
+        scope.joins(:shop).where(shops: { id: owner_shop_id, closed_at: nil })
       end
     end
   end
@@ -54,7 +54,7 @@ class ProductPolicy < ApplicationPolicy
     end
 
     def owner?
-      user&.active? && user.seller? && record.shop.user_id == user.id && record.shop.closed_at.nil?
+      user&.active? && user.seller? && selected_owner?(record.shop) && record.shop.closed_at.nil?
     end
 
     def catalog?

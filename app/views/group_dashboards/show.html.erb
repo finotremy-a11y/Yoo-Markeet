@@ -1,0 +1,46 @@
+<% content_for :protect_page_restore, "true" %>
+<section class="mx-auto w-full max-w-5xl rounded-3xl bg-white p-6 shadow-sm sm:p-8">
+  <h1 class="font-serif text-3xl font-semibold text-emerald-950"><%= t("group_dashboard.title") %></h1>
+  <p class="mt-2 break-words text-slate-700"><%= t("group_dashboard.group", name: @group.name) %></p>
+  <p class="mt-2 text-slate-700"><%= t("groups.statuses.#{@group.status}") %></p>
+
+  <div class="mt-6 grid gap-4 sm:grid-cols-2">
+    <article class="rounded-2xl border border-slate-200 p-4">
+      <h2 class="font-serif text-xl"><%= t("groups.members") %></h2>
+      <p class="mt-2"><%= t("group_dashboard.active_members", count: @member_count) %></p>
+      <%= link_to t("group_dashboard.manage_group"), group_path(@group), class: "mt-3 inline-flex min-h-11 items-center font-semibold text-emerald-900 underline" %>
+    </article>
+    <% if @invitation_count %>
+      <article class="rounded-2xl border border-slate-200 p-4">
+        <h2 class="font-serif text-xl"><%= t("groups.pending_invitations") %></h2>
+        <p class="mt-2"><%= t("group_dashboard.pending_invitations", count: @invitation_count) %></p>
+        <%= link_to t("group_dashboard.manage_invitations"), group_path(@group), class: "mt-3 inline-flex min-h-11 items-center font-semibold text-emerald-900 underline" %>
+      </article>
+    <% end %>
+    <article class="rounded-2xl border border-slate-200 p-4">
+      <h2 class="font-serif text-xl"><%= t("groups.common_point") %></h2>
+      <p class="mt-2 break-words"><%= @group.fulfillment_point&.name || t("groups.no_point") %></p>
+    </article>
+    <% if @group.active? && policy(GroupDelivery.new(shop: @group.shop, group: @group)).index? %>
+      <article class="rounded-2xl border border-slate-200 p-4">
+        <h2 class="font-serif text-xl"><%= t("group_dashboard.planning") %></h2>
+        <% if @next_delivery && policy(@next_delivery).show? %>
+          <p class="mt-2"><%= t("group_dashboard.next_delivery", time: l(@next_delivery.current_version.final_fulfillment_at.in_time_zone("Paris"), format: :short)) %></p>
+          <p class="break-words"><%= @next_delivery.current_version.fulfillment.dig("point", "name") %></p>
+          <%= link_to t("group_dashboard.view_delivery"), group_delivery_path(@next_delivery), class: "mt-3 inline-flex min-h-11 items-center font-semibold text-emerald-900 underline" %>
+        <% else %>
+          <p class="mt-2"><%= t("group_dashboard.no_upcoming_delivery") %></p>
+        <% end %>
+        <%= link_to t("group_dashboard.view_deliveries"), group_group_deliveries_path(@group), class: "mt-3 block font-semibold text-emerald-900 underline" %>
+      </article>
+    <% end %>
+    <% if @conversation && policy(@conversation).show? %>
+      <article class="rounded-2xl border border-slate-200 p-4">
+        <h2 class="font-serif text-xl"><%= t("group_dashboard.conversation") %></h2>
+        <%= link_to t("group_dashboard.view_conversation"), Current.user.platform_admin? ? conversations_path : conversation_path(@conversation),
+          class: "mt-3 inline-flex min-h-11 items-center font-semibold text-emerald-900 underline" %>
+      </article>
+    <% end %>
+  </div>
+  <%= link_to t("group_dashboard.back"), groups_path, class: "mt-6 inline-flex min-h-11 items-center font-semibold text-emerald-900 underline" %>
+</section>

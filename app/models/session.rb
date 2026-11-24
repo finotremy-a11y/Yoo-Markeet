@@ -2,21 +2,25 @@
 #
 # Table name: sessions
 #
-#  id               :bigint           not null, primary key
-#  last_activity_at :datetime
-#  mfa_verified_at  :datetime
-#  restricted       :boolean          default(FALSE), not null
-#  user_agent       :string
-#  created_at       :datetime         not null
-#  updated_at       :datetime         not null
-#  user_id          :bigint           not null
+#  id                   :bigint           not null, primary key
+#  last_activity_at     :datetime
+#  mfa_verified_at      :datetime
+#  restricted           :boolean          default(FALSE), not null
+#  shop_context_version :bigint           default(0), not null
+#  user_agent           :string
+#  created_at           :datetime         not null
+#  updated_at           :datetime         not null
+#  selected_shop_id     :bigint
+#  user_id              :bigint           not null
 #
 # Indexes
 #
-#  index_sessions_on_user_id  (user_id)
+#  index_sessions_on_selected_shop_id  (selected_shop_id)
+#  index_sessions_on_user_id           (user_id)
 #
 # Foreign Keys
 #
+#  fk_rails_...  (selected_shop_id => shops.id) ON DELETE => nullify
 #  fk_rails_...  (user_id => users.id)
 #
 class Session < ApplicationRecord
@@ -28,6 +32,7 @@ class Session < ApplicationRecord
 
   def resume!(at: Time.current)
     with_lock do
+      ShopSelection.verify_locked_context!(self)
       last_activity = last_activity_at || created_at
       expired = if user.platform_admin?
         created_at <= at - ADMIN_MAX_AGE || last_activity <= at - ADMIN_IDLE_TIMEOUT || mfa_verified_at.nil?

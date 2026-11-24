@@ -2,7 +2,7 @@ class GroupMembershipPolicy < ApplicationPolicy
   def destroy?
     return false unless user&.active? && record.role == "member" && record.status == "active"
 
-    (user.seller? && user.shop&.id == record.shop_id) ||
+    (user.seller? && selected_owner?(record.shop)) ||
       ActsAsTenant.with_tenant(record.shop) do
         record.group.group_memberships.exists?(user_id: user.id, role: %w[primary deputy], status: "active")
       end
@@ -18,7 +18,7 @@ class GroupMembershipPolicy < ApplicationPolicy
   end
 
   def suspend?
-    user&.active? && user.seller? && user.shop&.id == record.shop_id &&
+    user&.active? && user.seller? && selected_owner?(record.shop) &&
       record.role.in?(%w[primary deputy]) && record.status == "active"
   end
 

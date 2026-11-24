@@ -11,7 +11,7 @@
     </p>
   <% end %>
   <% unless @review.decided? || @review.superseded? %>
-    <%= form_with url: seller_moderation_review_review_attachments_path(@review), multipart: true, class: "space-y-3" do |form| %>
+    <%= shop_context_form_with url: seller_moderation_review_review_attachments_path(@review), multipart: true, class: "space-y-3" do |form| %>
       <%= form.label :file, t("reviews.attach_file"), class: "block font-medium" %>
       <%= form.file_field :file, accept: "application/pdf,image/jpeg,image/png", required: true, class: "block w-full" %>
       <%= form.submit t("reviews.send_attachment"), class: "min-h-11 rounded-full border border-emerald-900 px-5 py-2" %>
@@ -19,7 +19,7 @@
   <% end %>
   <% if @review.waiting_for_information? %>
     <p><%= t("reviews.paused") %></p>
-    <%= form_with url: provide_information_seller_moderation_review_path(@review), class: "space-y-3" do |form| %>
+    <%= shop_context_form_with url: provide_information_seller_moderation_review_path(@review), class: "space-y-3" do |form| %>
       <%= form.label :message, t("reviews.additional_information"), class: "block font-medium" %>
       <%= form.text_area :message, required: true, maxlength: 2000, class: "w-full rounded-xl border p-3" %>
       <%= form.submit t("reviews.send_information"), class: "min-h-11 rounded-full bg-emerald-900 px-5 py-2 font-semibold text-white" %>

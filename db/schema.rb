@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_11_20_143000) do
+ActiveRecord::Schema[8.1].define(version: 2026_11_23_155800) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
 
@@ -102,6 +102,25 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_20_143000) do
     t.index ["shop_id"], name: "index_carts_on_shop_id"
     t.index ["user_id"], name: "index_carts_on_user_id"
     t.check_constraint "professional_customer_id IS NOT NULL OR ordering_contact_id IS NULL AND delivery_contact_id IS NULL AND billing_contact_id IS NULL", name: "carts_professional_contacts_check"
+  end
+
+  create_table "communication_delivery_pauses", force: :cascade do |t|
+    t.bigint "shop_id", null: false
+    t.bigint "communication_id", null: false
+    t.bigint "paused_by_id"
+    t.bigint "resumed_by_id"
+    t.string "reason", null: false
+    t.datetime "paused_at", null: false
+    t.datetime "resumed_at"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["communication_id"], name: "index_communication_delivery_pauses_on_communication_id"
+    t.index ["communication_id"], name: "index_communication_delivery_pauses_open", unique: true, where: "(resumed_at IS NULL)"
+    t.index ["paused_by_id"], name: "index_communication_delivery_pauses_on_paused_by_id"
+    t.index ["resumed_by_id"], name: "index_communication_delivery_pauses_on_resumed_by_id"
+    t.index ["shop_id"], name: "index_communication_delivery_pauses_on_shop_id"
+    t.check_constraint "reason::text = ANY (ARRAY['permission_withdrawn'::character varying, 'account_suspended'::character varying, 'account_closed'::character varying, 'access_unavailable'::character varying]::text[])", name: "communication_delivery_pauses_reason_check"
+    t.check_constraint "resumed_at IS NULL AND resumed_by_id IS NULL OR resumed_at IS NOT NULL AND resumed_by_id IS NOT NULL AND resumed_at >= paused_at", name: "communication_delivery_pauses_resumption_check"
   end
 
   create_table "communication_delivery_reconciliation_events", force: :cascade do |t|
@@ -715,6 +734,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_20_143000) do
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
     t.bigint "weekly_offer_id"
+    t.string "shop_sender_first_name", limit: 80
     t.index ["author_id", "created_at"], name: "index_messages_on_author_id_and_created_at"
     t.index ["author_id"], name: "index_messages_on_author_id"
     t.index ["conversation_id", "author_id", "idempotency_key"], name: "messages_idempotency", unique: true
@@ -1531,7 +1551,11 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_20_143000) do
     t.datetime "mfa_verified_at"
     t.datetime "last_activity_at"
     t.boolean "restricted", default: false, null: false
+    t.bigint "selected_shop_id"
+    t.bigint "shop_context_version", default: 0, null: false
+    t.index ["selected_shop_id"], name: "index_sessions_on_selected_shop_id"
     t.index ["user_id"], name: "index_sessions_on_user_id"
+    t.check_constraint "shop_context_version >= 0", name: "sessions_shop_context_version_check"
   end
 
   create_table "shop_follows", force: :cascade do |t|
@@ -1591,9 +1615,9 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_20_143000) do
     t.index ["shop_id", "occurred_at"], name: "index_shop_staff_events_on_shop_id_and_occurred_at"
     t.index ["shop_staff_membership_id"], name: "index_shop_staff_events_on_shop_staff_membership_id"
     t.index ["subject_user_id"], name: "index_shop_staff_events_on_subject_user_id"
-    t.check_constraint "actor_id IS NOT NULL OR action::text = 'invitation_expired'::text", name: "shop_staff_events_actor_check"
     t.check_constraint "(action::text = ANY (ARRAY['granted'::character varying, 'withdrawn'::character varying]::text[])) = (permission IS NOT NULL) OR action::text = 'invited'::text", name: "shop_staff_events_permission_check"
     t.check_constraint "action::text = ANY (ARRAY['invited'::character varying, 'invitation_revoked'::character varying, 'invitation_expired'::character varying, 'accepted'::character varying, 'granted'::character varying, 'withdrawn'::character varying, 'revoked'::character varying]::text[])", name: "shop_staff_events_action_check"
+    t.check_constraint "actor_id IS NOT NULL OR action::text = 'invitation_expired'::text", name: "shop_staff_events_actor_check"
     t.check_constraint "permission IS NULL OR (permission::text = ANY (ARRAY['catalog'::character varying, 'stock'::character varying, 'orders'::character varying, 'deliveries'::character varying, 'payments'::character varying, 'messaging'::character varying, 'communications'::character varying, 'group_offers'::character varying, 'professional_customers'::character varying, 'invoice_drafts'::character varying, 'exports'::character varying, 'staff'::character varying]::text[]))", name: "shop_staff_events_permission_value_check"
   end
 
@@ -1998,6 +2022,11 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_20_143000) do
   add_foreign_key "carts", "professional_customers", column: ["professional_customer_id", "shop_id"], primary_key: ["id", "shop_id"]
   add_foreign_key "carts", "shops"
   add_foreign_key "carts", "users"
+  add_foreign_key "communication_delivery_pauses", "communications"
+  add_foreign_key "communication_delivery_pauses", "communications", column: ["communication_id", "shop_id"], primary_key: ["id", "shop_id"], name: "fk_communication_delivery_pause_shop"
+  add_foreign_key "communication_delivery_pauses", "shops"
+  add_foreign_key "communication_delivery_pauses", "users", column: "paused_by_id"
+  add_foreign_key "communication_delivery_pauses", "users", column: "resumed_by_id"
   add_foreign_key "communication_delivery_reconciliation_events", "communication_recipients"
   add_foreign_key "communication_delivery_reconciliation_events", "communication_recipients", column: ["communication_recipient_id", "shop_id"], primary_key: ["id", "shop_id"], name: "fk_communication_delivery_reconciliation_recipient_shop"
   add_foreign_key "communication_delivery_reconciliation_events", "shops"
@@ -2221,6 +2250,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_20_143000) do
   add_foreign_key "seller_document_requirements", "seller_application_classifications", column: "legal_form_id"
   add_foreign_key "service_notification_events", "product_inventories", on_delete: :cascade
   add_foreign_key "service_notification_events", "users", on_delete: :cascade
+  add_foreign_key "sessions", "shops", column: "selected_shop_id", on_delete: :nullify
   add_foreign_key "sessions", "users"
   add_foreign_key "shop_follows", "shops"
   add_foreign_key "shop_follows", "users"

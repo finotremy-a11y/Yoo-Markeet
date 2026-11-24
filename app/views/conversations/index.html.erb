@@ -8,7 +8,7 @@
     <%= link_to t("communication_moderation.title"), moderation_reviews_path, class: "inline-flex min-h-11 items-center underline" %>
   <% end %>
   <% if Current.user.platform_admin? %>
-    <%= form_with url: access_conversations_path, class: "space-y-2" do |form| %>
+    <%= shop_context_form_with url: access_conversations_path, class: "space-y-2" do |form| %>
       <%= form.label :access_reason, t("messaging.access_reason") %>
       <%= form.text_area :access_reason, required: true, maxlength: 500, class: "block w-full rounded-xl border p-3" %>
       <%= form.submit t("messaging.authorize_access"), class: "min-h-11 rounded-full border px-5 py-2" %>

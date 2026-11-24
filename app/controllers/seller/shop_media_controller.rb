@@ -34,7 +34,9 @@ module Seller
 
     def destroy
       media = policy_scope(ShopMedia).find(params[:id])
-      @shop.with_lock do
+      User.transaction do
+        ShopSelection.lock_current_context!(user: Current.user)
+        @shop.lock!
         media.reload
         Current.user.reload
         authorize media

@@ -5,6 +5,7 @@ Rails.application.routes.draw do
   resource :session
   resource :registration, only: %i[new create]
   resource :account, only: %i[show update destroy]
+  resource :shop_selection, only: %i[show update]
   resources :conversations, only: %i[index new create show] do
     post :access, on: :collection
     resources :messages, only: :create
@@ -26,6 +27,7 @@ Rails.application.routes.draw do
   resources :order_notifications, only: :index
   resources :delivery_notes, only: :show
   resources :groups, only: %i[index new create show update] do
+    resource :dashboard, path: "admin", controller: :group_dashboards, only: :show
     resources :weekly_offers, only: %i[index show]
     resources :group_deliveries, only: :index
     resources :invitations, only: %i[create destroy], controller: :group_invitations
@@ -139,6 +141,7 @@ Rails.application.routes.draw do
     resources :staff_members, only: %i[index edit update destroy]
     resources :staff_invitations, only: %i[create destroy]
     resources :staff_events, only: :index
+    resources :communication_delivery_pauses, only: %i[index update]
     resources :weekly_offers, only: %i[index show new create edit update] do
       resource :conversation_share, only: :new, controller: :weekly_offer_conversation_shares do
         post :preview
@@ -186,6 +189,7 @@ Rails.application.routes.draw do
       end
     end
   end
+  get "/seller", to: "seller/dashboards#show", as: :seller_dashboard
   namespace :catalog do
     resource :local_search, only: %i[new create]
     resources :categories, only: :index

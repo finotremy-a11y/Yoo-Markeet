@@ -119,11 +119,11 @@ class SellerCatalogStockAccessTest < ActionDispatch::IntegrationTest
     with_session(@owner) { ShopStaffWorkflow.new(actor: @owner, shop: @shop).revoke!(membership.id) }
 
     patch seller_product_path(@product), params: { product: { name: "Après révocation" } }
-    assert_response :not_found
+    assert_redirected_to shop_selection_path
     post seller_product_stock_movements_path(@product), params: { stock_movement: { movement_type: "receipt", quantity: "5", reason: "Après révocation" } }
-    assert_response :not_found
+    assert_redirected_to shop_selection_path
     get seller_product_inventories_path
-    assert_response :not_found
+    assert_redirected_to shop_selection_path
     ActsAsTenant.with_tenant(@shop) do
       assert_equal "Farine", @product.reload.name
       assert_equal 10, @product.inventory.reload.on_hand_quantity

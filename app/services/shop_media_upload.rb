@@ -14,13 +14,23 @@ class ShopMediaUpload
     io.rewind
     raise InvalidUpload unless ShopMedia::ALLOWED_CONTENT_TYPES.include?(type) && upload.content_type == type
 
-    blob = ActiveStorage::Blob.create_after_unfurling!(
-      io: io, filename: type == "image/png" ? "image.png" : "image.jpg", content_type: type, identify: false
-    )
+    blob = User.transaction do
+      ShopSelection.lock_current_context!(user:)
+      shop.lock!
+      user.reload
+      candidate = ShopMedia.new(shop:, product:, kind:, alt_text: alt_text.strip)
+      raise Pundit::NotAuthorizedError unless ShopMediaPolicy.new(user, candidate).create?
+
+      ActiveStorage::Blob.create_after_unfurling!(
+        io: io, filename: type == "image/png" ? "image.png" : "image.jpg", content_type: type, identify: false
+      )
+    end
     media = nil
     begin
       blob.upload_without_unfurling(io)
-      shop.with_lock do
+      User.transaction do
+        ShopSelection.lock_current_context!(user:)
+        shop.lock!
         user.reload
         media = ShopMedia.new(shop: shop, product: product, kind: kind, blob: blob, alt_text: alt_text.strip)
         raise Pundit::NotAuthorizedError unless ShopMediaPolicy.new(user, media).create?

@@ -9,9 +9,11 @@
       <%= link_to t("weekly_offers.edit"), edit_seller_weekly_offer_path(@offer), class: "rounded-full border border-emerald-900 px-4 py-2" %>
       <%= link_to t("weekly_offers.preview"), seller_weekly_offer_preview_path(@offer), class: "rounded-full bg-emerald-900 px-4 py-2 text-white" %>
     <% elsif @offer.published? %>
-      <%= button_to t("weekly_offers.close"), seller_weekly_offer_closure_path(@offer), class: "rounded-full border border-emerald-900 px-4 py-2" %>
-      <%= link_to t("communications.share_weekly_offer"), new_seller_weekly_offer_conversation_share_path(@offer),
-        class: "rounded-full bg-emerald-900 px-4 py-2 text-white" %>
+      <%= shop_context_button_to t("weekly_offers.close"), seller_weekly_offer_closure_path(@offer), class: "rounded-full border border-emerald-900 px-4 py-2" %>
+      <% if policy(@offer).share? %>
+        <%= link_to t("communications.share_weekly_offer"), new_seller_weekly_offer_conversation_share_path(@offer),
+          class: "rounded-full bg-emerald-900 px-4 py-2 text-white" %>
+      <% end %>
     <% end %>
   </div>
   <h2 class="mt-6 font-semibold"><%= t("weekly_offers.products") %></h2>

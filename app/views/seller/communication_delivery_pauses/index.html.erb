@@ -1,0 +1,27 @@
+<section class="mx-auto w-full max-w-3xl space-y-5 rounded-3xl bg-white p-5 shadow-sm sm:p-8">
+  <h1 class="font-serif text-3xl font-semibold"><%= t("communication_delivery_pauses.title") %></h1>
+  <p><%= t("communication_delivery_pauses.explanation") %></p>
+  <% if @pauses.empty? %>
+    <p><%= t("communication_delivery_pauses.empty") %></p>
+  <% end %>
+  <% @pauses.each do |pause| %>
+    <article class="space-y-2 rounded-xl border p-4">
+      <h2 class="break-words font-semibold"><%= pause.communication.subject %></h2>
+      <p><%= t("communication_delivery_pauses.author", number: pause.communication.author_id) %></p>
+      <p><%= t("communication_delivery_pauses.reason.#{pause.reason}") %> · <%= l(pause.paused_at.in_time_zone("Paris"), format: :short) %></p>
+      <% if pause.paused_by_id %><p><%= t("communication_delivery_pauses.paused_by", number: pause.paused_by_id) %></p><% end %>
+      <% if pause.resumed_at %>
+        <p><%= t("communication_delivery_pauses.resumed_at", at: l(pause.resumed_at.in_time_zone("Paris"), format: :short),
+          number: pause.resumed_by_id) %></p>
+      <% else %>
+        <p><%= t("communication_delivery_pauses.pending", count: @counts.fetch([pause.communication_id, "pending"], 0)) %></p>
+        <p><%= t("communication_delivery_pauses.unknown", count: @counts.fetch([pause.communication_id, "unknown"], 0)) %></p>
+        <%= shop_context_button_to t("communication_delivery_pauses.resume"), seller_communication_delivery_pause_path(pause),
+          method: :patch, class: "min-h-11 rounded-full border px-5 py-2",
+          data: { turbo_confirm: t("communication_delivery_pauses.confirm"), turbo_submits_with: t("communication_delivery_pauses.resuming") } %>
+      <% end %>
+    </article>
+  <% end %>
+  <% if @pagy.pages > 1 %><nav aria-label="<%= t("communication_delivery_pauses.pages") %>"><%== @pagy.series_nav %></nav><% end %>
+  <%= link_to t("communication_delivery_pauses.back"), shop_path, class: "inline-flex min-h-11 items-center underline" %>
+</section>

@@ -1,6 +1,6 @@
 class InvoiceDraftPolicy < ApplicationPolicy
   def create?
-    owner? && user.seller? && record.shop.closed_at.nil?
+    record.shop.closed_at.nil? && ((owner? && user.seller?) || staff_for_shop?)
   end
 
   def update?
@@ -10,6 +10,7 @@ class InvoiceDraftPolicy < ApplicationPolicy
   def show?
     return false unless user&.active?
     return true if owner?
+    return true if staff_for_shop?
     return false unless user.email_verified? && record.professional_customer
 
     access = record.professional_customer.professional_customer_accesses.find_by(user_id: user.id)
@@ -21,8 +22,10 @@ class InvoiceDraftPolicy < ApplicationPolicy
     def resolve
       return scope.none unless user&.active?
 
-      owned_shops = Shop.where(user_id: user.id).select(:id)
+      owned_shops = Shop.where(id: owner_shop_id).select(:id)
       sellers = scope.where(shop_id: owned_shops)
+      staff_shop = staff_shop_id("invoice_drafts")
+      sellers = sellers.or(scope.where(shop_id: staff_shop)) if staff_shop
       return sellers unless user.email_verified?
 
       access = ProfessionalCustomerAccess.active.where(user_id: user.id, can_view_invoice_drafts: true)
@@ -36,7 +39,12 @@ class InvoiceDraftPolicy < ApplicationPolicy
   end
 
   private
+    def staff_for_shop?
+      access = ShopAccess.resolve(user:)
+      access&.staff? && access.shop.id == record.shop_id && access.allows?("invoice_drafts")
+    end
+
     def owner?
-      user&.active? && record.shop.user_id == user.id
+      user&.active? && selected_owner?(record.shop)
     end
 end

@@ -1,0 +1,21 @@
+fr:
+  group_dashboard:
+    title: "Tableau de bord du groupe"
+    open: "Tableau de bord : %{name}"
+    group: "Groupe : %{name}"
+    active_members:
+      one: "%{count} membre actif, administrateurs compris"
+      other: "%{count} membres actifs, administrateurs compris"
+    pending_invitations:
+      one: "%{count} invitation en attente non expirée"
+      other: "%{count} invitations en attente non expirées"
+    manage_group: "Voir les membres et les informations du groupe"
+    manage_invitations: "Voir les invitations du groupe"
+    planning: "Planning commun"
+    next_delivery: "Prochaine livraison confirmée : %{time}, heure de Paris"
+    no_upcoming_delivery: "Aucune livraison confirmée à venir."
+    view_delivery: "Voir cette livraison"
+    view_deliveries: "Voir les livraisons du groupe"
+    conversation: "Conversation du groupe"
+    view_conversation: "Voir la conversation"
+    back: "Retour à mes groupes"

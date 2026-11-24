@@ -14,14 +14,14 @@ class GroupRequestPolicy < ApplicationPolicy
   class Scope < ApplicationPolicy::Scope
     def resolve
       return scope.none unless user&.active?
-      return scope.where(shop_id: user.shop.id) if user.seller? && user.shop
-
-      scope.where(requested_by_id: user.id)
+      requested = scope.where(requested_by_id: user.id)
+      owner_shop = owner_shop_id
+      owner_shop && user.seller? ? requested.or(scope.where(shop_id: owner_shop)) : requested
     end
   end
 
   private
     def seller_for_shop?
-      user&.active? && user.seller? && user.shop&.id == record.shop_id
+      user&.active? && user.seller? && selected_owner?(record.shop)
     end
 end

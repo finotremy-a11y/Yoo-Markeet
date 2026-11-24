@@ -39,7 +39,13 @@ class ApplicationPolicy
   private
     # Collaborator path (bloc 13): an active membership holding `permission` in this shop only.
     def staff_permission?(shop, permission)
-      user.present? && shop.present? && ShopAccess.staff_allows?(user:, shop:, permission:)
+      access = ShopAccess.resolve(user:)
+      shop.present? && access&.staff? && access.shop.id == shop.id && access.allows?(permission)
+    end
+
+    def selected_owner?(shop)
+      access = ShopAccess.resolve(user:)
+      shop.present? && access&.owner? && access.shop.id == shop.id
     end
 
   class Scope
@@ -62,6 +68,12 @@ class ApplicationPolicy
       access = Current.shop_access if Current.shop_access&.user&.id == user&.id
       access ||= ShopAccess.resolve(user:)
       access.shop.id if access&.staff? && permissions.any? { access.allows?(it) }
+    end
+
+    def owner_shop_id
+      access = Current.shop_access if Current.shop_access&.user&.id == user&.id
+      access ||= ShopAccess.resolve(user:)
+      access.shop.id if access&.owner?
     end
   end
 end

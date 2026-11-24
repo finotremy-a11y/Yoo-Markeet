@@ -22,8 +22,8 @@ class CommunicationWorkflow
     new(actor).preview!(communication:)
   end
 
-  def self.confirm!(actor:, communication:, token:)
-    new(actor).confirm!(communication:, token:)
+  def self.confirm!(actor:, communication:, token:, shop_sender_first_name: nil)
+    new(actor).confirm!(communication:, token:, shop_sender_first_name:)
   end
 
   def self.delivery_context(communication_recipient)
@@ -144,13 +144,17 @@ class CommunicationWorkflow
     result
   end
 
-  def confirm!(communication:, token:)
+  def confirm!(communication:, token:, shop_sender_first_name: nil)
     pending_ids = []
     result = nil
     with_actor_session(communication:) do |shop|
       reference = Communication.find_by(id: communication.id, author_id: @actor.id)
       raise StalePreview unless reference
       data = verifier.verified(token.to_s, purpose: "communication-confirmation")
+      signature_required = reference.scope_kind == "shop" && reference.target_kind == "groups" &&
+        reference.category == "group_announcements" && @staff_access
+      signature = MessageWorkflow.signature_for!(actor: @actor, shop:, required: signature_required,
+        value: shop_sender_first_name)
 
       if reference.confirmed?
         raise StalePreview unless reference.shop_id == shop&.id
@@ -159,6 +163,14 @@ class CommunicationWorkflow
           valid_confirmed_payload?(data, communication)
         raise StalePreview unless communication.confirmed_revision == data["revision"] &&
           communication.confirmed_recipients_digest == data["recipient_digest"]
+        if signature_required
+          messages = Message.joins(:conversation).where(author_id: @actor.id,
+            idempotency_key: "communication:#{communication.id}:revision:#{communication.confirmed_revision}",
+            conversations: { shop_id: shop.id, scope_kind: "group" })
+          raise StalePreview unless messages.count == communication.target_ids.size &&
+            messages.where.not(shop_sender_first_name: signature).none? &&
+            messages.where(shop_sender_first_name: nil).none?
+        end
 
         pending_ids = communication.communication_recipients.where(status: "pending").pluck(:id)
         result = communication
@@ -185,7 +197,7 @@ class CommunicationWorkflow
       confirmed_at = Time.current
       communication.update!(status: "confirmed", confirmed_at:, confirmed_revision: communication.revision,
         confirmed_recipients_digest: data["recipient_digest"])
-      publish_group_announcement!(communication, publication) if publication
+      publish_group_announcement!(communication, publication, signature) if publication
       create_platform_filter_targets!(communication, candidates) if
         Communication::PLATFORM_FILTER_TARGET_KINDS.include?(communication.target_kind)
       manifest.each do |entry|
@@ -204,7 +216,7 @@ class CommunicationWorkflow
     end
     pending_ids.each { |id| CommunicationDeliveryJob.perform_later(id) }
     result
-  rescue ActiveRecord::RecordInvalid, ActiveRecord::RecordNotUnique
+  rescue ActiveRecord::RecordInvalid, ActiveRecord::RecordNotUnique, MessageWorkflow::InvalidAction
     raise InvalidAction
   end
 
@@ -226,9 +238,15 @@ class CommunicationWorkflow
 
     def authorize_scope!(scope_kind)
       if scope_kind == "shop"
-        shop = Shop.lock.find_by(user_id: @actor.id)
-        raise Pundit::NotAuthorizedError unless @actor.seller? && shop && shop.closed_at.nil?
+        access = ShopAccess.resolve(user: @actor)
+        raise Pundit::NotAuthorizedError unless access
 
+        shop = Shop.lock.find(access.shop.id)
+        access = ShopAccess.resolve(user: @actor)
+        raise Pundit::NotAuthorizedError unless access && access.shop.id == shop.id && shop.closed_at.nil? &&
+          ((access.owner? && @actor.seller?) || (access.staff? && access.allows?("communications")))
+
+        @staff_access = access.staff?
         shop
       elsif scope_kind == "platform"
         raise Pundit::NotAuthorizedError unless @actor.platform_admin? && @session.mfa_verified_at.present?
@@ -383,7 +401,7 @@ class CommunicationWorkflow
       }
     end
 
-    def publish_group_announcement!(communication, publication)
+    def publish_group_announcement!(communication, publication, signature)
       ActsAsTenant.with_tenant(communication.shop) do
         publication.fetch("group_ids").each do |group_id|
           group = Group.find(group_id)
@@ -391,6 +409,7 @@ class CommunicationWorkflow
           conversation ||= Conversation.create!(scope_kind: "group", shop: communication.shop,
             group:, created_by: @actor, subject: group.name)
           conversation.messages.create!(author: @actor, body: communication.body,
+            shop_sender_first_name: signature,
             idempotency_key: "communication:#{communication.id}:revision:#{communication.confirmed_revision}",
             status: "published", published_at: communication.confirmed_at)
         end

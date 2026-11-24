@@ -17,8 +17,7 @@ module Seller
 
     private
       def with_shop
-        shop = Current.user.shop || raise(ActiveRecord::RecordNotFound)
-        ActsAsTenant.with_tenant(shop) { yield }
+        ActsAsTenant.with_tenant(Current.shop_access.shop) { yield }
       end
   end
 end

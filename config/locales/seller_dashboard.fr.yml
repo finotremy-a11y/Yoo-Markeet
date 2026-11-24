@@ -1,0 +1,45 @@
+fr:
+  seller_dashboard:
+    title: "Tableau de bord vendeur"
+    shop: "Boutique : %{name}"
+    empty: "Aucune rubrique n’est disponible avec vos permissions actuelles."
+    orders: "Commandes"
+    submitted_orders:
+      one: "%{count} nouvelle commande"
+      other: "%{count} nouvelles commandes"
+    view_orders: "Voir les commandes"
+    deliveries: "Livraisons et retraits"
+    view_deliveries: "Voir les lieux et créneaux"
+    stock: "Stocks"
+    out_of_stock:
+      one: "%{count} produit en rupture"
+      other: "%{count} produits en rupture"
+    low_stock:
+      one: "%{count} produit en stock faible, hors rupture"
+      other: "%{count} produits en stock faible, hors rupture"
+    view_stock: "Voir les stocks"
+    catalog: "Catalogue"
+    view_catalog: "Voir les produits"
+    groups: "Demandes de groupe"
+    pending_group_requests:
+      one: "%{count} demande en attente"
+      other: "%{count} demandes en attente"
+    view_group_requests: "Voir les demandes"
+    group_offers: "Offres de groupe"
+    view_group_offers: "Voir les offres"
+    professional_customers: "Clients professionnels"
+    view_professional_customers: "Voir les clients professionnels"
+    invoice_drafts: "Brouillons de facturation"
+    preparing_drafts:
+      one: "%{count} brouillon en préparation"
+      other: "%{count} brouillons en préparation"
+    view_invoice_drafts: "Voir les brouillons"
+    messaging: "Messagerie"
+    unread_messages:
+      one: "%{count} notification de message non lue"
+      other: "%{count} notifications de message non lues"
+    view_messages: "Voir les conversations"
+    communications: "Actualités"
+    view_communications: "Voir les actualités"
+    staff: "Collaborateurs"
+    view_staff: "Voir les collaborateurs"

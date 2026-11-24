@@ -106,6 +106,59 @@ class ProfessionalCustomersControllerTest < ActionDispatch::IntegrationTest
     end
   end
 
+  test "a professional customer collaborator manages contacts without gaining orders or invoices" do
+    staff = User.create!(email_address: "professional-staff@example.com", password: "password", email_verified_at: Time.current)
+    membership = ActsAsTenant.with_tenant(@shop) do
+      membership = ShopStaffMembership.create!(user: staff, accepted_at: Time.current)
+      membership.permissions.create!(permission: "professional_customers", granted_by: @seller, granted_at: Time.current)
+      membership
+    end
+    sign_in_as(staff)
+    get seller_professional_customer_path(@customer)
+    assert_response :success
+    assert_select "a[href=?]", new_seller_professional_customer_invoice_draft_path(@customer), count: 0
+    assert_select "h2", text: I18n.t("invoicing.list"), count: 0
+    assert_select "h2", text: I18n.t("orders.received"), count: 0
+
+    post seller_professional_customer_professional_contacts_path(@customer), params: {
+      professional_contact: { name: "Livraisons", email_address: "delivery@example.com", functions: %w[delivery] }
+    }
+    assert_redirected_to seller_professional_customer_path(@customer)
+    ActsAsTenant.with_tenant(@shop) do
+      contact = @customer.professional_contacts.find_by!(name: "Livraisons")
+      assert_equal staff.id, @customer.professional_customer_events.find_by!(record_type: "ProfessionalContact", record_id: contact.id).actor_id
+    end
+    get new_seller_professional_customer_invoice_draft_path(@customer)
+    assert_response :not_found
+
+    Current.session = @seller_session
+    ShopStaffWorkflow.new(actor: @seller, shop: @shop).revoke!(membership.id)
+    Current.reset
+    post seller_professional_customer_professional_contacts_path(@customer), params: {
+      professional_contact: { name: "Révoqué", email_address: "revoked@example.com", functions: %w[delivery] }
+    }
+    assert_redirected_to shop_selection_path
+    assert_not ActsAsTenant.with_tenant(@shop) { @customer.professional_contacts.exists?(name: "Révoqué") }
+  end
+
+  test "an unrelated permission cannot access professional customer records" do
+    staff = User.create!(email_address: "other-professional-staff@example.com", password: "password", email_verified_at: Time.current)
+    ActsAsTenant.with_tenant(@shop) do
+      membership = ShopStaffMembership.create!(user: staff, accepted_at: Time.current)
+      membership.permissions.create!(permission: "catalog", granted_by: @seller, granted_at: Time.current)
+    end
+    sign_in_as(staff)
+    get seller_professional_customers_path
+    assert_response :not_found
+    get seller_professional_customer_path(@customer)
+    assert_response :not_found
+    post seller_professional_customer_professional_contacts_path(@customer), params: {
+      professional_contact: { name: "Interdit", email_address: "forbidden@example.com", functions: %w[delivery] }
+    }
+    assert_response :not_found
+    assert_not ActsAsTenant.with_tenant(@shop) { @customer.professional_contacts.exists?(name: "Interdit") }
+  end
+
   test "delivery note permission neither grants ordering nor exposes another contact's documents" do
     order = note = nil
     ActsAsTenant.with_tenant(@shop) do

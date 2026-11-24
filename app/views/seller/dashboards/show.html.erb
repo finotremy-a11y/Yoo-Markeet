@@ -1,0 +1,88 @@
+<section class="mx-auto w-full max-w-5xl rounded-3xl bg-white p-6 shadow-sm sm:p-8">
+  <h1 class="font-serif text-3xl font-semibold text-emerald-950"><%= t("seller_dashboard.title") %></h1>
+  <p class="mt-2 text-slate-700"><%= t("seller_dashboard.shop", name: @shop.name) %></p>
+  <% unless @open_shop %>
+    <p class="mt-3 text-slate-700"><%= t("shop_selection.closed_history") %></p>
+  <% end %>
+
+  <% has_sections = @access.allows?("orders") || @access.allows?("invoice_drafts") || @access.allows?("messaging") ||
+    (@open_shop && (@access.owner? || %w[catalog stock deliveries professional_customers group_offers communications staff].any? { @access.allows?(it) })) %>
+  <% if has_sections %>
+    <div class="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+      <% if @access.allows?("orders") %>
+        <article class="rounded-2xl border border-slate-200 p-4" data-dashboard-section="orders">
+          <h2 class="font-serif text-xl"><%= t("seller_dashboard.orders") %></h2>
+          <p class="mt-2"><%= t("seller_dashboard.submitted_orders", count: @submitted_orders) %></p>
+          <%= link_to t("seller_dashboard.view_orders"), seller_orders_path, class: "mt-3 inline-flex font-semibold text-emerald-900 underline" %>
+        </article>
+      <% end %>
+      <% if @open_shop && @access.allows?("deliveries") %>
+        <article class="rounded-2xl border border-slate-200 p-4" data-dashboard-section="deliveries">
+          <h2 class="font-serif text-xl"><%= t("seller_dashboard.deliveries") %></h2>
+          <%= link_to t("seller_dashboard.view_deliveries"), seller_fulfillment_points_path, class: "mt-3 inline-flex font-semibold text-emerald-900 underline" %>
+        </article>
+      <% end %>
+      <% if @open_shop && @access.allows?("stock") %>
+        <article class="rounded-2xl border border-slate-200 p-4" data-dashboard-section="stock">
+          <h2 class="font-serif text-xl"><%= t("seller_dashboard.stock") %></h2>
+          <p class="mt-2"><%= t("seller_dashboard.out_of_stock", count: @out_of_stock) %></p>
+          <p><%= t("seller_dashboard.low_stock", count: @low_stock) %></p>
+          <%= link_to t("seller_dashboard.view_stock"), seller_product_inventories_path, class: "mt-3 inline-flex font-semibold text-emerald-900 underline" %>
+        </article>
+      <% end %>
+      <% if @open_shop && @access.allows?("catalog") %>
+        <article class="rounded-2xl border border-slate-200 p-4" data-dashboard-section="catalog">
+          <h2 class="font-serif text-xl"><%= t("seller_dashboard.catalog") %></h2>
+          <%= link_to t("seller_dashboard.view_catalog"), seller_products_path, class: "mt-3 inline-flex font-semibold text-emerald-900 underline" %>
+        </article>
+      <% end %>
+      <% if @open_shop && @access.owner? && Current.user.seller? %>
+        <article class="rounded-2xl border border-slate-200 p-4" data-dashboard-section="group_requests">
+          <h2 class="font-serif text-xl"><%= t("seller_dashboard.groups") %></h2>
+          <p class="mt-2"><%= t("seller_dashboard.pending_group_requests", count: @group_requests) %></p>
+          <%= link_to t("seller_dashboard.view_group_requests"), seller_group_requests_path, class: "mt-3 inline-flex font-semibold text-emerald-900 underline" %>
+        </article>
+      <% end %>
+      <% if @open_shop && @access.allows?("group_offers") %>
+        <article class="rounded-2xl border border-slate-200 p-4" data-dashboard-section="group_offers">
+          <h2 class="font-serif text-xl"><%= t("seller_dashboard.group_offers") %></h2>
+          <%= link_to t("seller_dashboard.view_group_offers"), seller_weekly_offers_path, class: "mt-3 inline-flex font-semibold text-emerald-900 underline" %>
+        </article>
+      <% end %>
+      <% if @open_shop && @access.allows?("professional_customers") %>
+        <article class="rounded-2xl border border-slate-200 p-4" data-dashboard-section="professional_customers">
+          <h2 class="font-serif text-xl"><%= t("seller_dashboard.professional_customers") %></h2>
+          <%= link_to t("seller_dashboard.view_professional_customers"), seller_professional_customers_path, class: "mt-3 inline-flex font-semibold text-emerald-900 underline" %>
+        </article>
+      <% end %>
+      <% if @access.allows?("invoice_drafts") %>
+        <article class="rounded-2xl border border-slate-200 p-4" data-dashboard-section="invoice_drafts">
+          <h2 class="font-serif text-xl"><%= t("seller_dashboard.invoice_drafts") %></h2>
+          <p class="mt-2"><%= t("seller_dashboard.preparing_drafts", count: @preparing_drafts) %></p>
+          <%= link_to t("seller_dashboard.view_invoice_drafts"), invoice_drafts_path, class: "mt-3 inline-flex font-semibold text-emerald-900 underline" %>
+        </article>
+      <% end %>
+      <% if @access.allows?("messaging") %>
+        <article class="rounded-2xl border border-slate-200 p-4" data-dashboard-section="messaging">
+          <h2 class="font-serif text-xl"><%= t("seller_dashboard.messaging") %></h2>
+          <p class="mt-2"><%= t("seller_dashboard.unread_messages", count: @unread_messages) %></p>
+          <%= link_to t("seller_dashboard.view_messages"), conversations_path, class: "mt-3 inline-flex font-semibold text-emerald-900 underline" %>
+        </article>
+      <% end %>
+      <% if @open_shop && @access.allows?("communications") %>
+        <article class="rounded-2xl border border-slate-200 p-4" data-dashboard-section="communications">
+          <h2 class="font-serif text-xl"><%= t("seller_dashboard.communications") %></h2>
+          <%= link_to t("seller_dashboard.view_communications"), seller_posts_path, class: "mt-3 inline-flex font-semibold text-emerald-900 underline" %>
+        </article>
+      <% end %>
+      <% if @open_shop && @access.allows?("staff") %>
+        <article class="rounded-2xl border border-slate-200 p-4" data-dashboard-section="staff">
+          <h2 class="font-serif text-xl"><%= t("seller_dashboard.staff") %></h2>
+          <%= link_to t("seller_dashboard.view_staff"), seller_staff_members_path, class: "mt-3 inline-flex font-semibold text-emerald-900 underline" %>
+        </article>
+      <% end %>
+    </div>
+  <% else %>
+    <p class="mt-6 text-slate-700"><%= t("seller_dashboard.empty") %></p>
+  <% end %>
+</section>

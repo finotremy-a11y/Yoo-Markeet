@@ -2,17 +2,18 @@
 #
 # Table name: messages
 #
-#  id              :bigint           not null, primary key
-#  body            :text             not null
-#  idempotency_key :string           not null
-#  published_at    :datetime
-#  status          :string           default("published"), not null
-#  created_at      :datetime         not null
-#  updated_at      :datetime         not null
-#  author_id       :bigint           not null
-#  conversation_id :bigint           not null
-#  order_id        :bigint
-#  weekly_offer_id :bigint
+#  id                     :bigint           not null, primary key
+#  body                   :text             not null
+#  idempotency_key        :string           not null
+#  published_at           :datetime
+#  shop_sender_first_name :string(80)
+#  status                 :string           default("published"), not null
+#  created_at             :datetime         not null
+#  updated_at             :datetime         not null
+#  author_id              :bigint           not null
+#  conversation_id        :bigint           not null
+#  order_id               :bigint
+#  weekly_offer_id        :bigint
 #
 # Indexes
 #
@@ -41,6 +42,7 @@ class Message < ApplicationRecord
 
   validates :body, presence: true, length: { maximum: ->(_) { CommunicationLimits.message_length } }
   validates :idempotency_key, presence: true, length: { maximum: 128 }
+  validates :shop_sender_first_name, length: { maximum: 80 }, allow_nil: true
   validates :status, inclusion: { in: %w[pending_scan attachment_failed awaiting_text_confirmation published hidden] }
   validate :order_matches_conversation
   validate :weekly_offer_matches_group, on: :create
@@ -64,7 +66,7 @@ class Message < ApplicationRecord
     end
 
     def prevent_content_changes
-      return if (changes_to_save.keys & %w[body author_id conversation_id order_id weekly_offer_id idempotency_key]).empty?
+      return if (changes_to_save.keys & %w[body author_id conversation_id order_id weekly_offer_id idempotency_key shop_sender_first_name]).empty?
 
       errors.add(:base, :invalid)
       throw :abort

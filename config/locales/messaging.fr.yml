@@ -25,6 +25,8 @@ fr:
     download: "Télécharger la pièce jointe"
     read_only: "Cette conversation est en lecture seule. Vous pouvez contacter le support depuis une nouvelle conversation."
     sender: "Compte nº %{number}"
+    shop_sender: "%{first_name} · %{shop}"
+    shop_sender_first_name: "Votre prénom pour signer au nom de la boutique"
     access_reason: "Motif de consultation administrateur"
     authorize_access: "Autoriser et journaliser la consultation"
     reason_required: "Un motif est obligatoire pour consulter une conversation en tant qu’administrateur."

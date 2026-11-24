@@ -11,6 +11,6 @@
 <% if message.status == "awaiting_text_confirmation" && message.author_id == Current.user&.id %>
   <p role="status"><%= t("message_attachments.failure.notice") %></p>
   <% if local_assigns[:text_confirmation_path].present? %>
-    <%= button_to t("message_attachments.failure.confirm_text_only"), text_confirmation_path, method: :post %>
+    <%= shop_context_button_to t("message_attachments.failure.confirm_text_only"), text_confirmation_path, method: :post %>
   <% end %>
 <% end %>

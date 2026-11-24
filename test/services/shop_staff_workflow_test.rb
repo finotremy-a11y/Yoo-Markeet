@@ -17,6 +17,19 @@ class ShopStaffWorkflowTest < ActiveSupport::TestCase
     Current.reset
   end
 
+  test "an obsolete seller context cannot create or send a staff invitation" do
+    session = @owner.sessions.create!(selected_shop_id: @shop.id, shop_context_version: 2)
+    Current.set(session:, shop_context_snapshot: [ session.id, @shop.id, 1 ]) do
+      ActsAsTenant.with_tenant(@shop) do
+        assert_no_difference [ "ShopStaffInvitation.count", "ActionMailer::Base.deliveries.size" ] do
+          assert_raises(ShopSelection::StaleContext) do
+            workflow(@owner).invite!(email: @staff.email_address, permissions: %w[catalog])
+          end
+        end
+      end
+    end
+  end
+
   test "invitation keeps only a digest and sends the token by e-mail without any job" do
     invitation, token = nil
     assert_no_enqueued_jobs do

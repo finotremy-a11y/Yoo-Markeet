@@ -96,7 +96,11 @@ class PersonalNotification < ApplicationRecord
     return false unless actor&.id == user_id && actor.account_closed_at.nil?
     return false unless source
     return false if message_notification_id && source.app_status != "delivered"
-    return true if kind == "attachment_failure"
+    if kind == "attachment_failure"
+      return true if source.message.shop_sender_first_name.nil?
+
+      return MessagePolicy.new(actor, source.message).show?
+    end
     return MessagePolicy.new(actor, source.message).show? if message_notification_id
     return CommunicationPolicy.new(actor, source.communication).show? if communication_recipient_id
 

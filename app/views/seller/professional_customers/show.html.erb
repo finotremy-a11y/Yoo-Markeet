@@ -1,20 +1,26 @@
 <section class="mx-auto w-full max-w-3xl space-y-5 rounded-3xl bg-white p-6">
   <h1 class="break-words font-serif text-3xl"><%= @customer.name %></h1>
   <%= link_to t("professionals.edit"), edit_seller_professional_customer_path(@customer), class: "inline-flex min-h-11 items-center underline" %>
-  <%= link_to t("invoicing.prepare"), new_seller_professional_customer_invoice_draft_path(@customer), class: "inline-flex min-h-11 items-center underline" %>
+  <% if @drafts %>
+    <%= link_to t("invoicing.prepare"), new_seller_professional_customer_invoice_draft_path(@customer), class: "inline-flex min-h-11 items-center underline" %>
+  <% end %>
   <% %i[reference commercial_terms payment_terms instructions].each do |field| %>
     <p class="whitespace-pre-line break-words"><%= t("professionals.#{field}") %> : <%= @customer.public_send(field) %></p>
   <% end %>
+  <% if @orders %>
   <h2 class="font-serif text-2xl"><%= t("orders.received") %></h2>
   <% @orders.each do |order| %>
     <p><%= link_to t("orders.number", number: order.id), seller_order_path(order), class: "inline-flex min-h-11 items-center underline" %> · <%= t("orders.statuses.#{order.status}") %></p>
   <% end %>
   <% if @orders_pagy.pages > 1 %><nav aria-label="<%= t("pagination.label") %>"><%== @orders_pagy.series_nav %></nav><% end %>
+  <% end %>
+  <% if @drafts %>
   <h2 class="font-serif text-2xl"><%= t("invoicing.list") %></h2>
   <% @drafts.each do |draft| %>
     <p><%= link_to t("invoicing.reference", id: draft.id), invoice_draft_path(draft), class: "inline-flex min-h-11 items-center underline" %> · <%= t("invoicing.states.#{draft.status}") %></p>
   <% end %>
   <% if @drafts_pagy.pages > 1 %><nav aria-label="<%= t("pagination.label") %>"><%== @drafts_pagy.series_nav %></nav><% end %>
+  <% end %>
   <h2 class="font-serif text-2xl"><%= t("professionals.contacts") %></h2>
   <p><%= t("professionals.contact_not_access") %></p>
   <% @contacts.each do |contact| %>
@@ -22,12 +28,12 @@
       <p><%= contact.name %> · <%= contact.email_address %> · <%= contact.phone %></p>
       <p><%= contact.functions.map { |function| t("professionals.functions.#{function}") }.join(", ") %></p>
       <% if contact.archived_at %><p><%= t("professionals.archived") %></p><% else %>
-        <%= button_to t("professionals.archive"), seller_professional_customer_professional_contact_path(@customer, contact), method: :patch, class: "min-h-11 underline" %>
+        <%= shop_context_button_to t("professionals.archive"), seller_professional_customer_professional_contact_path(@customer, contact), method: :patch, class: "min-h-11 underline" %>
       <% end %>
     </article>
   <% end %>
   <% if @contacts_pagy.pages > 1 %><nav aria-label="<%= t("pagination.label") %>"><%== @contacts_pagy.series_nav %></nav><% end %>
-  <%= form_with model: [:seller, @customer, ProfessionalContact.new], class: "space-y-3" do |form| %>
+  <%= shop_context_form_with model: [:seller, @customer, ProfessionalContact.new], class: "space-y-3" do |form| %>
     <%= form.label :name, t("professionals.contact_name"), class: "block" %>
     <%= form.text_field :name, required: true, maxlength: 200, class: "block w-full rounded-xl border p-3" %>
     <%= form.label :email_address, t("professionals.email_address"), class: "block" %>
@@ -48,11 +54,11 @@
       <p><%= t("professionals.functions.#{address.purpose}") %></p>
       <p class="whitespace-pre-line break-words"><%= address.address %></p>
       <p class="whitespace-pre-line break-words"><%= address.instructions %></p>
-      <% unless address.archived_at %><%= button_to t("professionals.archive"), seller_professional_customer_professional_address_path(@customer, address), method: :patch, class: "min-h-11 underline" %><% end %>
+      <% unless address.archived_at %><%= shop_context_button_to t("professionals.archive"), seller_professional_customer_professional_address_path(@customer, address), method: :patch, class: "min-h-11 underline" %><% end %>
     </article>
   <% end %>
   <% if @addresses_pagy.pages > 1 %><nav aria-label="<%= t("pagination.label") %>"><%== @addresses_pagy.series_nav %></nav><% end %>
-  <%= form_with model: [:seller, @customer, ProfessionalAddress.new], class: "space-y-3" do |form| %>
+  <%= shop_context_form_with model: [:seller, @customer, ProfessionalAddress.new], class: "space-y-3" do |form| %>
     <%= form.label :purpose, t("professionals.address_purpose"), class: "block" %>
     <%= form.select :purpose, %w[delivery billing].map { |purpose| [t("professionals.functions.#{purpose}"), purpose] }, {}, class: "block w-full rounded-xl border p-3" %>
     <%= form.label :address, t("professionals.address"), class: "block" %>
@@ -69,11 +75,11 @@
       <% ProfessionalCustomerAccess::PERMISSIONS.each do |permission| %>
         <p><%= t("professionals.#{permission}") %> : <%= t(access.allows?(permission) ? "professionals.allowed" : "professionals.denied") %></p>
       <% end %>
-      <% unless access.revoked_at %><%= button_to t("professionals.revoke"), seller_professional_customer_professional_customer_access_path(@customer, access), method: :patch, class: "min-h-11 underline" %><% end %>
+      <% unless access.revoked_at %><%= shop_context_button_to t("professionals.revoke"), seller_professional_customer_professional_customer_access_path(@customer, access), method: :patch, class: "min-h-11 underline" %><% end %>
     </article>
   <% end %>
   <% if @accesses_pagy.pages > 1 %><nav aria-label="<%= t("pagination.label") %>"><%== @accesses_pagy.series_nav %></nav><% end %>
-  <%= form_with url: seller_professional_customer_professional_customer_accesses_path(@customer), scope: :professional_customer_access, class: "space-y-3" do |form| %>
+  <%= shop_context_form_with url: seller_professional_customer_professional_customer_accesses_path(@customer), scope: :professional_customer_access, class: "space-y-3" do |form| %>
     <%= form.label :account_email, t("professionals.account_email"), class: "block" %>
     <%= form.email_field :account_email, required: true, maxlength: 254, class: "block w-full rounded-xl border p-3" %>
     <% ProfessionalCustomerAccess::PERMISSIONS.each do |permission| %>

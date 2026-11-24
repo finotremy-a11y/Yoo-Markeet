@@ -1,7 +1,7 @@
 <section class="mx-auto w-full max-w-3xl space-y-4 rounded-3xl bg-white p-6">
   <h1 class="font-serif text-3xl"><%= t("professionals.title") %></h1>
   <% if @customer.errors.any? %><div role="alert"><%= @customer.errors.full_messages.to_sentence %></div><% end %>
-  <%= form_with model: [:seller, @customer], class: "space-y-4" do |form| %>
+  <%= shop_context_form_with model: [:seller, @customer], class: "space-y-4" do |form| %>
     <% %i[name reference].each do |field| %>
       <%= form.label field, t("professionals.#{field}"), class: "block font-semibold" %>
       <%= form.text_field field, required: field == :name, maxlength: field == :name ? 200 : 100, class: "block w-full rounded-xl border p-3" %>

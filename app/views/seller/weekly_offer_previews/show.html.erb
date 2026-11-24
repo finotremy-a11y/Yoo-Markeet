@@ -10,5 +10,5 @@
   <h2 class="mt-6 font-semibold"><%= t("weekly_offers.groups") %></h2>
   <ul><% @groups.each do |group| %><li><%= group.fetch("name") %></li><% end %></ul>
   <% if @groups_pagy.pages > 1 %><nav aria-label="<%= t('weekly_offers.groups') %>"><%== @groups_pagy.series_nav %></nav><% end %>
-  <%= button_to t("weekly_offers.confirm_publish"), seller_weekly_offer_publication_path(@offer), params: { token: @token }, class: "mt-6 min-h-11 rounded-full bg-emerald-900 px-5 py-2 font-semibold text-white" %>
+  <%= shop_context_button_to t("weekly_offers.confirm_publish"), seller_weekly_offer_publication_path(@offer), params: { token: @token }, class: "mt-6 min-h-11 rounded-full bg-emerald-900 px-5 py-2 font-semibold text-white" %>
 </section>

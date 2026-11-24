@@ -29,6 +29,19 @@ class OrderWorkflowTest < ActiveSupport::TestCase
 
   teardown { Current.reset }
 
+  test "an obsolete seller context cannot apply an order event" do
+    ActsAsTenant.with_tenant(@shop) do
+      order = create_order
+      @seller_session.update!(selected_shop_id: @shop.id, shop_context_version: 2)
+      Current.set(shop_context_snapshot: [ @seller_session.id, @shop.id, 1 ]) do
+        assert_no_difference "OrderEvent.count" do
+          assert_raises(ShopSelection::StaleContext) { seller_action(order, "accept", "stale-context") }
+        end
+      end
+      assert_equal "submitted", order.reload.status
+    end
+  end
+
   test "pickup transitions are historized and ongoing excludes only terminal states" do
     ActsAsTenant.with_tenant(@shop) do
       order = create_order

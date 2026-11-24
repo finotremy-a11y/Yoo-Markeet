@@ -13,7 +13,7 @@ module Seller
 
     private
       def with_shop(&block)
-        @shop = Current.user.shop || raise(ActiveRecord::RecordNotFound)
+        @shop = Current.shop_access&.shop || raise(ActiveRecord::RecordNotFound)
         ActsAsTenant.with_tenant(@shop, &block)
       end
   end

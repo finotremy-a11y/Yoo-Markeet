@@ -20,23 +20,25 @@ class ScanMessageAttachmentJob < ApplicationJob
       reference = Message.includes(:conversation).find_by(id: message_id)
       next unless reference
 
-      reference.conversation.with_lock do
-        message = Message.includes(:author).lock.find_by(id: message_id)
-        next unless message
-        current_attachment = MessageAttachment.lock.find_by(id: attachment_id)
-        next unless current_attachment&.scan_status == "pending" && current_attachment.blob_id == blob_id
+      User.lock("FOR NO KEY UPDATE").find(reference.author_id)
+      MessageWorkflow.lock_context!(reference.conversation)
+      message = Message.includes(:author).lock.find_by(id: message_id)
+      next unless message
+      current_attachment = MessageAttachment.lock.find_by(id: attachment_id)
+      next unless current_attachment&.scan_status == "pending" && current_attachment.blob_id == blob_id
 
-        actor_can_still_send = (message.author.active? || message.author.moderation_review_conversation?(message.conversation)) &&
-          ConversationPolicy.new(message.author, message.conversation).update?
-        if result == :clean && message.status == "pending_scan" && actor_can_still_send
-          current_attachment.update!(scan_status: "clean", scanned_at: Time.current)
-          completed_clean_scan = true
-        else
-          current_attachment.update!(scan_status: "rejected", blob: nil, scanned_at: Time.current)
-          if message.status == "pending_scan"
-            message.update!(status: "awaiting_text_confirmation")
-            MessageNotification.record_attachment_failure!(message)
-          end
+      policy = ConversationPolicy.new(message.author, message.conversation)
+      signature_authorized = message.shop_sender_first_name.nil? || policy.staff_shop_access?
+      actor_can_still_send = (message.author.active? || message.author.moderation_review_conversation?(message.conversation)) &&
+        policy.update? && signature_authorized
+      if result == :clean && message.status == "pending_scan" && actor_can_still_send
+        current_attachment.update!(scan_status: "clean", scanned_at: Time.current)
+        completed_clean_scan = true
+      else
+        current_attachment.update!(scan_status: "rejected", blob: nil, scanned_at: Time.current)
+        if message.status == "pending_scan"
+          message.update!(status: "awaiting_text_confirmation")
+          MessageNotification.record_attachment_failure!(message) if signature_authorized
         end
       end
     end

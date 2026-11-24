@@ -24,6 +24,20 @@ class CommunicationWorkflowTest < ActiveSupport::TestCase
     ActsAsTenant.current_tenant = nil
   end
 
+  test "an obsolete seller context cannot confirm a campaign or create messages" do
+    communication = create_draft
+    preview = CommunicationWorkflow.preview!(actor: @seller, communication:)
+    @seller_session.update!(selected_shop_id: @shop.id, shop_context_version: 2)
+    Current.set(shop_context_snapshot: [ @seller_session.id, @shop.id, 1 ]) do
+      assert_no_difference [ "Message.count", "CommunicationRecipient.count" ] do
+        assert_raises(ShopSelection::StaleContext) do
+          CommunicationWorkflow.confirm!(actor: @seller, communication:, token: preview.fetch(:token))
+        end
+      end
+    end
+    assert_equal "draft", communication.reload.status
+  end
+
   test "confirmation binds the current session, revision, content, and exact recipient channels" do
     communication = create_draft
     preview = CommunicationWorkflow.preview!(actor: @seller, communication:)

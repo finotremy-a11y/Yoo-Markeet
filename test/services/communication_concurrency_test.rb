@@ -47,6 +47,13 @@ class CommunicationConcurrencyTest < ActiveSupport::TestCase
       recipients.delete_all
       CommunicationTarget.where(communication_id: communications.select(:id)).delete_all
       communications.delete_all
+      if @staff
+        memberships = ShopStaffMembership.where(user_id: @staff.id, shop_id: @shop.id)
+        ShopStaffPermission.where(shop_staff_membership_id: memberships.select(:id)).delete_all
+        memberships.delete_all
+        @staff.sessions.delete_all
+        @staff.destroy!
+      end
       GroupMembership.where(group_id: @group.id).delete_all
       @group.delete
       @shop.delete
@@ -56,6 +63,54 @@ class CommunicationConcurrencyTest < ActiveSupport::TestCase
       [ @seller, @member ].each(&:destroy!)
     end
     ActsAsTenant.current_tenant = nil
+  end
+
+  test "confirmation waiting for the shop lock is denied after communications permission is revoked" do
+    @staff = User.create!(email_address: "broadcast-lock-worker@example.com", password: "password",
+      email_verified_at: Time.current)
+    session = @staff.sessions.create!
+    membership = ActsAsTenant.with_tenant(@shop) do
+      member = ShopStaffMembership.create!(user: @staff, accepted_at: Time.current)
+      member.permissions.create!(permission: "communications", granted_by: @seller, granted_at: Time.current)
+      member
+    end
+    Current.session = session
+    draft = CommunicationWorkflow.create!(actor: @staff, scope_kind: "shop", category: "group_announcements",
+      target_kind: "groups", target_ids: [ @group.id ], subject: "Annonce", body: "Contenu",
+      idempotency_key: "staff-lock")
+    token = CommunicationWorkflow.preview!(actor: @staff, communication: draft).fetch(:token)
+    worker = nil
+    backend_pid = Queue.new
+    ActiveRecord::Base.transaction do
+      @shop.lock!
+      ActsAsTenant.with_tenant(@shop) { membership.permissions.where(permission: "communications").delete_all }
+      worker = Thread.new do
+        ActiveRecord::Base.connection_pool.with_connection do |connection|
+          Current.session = Session.find(session.id)
+          backend_pid << connection.select_value("SELECT pg_backend_pid()")
+          CommunicationWorkflow.confirm!(actor: User.find(@staff.id), communication: Communication.find(draft.id),
+            token:, shop_sender_first_name: "Camille")
+          :confirmed
+        rescue Pundit::NotAuthorizedError
+          :denied
+        ensure
+          Current.reset
+        end
+      end
+      pid = Timeout.timeout(10) { backend_pid.pop }
+      sql = ActiveRecord::Base.sanitize_sql_array([ "SELECT cardinality(pg_blocking_pids(?))", pid ])
+      Timeout.timeout(10) do
+        ActiveRecord::Base.uncached do
+          sleep 0.02 until ActiveRecord::Base.connection.select_value(sql).to_i.positive?
+        end
+      end
+    end
+    assert_equal :denied, Timeout.timeout(30) { worker.value }
+    assert draft.reload.draft?
+    assert_not Conversation.exists?(group_id: @group.id)
+    assert_empty draft.communication_recipients
+  ensure
+    worker&.join(30)
   end
 
   test "simultaneous confirmations persist one recipient batch and one general group publication" do

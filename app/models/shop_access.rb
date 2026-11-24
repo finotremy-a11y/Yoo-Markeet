@@ -15,13 +15,26 @@ class ShopAccess
     end
   end
 
-  # Increment 1 has no shop selector: the user's own shop wins, otherwise a single active membership.
+  def self.available(user:)
+    return Shop.none unless user&.active?
+
+    memberships = ActsAsTenant.without_tenant do
+      ShopStaffMembership.active.where(user_id: user.id).select(:shop_id)
+    end
+    Shop.where(user_id: user.id).or(Shop.where(id: memberships, closed_at: nil)).order(:name, :id)
+  end
+
   def self.resolve(user:)
     return if user.nil?
-    return self.for(user:, shop: user.shop) if user.shop
 
-    memberships = ActsAsTenant.without_tenant { ShopStaffMembership.active.where(user_id: user.id).limit(2).to_a }
-    self.for(user:, shop: Shop.find(memberships.sole.shop_id)) if memberships.one?
+    session = Current.session if Current.session&.user_id == user.id
+    if session&.selected_shop_id
+      return self.for(user:, shop: Shop.find_by(id: session.selected_shop_id))
+    end
+    return if session && session.shop_context_version.positive?
+
+    shops = available(user:).limit(2).to_a
+    self.for(user:, shop: shops.sole) if shops.one?
   end
 
   # Collaborator path of the defensive checks repeated inside services and jobs; owner checks stay with
@@ -52,7 +65,8 @@ class ShopAccess
     key = permission.to_s
     raise ArgumentError, "Unknown shop permission: #{key}" unless ShopStaffPermission::KEYS.include?(key)
 
-    owner? || permissions.include?(key)
+    owner? || (permissions.include?(key) &&
+      ShopStaffPermission::REQUIREMENTS.fetch(key, []).all? { permissions.include?(_1) })
   end
 
   # Delegation rules (bloc 13, section 3 bis). `to:` is the target's resulting set ([] for a revocation).

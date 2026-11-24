@@ -1,5 +1,30 @@
 # Closed list of collaborator permissions (PLAN_DEVELOPPEMENT.md, bloc 13, section 3).
 # A missing row means refusal.
+# == Schema Information
+#
+# Table name: shop_staff_permissions
+#
+#  id                       :bigint           not null, primary key
+#  granted_at               :datetime         not null
+#  permission               :string           not null
+#  created_at               :datetime         not null
+#  updated_at               :datetime         not null
+#  granted_by_id            :bigint           not null
+#  shop_id                  :bigint           not null
+#  shop_staff_membership_id :bigint           not null
+#
+# Indexes
+#
+#  index_shop_staff_permissions_on_granted_by_id              (granted_by_id)
+#  index_shop_staff_permissions_on_membership_and_permission  (shop_staff_membership_id,permission) UNIQUE
+#  index_shop_staff_permissions_on_shop_id                    (shop_id)
+#
+# Foreign Keys
+#
+#  fk_rails_...  ([shop_staff_membership_id, shop_id] => shop_staff_memberships[id, shop_id])
+#  fk_rails_...  (granted_by_id => users.id)
+#  fk_rails_...  (shop_id => shops.id)
+#
 class ShopStaffPermission < ApplicationRecord
   KEYS = %w[catalog stock orders deliveries payments messaging communications group_offers
             professional_customers invoice_drafts exports staff].freeze

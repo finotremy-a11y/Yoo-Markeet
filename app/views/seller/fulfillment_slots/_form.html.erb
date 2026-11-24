@@ -4,7 +4,7 @@
     <ul><% slot.errors.full_messages.each do |message| %><li><%= message %></li><% end %></ul>
   </div>
 <% end %>
-<%= form_with model: [ :seller, point, slot ], class: "mt-4 space-y-4" do |form| %>
+<%= shop_context_form_with model: [ :seller, point, slot ], class: "mt-4 space-y-4" do |form| %>
   <% %i[starts_at ends_at closes_at].each do |field| %>
     <div>
       <%= form.label field, t("fulfillment.#{field}"), class: "block font-medium" %>

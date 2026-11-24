@@ -138,6 +138,7 @@ class ShopStaffWorkflow
       @actor.lock!("FOR NO KEY UPDATE")
       raise Pundit::NotAuthorizedError unless @actor.may_perform?(action)
 
+      ShopSelection.lock_current_context!(user: @actor)
       @shop.lock!
     end
 
@@ -168,6 +169,10 @@ class ShopStaffWorkflow
 
     def withdraw!(membership, key)
       membership.permissions.where(permission: key).delete_all
+      if key == "communications"
+        reason = @actor.id == membership.user_id ? "account_closed" : "permission_withdrawn"
+        CommunicationDeliveryControl.pause_for!(shop: @shop, author: membership.user, reason:, actor: @actor)
+      end
       record!("withdrawn", membership:, permission: key)
     end
 

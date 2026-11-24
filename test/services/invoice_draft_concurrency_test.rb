@@ -28,10 +28,15 @@ class InvoiceDraftConcurrencyTest < ActiveSupport::TestCase
         ProfessionalCustomerEvent, ProfessionalCustomerAccess, ProfessionalContact, ProfessionalAddress, ProfessionalCustomer,
         FulfillmentSlot, FulfillmentPoint, ProductPriceRule, Product
       ].each { |model| model.where(shop_id: @shop.id).delete_all }
+      [ ShopStaffEvent, ShopStaffPermission, ShopStaffMembership ].each { |model| model.where(shop_id: @shop.id).delete_all }
       @shop.delete
     end
     @seller_session.destroy!
     @buyer_session.destroy!
+    if @concurrent_staff
+      Session.where(user_id: @concurrent_staff.id).delete_all
+      @concurrent_staff.delete
+    end
     @shop.seller_application.delete
     @seller.update!(seller: @original_seller)
   end
@@ -127,6 +132,64 @@ class InvoiceDraftConcurrencyTest < ActiveSupport::TestCase
       assert_not content.key?("fulfillment")
       assert_equal 352, version.snapshot.fetch("total_cents")
     end
+  end
+
+  test "a generation already waiting on the shop lock is refused when invoice permission is withdrawn" do
+    draft = with_seller do
+      InvoiceDraftWorkflow.prepare!(actor: @seller, customer_id: @customer.id, month: @month,
+        note_ids: [ @note.id ], key: "permission-race")
+    end
+    staff = User.create!(email_address: "invoice-lock-staff@example.com", password: "password", email_verified_at: Time.current)
+    @concurrent_staff = staff
+    session = staff.sessions.create!
+    membership = ActsAsTenant.with_tenant(@shop) do
+      member = ShopStaffMembership.create!(user: staff, accepted_at: Time.current)
+      %w[professional_customers invoice_drafts].each do |permission|
+        member.permissions.create!(permission:, granted_by: @seller, granted_at: Time.current)
+      end
+      member
+    end
+    worker = nil
+    backend_pid = Queue.new
+    ActsAsTenant.with_tenant(@shop) do
+      ActiveRecord::Base.transaction do
+        @shop.lock!
+        Current.session = @seller_session
+        ShopStaffWorkflow.new(actor: @seller, shop: @shop).update_permissions!(membership.id, %w[professional_customers])
+        worker = Thread.new do
+          ActiveRecord::Base.connection_pool.with_connection do |connection|
+            Current.session = Session.find(session.id)
+            ActsAsTenant.with_tenant(Shop.find(@shop.id)) do
+              backend_pid << connection.select_value("SELECT pg_backend_pid()")
+              begin
+                InvoiceDraftWorkflow.generate!(actor: staff, draft_id: draft.id, key: "revoked-generation")
+                :generated
+              rescue Pundit::NotAuthorizedError
+                :denied
+              end
+            end
+          ensure
+            Current.reset
+          end
+        end
+        pid = Timeout.timeout(10) { backend_pid.pop }
+        sql = ActiveRecord::Base.sanitize_sql_array([ "SELECT cardinality(pg_blocking_pids(?))", pid ])
+        Timeout.timeout(10) do
+          ActiveRecord::Base.uncached do
+            sleep 0.02 until ActiveRecord::Base.connection.select_value(sql).to_i.positive?
+          end
+        end
+      end
+    end
+    assert_equal :denied, Timeout.timeout(30) { worker.value }
+    ActsAsTenant.with_tenant(@shop) do
+      assert_equal "preparing", draft.reload.status
+      assert_empty draft.invoice_draft_versions
+      assert_equal [ "prepare" ], draft.invoice_draft_events.pluck(:action)
+    end
+  ensure
+    worker&.join(30)
+    Current.reset
   end
 
   private

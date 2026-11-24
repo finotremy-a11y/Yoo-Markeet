@@ -1,4 +1,30 @@
 fr:
+  communication_delivery_pauses:
+    title: "Communications en pause"
+    explanation: "Les envois non partis restent en attente. La reprise exige que l’auteur dispose à nouveau de ses droits ; les préférences des destinataires sont revérifiées."
+    empty: "Aucune pause de communication."
+    author: "Auteur de la communication : compte n° %{number}"
+    paused_by: "Pause déclenchée par le compte n° %{number}"
+    reason:
+      permission_withdrawn: "Droit de communication retiré"
+      account_suspended: "Compte de l’auteur suspendu"
+      account_closed: "Compte de l’auteur fermé"
+      access_unavailable: "Droits de l’auteur indisponibles"
+    resumed_at: "Reprise le %{at} par le compte n° %{number}"
+    pending:
+      one: "%{count} envoi en attente"
+      other: "%{count} envois en attente"
+    unknown:
+      one: "%{count} résultat incertain, à rapprocher séparément"
+      other: "%{count} résultats incertains, à rapprocher séparément"
+    resume: "Reprendre les envois"
+    confirm: "Confirmer la reprise des envois encore autorisés ?"
+    resuming: "Reprise en cours…"
+    resumed: "La reprise a été enregistrée."
+    unavailable: "La reprise est impossible : vérifiez les droits de l’auteur et l’état de la communication."
+    pages: "Pages des communications en pause"
+    back: "Retour à la boutique"
+    rate_limited: "Trop de tentatives de reprise. Réessayez plus tard."
   communication_delivery_operations:
     title: "Rapprochement des e-mails"
     families_label: "Familles d’envois"

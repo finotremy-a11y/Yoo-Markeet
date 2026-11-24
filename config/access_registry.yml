@@ -11,6 +11,7 @@
 #   account            signed-in user acting on their own data
 #   shared             signed-in roles decided record by record by the existing policies (buyer, group admin,
 #                      shop owner, platform administrator)
+#   seller_access      shop owner or active collaborator, without granting a business permission
 #   seller_owner_only  shop owner only; enforced at runtime by SellerContext in the seller namespace
 #   seller_permission  shop owner, or collaborator holding `permission`; enforced by SellerContext, then by the
 #                      policies and domain services
@@ -23,6 +24,15 @@
 # action_permissions: required with seller_action_permission; maps action values to one permission each.
 # environments: restricts an entry to the listed Rails environments.
 routes:
+  "GET /shop_selection(.:format)":
+    to: shop_selections#show
+    rule: account
+  "PATCH /shop_selection(.:format)":
+    to: shop_selections#update
+    rule: account
+  "PUT /shop_selection(.:format)":
+    to: shop_selections#update
+    rule: account
   "ANY /cable":
     to: mount:ActionCable::Server::Base
     rule: internal
@@ -85,6 +95,9 @@ routes:
   "GET /account_assistance_request/new(.:format)":
     to: account_assistance_requests#new
     rule: authentication
+  "GET /seller(.:format)":
+    to: seller/dashboards#show
+    rule: seller_access
   "GET /admin/communication_deliveries(.:format)":
     to: admin/communication_deliveries#index
     rule: platform_admin
@@ -231,6 +244,9 @@ routes:
   "GET /groups(.:format)":
     to: groups#index
     rule: shared
+  "GET /groups/:group_id/admin(.:format)":
+    to: group_dashboards#show
+    rule: shared
     future_permission: undecided
   "GET /groups/:group_id/group_deliveries(.:format)":
     to: group_deliveries#index
@@ -319,6 +335,10 @@ routes:
   "GET /secondary_emails/:token(.:format)":
     to: secondary_emails#show
     rule: authentication
+  "GET /seller/communication_delivery_pauses(.:format)":
+    to: seller/communication_delivery_pauses#index
+    rule: seller_owner_only
+    future_permission: owner
   "GET /seller/fulfillment_points(.:format)":
     to: seller/fulfillment_points#index
     rule: seller_permission
@@ -365,8 +385,8 @@ routes:
     permission: orders
   "GET /seller/posts(.:format)":
     to: seller/posts#index
-    rule: seller_owner_only
-    future_permission: communications
+    rule: seller_permission
+    permission: communications
   "GET /seller/products(.:format)":
     to: seller/products#index
     rule: seller_permission
@@ -385,24 +405,24 @@ routes:
     permission: stock
   "GET /seller/professional_customers(.:format)":
     to: seller/professional_customers#index
-    rule: seller_owner_only
-    future_permission: professional_customers
+    rule: seller_permission
+    permission: professional_customers
   "GET /seller/professional_customers/:id(.:format)":
     to: seller/professional_customers#show
-    rule: seller_owner_only
-    future_permission: professional_customers
+    rule: seller_permission
+    permission: professional_customers
   "GET /seller/professional_customers/:id/edit(.:format)":
     to: seller/professional_customers#edit
-    rule: seller_owner_only
-    future_permission: professional_customers
+    rule: seller_permission
+    permission: professional_customers
   "GET /seller/professional_customers/:professional_customer_id/invoice_drafts/new(.:format)":
     to: seller/invoice_drafts#new
-    rule: seller_owner_only
-    future_permission: invoice_drafts
+    rule: seller_permission
+    permission: invoice_drafts
   "GET /seller/professional_customers/new(.:format)":
     to: seller/professional_customers#new
-    rule: seller_owner_only
-    future_permission: professional_customers
+    rule: seller_permission
+    permission: professional_customers
   "GET /seller/staff_events(.:format)":
     to: seller/staff_events#index
     rule: seller_owner_only
@@ -421,28 +441,28 @@ routes:
     permission: stock
   "GET /seller/weekly_offers(.:format)":
     to: seller/weekly_offers#index
-    rule: seller_owner_only
-    future_permission: group_offers
+    rule: seller_permission
+    permission: group_offers
   "GET /seller/weekly_offers/:id(.:format)":
     to: seller/weekly_offers#show
-    rule: seller_owner_only
-    future_permission: group_offers
+    rule: seller_permission
+    permission: group_offers
   "GET /seller/weekly_offers/:id/edit(.:format)":
     to: seller/weekly_offers#edit
-    rule: seller_owner_only
-    future_permission: group_offers
+    rule: seller_permission
+    permission: group_offers
   "GET /seller/weekly_offers/:weekly_offer_id/conversation_share/new(.:format)":
     to: seller/weekly_offer_conversation_shares#new
     rule: seller_owner_only
     future_permission: group_offers
   "GET /seller/weekly_offers/:weekly_offer_id/preview(.:format)":
     to: seller/weekly_offer_previews#show
-    rule: seller_owner_only
-    future_permission: group_offers
+    rule: seller_permission
+    permission: group_offers
   "GET /seller/weekly_offers/new(.:format)":
     to: seller/weekly_offers#new
-    rule: seller_owner_only
-    future_permission: group_offers
+    rule: seller_permission
+    permission: group_offers
   "GET /seller_application(.:format)":
     to: seller_applications#show
     rule: account
@@ -535,6 +555,10 @@ routes:
   "PATCH /secondary_emails/:token(.:format)":
     to: secondary_emails#update
     rule: authentication
+  "PATCH /seller/communication_delivery_pauses/:id(.:format)":
+    to: seller/communication_delivery_pauses#update
+    rule: seller_owner_only
+    future_permission: owner
   "PATCH /seller/fulfillment_points/:fulfillment_point_id/fulfillment_slots/:id(.:format)":
     to: seller/fulfillment_slots#update
     rule: seller_permission
@@ -553,28 +577,28 @@ routes:
     permission: stock
   "PATCH /seller/professional_customers/:id(.:format)":
     to: seller/professional_customers#update
-    rule: seller_owner_only
-    future_permission: professional_customers
+    rule: seller_permission
+    permission: professional_customers
   "PATCH /seller/professional_customers/:professional_customer_id/professional_addresses/:id(.:format)":
     to: seller/professional_addresses#update
-    rule: seller_owner_only
-    future_permission: professional_customers
+    rule: seller_permission
+    permission: professional_customers
   "PATCH /seller/professional_customers/:professional_customer_id/professional_contacts/:id(.:format)":
     to: seller/professional_contacts#update
-    rule: seller_owner_only
-    future_permission: professional_customers
+    rule: seller_permission
+    permission: professional_customers
   "PATCH /seller/professional_customers/:professional_customer_id/professional_customer_accesses/:id(.:format)":
     to: seller/professional_customer_accesses#update
-    rule: seller_owner_only
-    future_permission: professional_customers
+    rule: seller_permission
+    permission: professional_customers
   "PATCH /seller/staff_members/:id(.:format)":
     to: seller/staff_members#update
     rule: seller_permission
     permission: staff
   "PATCH /seller/weekly_offers/:id(.:format)":
     to: seller/weekly_offers#update
-    rule: seller_owner_only
-    future_permission: group_offers
+    rule: seller_permission
+    permission: group_offers
   "PATCH /seller_application(.:format)":
     to: seller_applications#update
     rule: account
@@ -789,12 +813,12 @@ routes:
     future_permission: owner
   "POST /seller/invoice_drafts/:invoice_draft_id/abandonment(.:format)":
     to: seller/invoice_draft_abandonments#create
-    rule: seller_owner_only
-    future_permission: invoice_drafts
+    rule: seller_permission
+    permission: invoice_drafts
   "POST /seller/invoice_drafts/:invoice_draft_id/versions(.:format)":
     to: seller/invoice_draft_versions#create
-    rule: seller_owner_only
-    future_permission: invoice_drafts
+    rule: seller_permission
+    permission: invoice_drafts
   "POST /seller/media(.:format)":
     to: seller/shop_media#create
     rule: seller_owner_only
@@ -824,8 +848,8 @@ routes:
       correct_payment: payments
   "POST /seller/posts(.:format)":
     to: seller/posts#create
-    rule: seller_owner_only
-    future_permission: communications
+    rule: seller_permission
+    permission: communications
   "POST /seller/product_import(.:format)":
     to: seller/product_imports#create
     rule: seller_permission
@@ -852,36 +876,36 @@ routes:
     permission: stock
   "POST /seller/professional_customers(.:format)":
     to: seller/professional_customers#create
-    rule: seller_owner_only
-    future_permission: professional_customers
+    rule: seller_permission
+    permission: professional_customers
   "POST /seller/professional_customers/:professional_customer_id/invoice_drafts(.:format)":
     to: seller/invoice_drafts#create
-    rule: seller_owner_only
-    future_permission: invoice_drafts
+    rule: seller_permission
+    permission: invoice_drafts
   "POST /seller/professional_customers/:professional_customer_id/professional_addresses(.:format)":
     to: seller/professional_addresses#create
-    rule: seller_owner_only
-    future_permission: professional_customers
+    rule: seller_permission
+    permission: professional_customers
   "POST /seller/professional_customers/:professional_customer_id/professional_contacts(.:format)":
     to: seller/professional_contacts#create
-    rule: seller_owner_only
-    future_permission: professional_customers
+    rule: seller_permission
+    permission: professional_customers
   "POST /seller/professional_customers/:professional_customer_id/professional_customer_accesses(.:format)":
     to: seller/professional_customer_accesses#create
-    rule: seller_owner_only
-    future_permission: professional_customers
+    rule: seller_permission
+    permission: professional_customers
   "POST /seller/staff_invitations(.:format)":
     to: seller/staff_invitations#create
     rule: seller_permission
     permission: staff
   "POST /seller/weekly_offers(.:format)":
     to: seller/weekly_offers#create
-    rule: seller_owner_only
-    future_permission: group_offers
+    rule: seller_permission
+    permission: group_offers
   "POST /seller/weekly_offers/:weekly_offer_id/closure(.:format)":
     to: seller/weekly_offer_closures#create
-    rule: seller_owner_only
-    future_permission: group_offers
+    rule: seller_permission
+    permission: group_offers
   "POST /seller/weekly_offers/:weekly_offer_id/conversation_share/confirm(.:format)":
     to: seller/weekly_offer_conversation_shares#confirm
     rule: seller_owner_only
@@ -892,8 +916,8 @@ routes:
     future_permission: group_offers
   "POST /seller/weekly_offers/:weekly_offer_id/publication(.:format)":
     to: seller/weekly_offer_publications#create
-    rule: seller_owner_only
-    future_permission: group_offers
+    rule: seller_permission
+    permission: group_offers
   "POST /seller_application(.:format)":
     to: seller_applications#create
     rule: account
@@ -975,6 +999,10 @@ routes:
   "PUT /phone_contact(.:format)":
     to: phone_contacts#update
     rule: account
+  "PUT /seller/communication_delivery_pauses/:id(.:format)":
+    to: seller/communication_delivery_pauses#update
+    rule: seller_owner_only
+    future_permission: owner
   "PUT /seller/fulfillment_points/:fulfillment_point_id/fulfillment_slots/:id(.:format)":
     to: seller/fulfillment_slots#update
     rule: seller_permission
@@ -993,28 +1021,28 @@ routes:
     permission: stock
   "PUT /seller/professional_customers/:id(.:format)":
     to: seller/professional_customers#update
-    rule: seller_owner_only
-    future_permission: professional_customers
+    rule: seller_permission
+    permission: professional_customers
   "PUT /seller/professional_customers/:professional_customer_id/professional_addresses/:id(.:format)":
     to: seller/professional_addresses#update
-    rule: seller_owner_only
-    future_permission: professional_customers
+    rule: seller_permission
+    permission: professional_customers
   "PUT /seller/professional_customers/:professional_customer_id/professional_contacts/:id(.:format)":
     to: seller/professional_contacts#update
-    rule: seller_owner_only
-    future_permission: professional_customers
+    rule: seller_permission
+    permission: professional_customers
   "PUT /seller/professional_customers/:professional_customer_id/professional_customer_accesses/:id(.:format)":
     to: seller/professional_customer_accesses#update
-    rule: seller_owner_only
-    future_permission: professional_customers
+    rule: seller_permission
+    permission: professional_customers
   "PUT /seller/staff_members/:id(.:format)":
     to: seller/staff_members#update
     rule: seller_permission
     permission: staff
   "PUT /seller/weekly_offers/:id(.:format)":
     to: seller/weekly_offers#update
-    rule: seller_owner_only
-    future_permission: group_offers
+    rule: seller_permission
+    permission: group_offers
   "PUT /seller_application(.:format)":
     to: seller_applications#update
     rule: account

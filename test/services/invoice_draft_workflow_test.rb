@@ -17,6 +17,17 @@ class InvoiceDraftWorkflowTest < ActiveSupport::TestCase
 
   teardown { Current.reset }
 
+  test "an obsolete seller context cannot prepare an invoice draft" do
+    @seller_session.update!(selected_shop_id: @shop.id, shop_context_version: 2)
+    Current.set(shop_context_snapshot: [ @seller_session.id, @shop.id, 1 ]) do
+      ActsAsTenant.with_tenant(@shop) do
+        assert_no_difference "InvoiceDraft.count" do
+          assert_raises(ShopSelection::StaleContext) { prepare }
+        end
+      end
+    end
+  end
+
   test "monthly preparation freezes historical delivered prices recipients and fees on every version" do
     ActsAsTenant.with_tenant(@shop) do
       draft = prepare

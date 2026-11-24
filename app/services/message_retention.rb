@@ -1,7 +1,8 @@
 class MessageRetention
   def self.call(at: Time.current)
     purged = held = 0
-    Message.where.not(published_at: nil).or(Message.where(status: "hidden")).find_each do |reference|
+    Message.where.not(published_at: nil).or(Message.where(status: "hidden"))
+      .or(Message.where.not(shop_sender_first_name: nil)).find_each do |reference|
       Message.transaction do
         conversation = reference.conversation
         MessageWorkflow.lock_context!(conversation)

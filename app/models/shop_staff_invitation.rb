@@ -1,6 +1,38 @@
 # Temporary, nominative, single-use collaborator invitation (MATRICE_CONSERVATION.md, line 14):
 # usable 7 days, deleted by RetentionPurge 30 days after expiry. Only the SHA-256 digest of the token is
 # stored; the journal refers to it through invitation_reference, which is unrelated to the token.
+# == Schema Information
+#
+# Table name: shop_staff_invitations
+#
+#  id                   :bigint           not null, primary key
+#  accepted_at          :datetime
+#  expires_at           :datetime         not null
+#  invitation_reference :uuid             not null
+#  permissions          :string           default([]), not null, is an Array
+#  recipient_email      :string           not null
+#  revoked_at           :datetime
+#  token_digest         :string           not null
+#  created_at           :datetime         not null
+#  updated_at           :datetime         not null
+#  invited_by_id        :bigint           not null
+#  shop_id              :bigint           not null
+#
+# Indexes
+#
+#  index_shop_staff_invitations_on_expires_at              (expires_at)
+#  index_shop_staff_invitations_on_id_and_shop_id          (id,shop_id) UNIQUE
+#  index_shop_staff_invitations_on_invitation_reference    (invitation_reference) UNIQUE
+#  index_shop_staff_invitations_on_invited_by_id           (invited_by_id)
+#  index_shop_staff_invitations_on_shop_id_and_created_at  (shop_id,created_at)
+#  index_shop_staff_invitations_on_shop_recipient_expiry   (shop_id,recipient_email,expires_at)
+#  index_shop_staff_invitations_on_token_digest            (token_digest) UNIQUE
+#
+# Foreign Keys
+#
+#  fk_rails_...  (invited_by_id => users.id)
+#  fk_rails_...  (shop_id => shops.id)
+#
 class ShopStaffInvitation < ApplicationRecord
   acts_as_tenant :shop
 

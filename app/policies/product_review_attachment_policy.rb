@@ -5,7 +5,7 @@ class ProductReviewAttachmentPolicy < ApplicationPolicy
 
   def create?
     review = record.product_moderation_review
-    seller = user&.active? && user.seller? && review.seller_id == user.id && review.shop.closed_at.nil?
+    seller = user&.active? && user.seller? && selected_owner?(review.shop) && review.shop.closed_at.nil?
     (seller || staff_permission?(review.shop, :catalog)) && !review.decided? && !review.superseded?
   end
 
@@ -16,7 +16,7 @@ class ProductReviewAttachmentPolicy < ApplicationPolicy
       elsif (shop_id = staff_shop_id(:catalog))
         scope.joins(:product_moderation_review).where(product_moderation_reviews: { shop_id: })
       else
-        scope.joins(:product_moderation_review).where(product_moderation_reviews: { seller_id: user&.id })
+        scope.joins(:product_moderation_review).where(product_moderation_reviews: { shop_id: owner_shop_id })
       end
     end
   end

@@ -165,6 +165,7 @@ class OrderWorkflow
     def valid_session?
       return false unless @session
 
+      ShopSelection.verify_locked_context!(@session)
       now = Time.current
       if @actor.platform_admin?
         @session.created_at > now - Session::ADMIN_MAX_AGE &&

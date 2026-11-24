@@ -1,7 +1,7 @@
 <section class="mx-auto max-w-3xl space-y-4 rounded-3xl bg-white p-4 sm:p-8">
   <h1 class="font-serif text-3xl"><%= t("messaging.new") %></h1>
   <p><%= t("messaging.privacy") %></p>
-  <%= form_with scope: :conversation, url: conversations_path, class: "space-y-4" do |form| %>
+  <%= shop_context_form_with scope: :conversation, url: conversations_path, class: "space-y-4" do |form| %>
     <div>
       <%= form.label :scope_kind, t("messaging.context") %>
       <%= form.select :scope_kind, %w[direct support shop group].map { |kind| [t("messaging.scopes.#{kind}"), kind] }, { selected: @conversation.scope_kind }, class: "block min-h-11 w-full rounded-xl border p-3" %>
