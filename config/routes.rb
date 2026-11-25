@@ -96,6 +96,7 @@ Rails.application.routes.draw do
   end
 
   namespace :admin do
+    get "/", to: "dashboards#show", as: :dashboard
     resources :communication_deliveries, only: :index do
       collection { post :access }
       post :reconcile, on: :member

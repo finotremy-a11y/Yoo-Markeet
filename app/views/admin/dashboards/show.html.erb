@@ -1,0 +1,63 @@
+<% content_for :protect_page_restore, "true" %>
+<section class="mx-auto w-full max-w-6xl rounded-3xl bg-white p-6 shadow-sm sm:p-8">
+  <h1 class="font-serif text-3xl font-semibold text-emerald-950"><%= t("platform_dashboard.title") %></h1>
+  <p class="mt-2 text-slate-700"><%= t("platform_dashboard.summary") %></p>
+
+  <div class="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+    <article class="rounded-2xl border border-slate-200 p-4" data-dashboard-section="seller_applications">
+      <h2 class="font-serif text-xl"><%= t("platform_dashboard.seller_applications.title") %></h2>
+      <p class="mt-2"><%= t("platform_dashboard.seller_applications.under_review", count: @application_counts.fetch("under_review", 0)) %></p>
+      <p><%= t("platform_dashboard.seller_applications.changes_requested", count: @application_counts.fetch("changes_requested", 0)) %></p>
+      <%= link_to t("platform_dashboard.seller_applications.view"), admin_seller_applications_path,
+        class: "mt-3 inline-flex min-h-11 items-center font-semibold text-emerald-900 underline" %>
+      <p class="mt-2 text-sm text-slate-600"><%= t("platform_dashboard.motivated_access") %></p>
+    </article>
+
+    <article class="rounded-2xl border border-slate-200 p-4" data-dashboard-section="shops">
+      <h2 class="font-serif text-xl"><%= t("platform_dashboard.shops.title") %></h2>
+      <p class="mt-2"><%= t("platform_dashboard.shops.open", count: @open_shop_count) %></p>
+      <p><%= t("platform_dashboard.shops.closed", count: @closed_shop_count) %></p>
+    </article>
+
+    <article class="rounded-2xl border border-slate-200 p-4" data-dashboard-section="accounts">
+      <h2 class="font-serif text-xl"><%= t("platform_dashboard.accounts.title") %></h2>
+      <p class="mt-2"><%= t("platform_dashboard.accounts.active", count: @account_counts.fetch("active", 0)) %></p>
+      <p><%= t("platform_dashboard.accounts.suspended", count: @account_counts.fetch("suspended", 0)) %></p>
+      <p><%= t("platform_dashboard.accounts.closed", count: @account_counts.fetch("closed", 0)) %></p>
+    </article>
+
+    <article class="rounded-2xl border border-slate-200 p-4" data-dashboard-section="product_reports">
+      <h2 class="font-serif text-xl"><%= t("platform_dashboard.product_reports.title") %></h2>
+      <p class="mt-2"><%= t("platform_dashboard.product_reports.open", count: @product_report_count) %></p>
+      <%= link_to t("platform_dashboard.product_reports.view"), admin_product_reports_path,
+        class: "mt-3 inline-flex min-h-11 items-center font-semibold text-emerald-900 underline" %>
+      <p class="mt-2 text-sm text-slate-600"><%= t("platform_dashboard.motivated_access") %></p>
+    </article>
+
+    <article class="rounded-2xl border border-slate-200 p-4" data-dashboard-section="moderation_reviews">
+      <h2 class="font-serif text-xl"><%= t("platform_dashboard.moderation_reviews.title") %></h2>
+      <p class="mt-2"><%= t("platform_dashboard.moderation_reviews.to_review",
+        count: @review_counts.fetch("received", 0) + @review_counts.fetch("in_review", 0)) %></p>
+      <p><%= t("platform_dashboard.moderation_reviews.waiting_for_information",
+        count: @review_counts.fetch("waiting_for_information", 0)) %></p>
+      <%= link_to t("platform_dashboard.moderation_reviews.view"), admin_moderation_reviews_path,
+        class: "mt-3 inline-flex min-h-11 items-center font-semibold text-emerald-900 underline" %>
+      <p class="mt-2 text-sm text-slate-600"><%= t("platform_dashboard.motivated_access") %></p>
+    </article>
+
+    <article class="rounded-2xl border border-slate-200 p-4" data-dashboard-section="message_reports">
+      <h2 class="font-serif text-xl"><%= t("platform_dashboard.message_reports.title") %></h2>
+      <p class="mt-2"><%= t("platform_dashboard.message_reports.open", count: @message_report_count) %></p>
+      <%= link_to t("platform_dashboard.message_reports.view"), admin_communication_moderation_events_path,
+        class: "mt-3 inline-flex min-h-11 items-center font-semibold text-emerald-900 underline" %>
+      <p class="mt-2 text-sm text-slate-600"><%= t("platform_dashboard.motivated_access") %></p>
+    </article>
+
+    <article class="rounded-2xl border border-slate-200 p-4" data-dashboard-section="delivery_reconciliation">
+      <h2 class="font-serif text-xl"><%= t("platform_dashboard.delivery_reconciliation.title") %></h2>
+      <p class="mt-2 text-slate-700"><%= t("platform_dashboard.delivery_reconciliation.description") %></p>
+      <%= link_to t("platform_dashboard.delivery_reconciliation.view"), admin_communication_deliveries_path,
+        class: "mt-3 inline-flex min-h-11 items-center font-semibold text-emerald-900 underline" %>
+    </article>
+  </div>
+</section>

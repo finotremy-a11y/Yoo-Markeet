@@ -15,6 +15,7 @@
     <%= link_to t("personal_notifications.title"), personal_notifications_path, class: "font-medium text-emerald-900 underline-offset-4 hover:underline" %>
     <%= link_to t("communications.title"), communications_path, class: "font-medium text-emerald-900 underline-offset-4 hover:underline" %>
     <% if Current.user.platform_admin? %>
+      <%= link_to t("platform_dashboard.title"), admin_dashboard_path, class: "font-medium text-emerald-900 underline-offset-4 hover:underline" %>
       <%= link_to t("communication_moderation.title"), admin_communication_moderation_events_path, class: "font-medium text-emerald-900 underline-offset-4 hover:underline" %>
       <%= link_to t("communication_delivery_operations.title"), admin_communication_deliveries_path, class: "font-medium text-emerald-900 underline-offset-4 hover:underline" %>
     <% end %>

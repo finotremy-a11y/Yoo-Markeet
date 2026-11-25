@@ -98,6 +98,9 @@ routes:
   "GET /seller(.:format)":
     to: seller/dashboards#show
     rule: seller_access
+  "GET /admin(.:format)":
+    to: admin/dashboards#show
+    rule: platform_admin
   "GET /admin/communication_deliveries(.:format)":
     to: admin/communication_deliveries#index
     rule: platform_admin

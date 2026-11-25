@@ -1,0 +1,58 @@
+fr:
+  platform_dashboard:
+    title: "Tableau de bord plateforme"
+    summary: "Vue agrégée des files existantes. Aucun dossier nominatif ni contenu sensible n’est affiché ici."
+    motivated_access: "La consultation des dossiers nécessite un motif d’accès."
+    seller_applications:
+      title: "Demandes vendeur"
+      under_review:
+        one: "%{count} demande à examiner"
+        other: "%{count} demandes à examiner"
+      changes_requested:
+        one: "%{count} demande en attente d’informations"
+        other: "%{count} demandes en attente d’informations"
+      view: "Ouvrir la file des demandes"
+    shops:
+      title: "Boutiques"
+      open:
+        one: "%{count} boutique ouverte"
+        other: "%{count} boutiques ouvertes"
+      closed:
+        one: "%{count} boutique fermée"
+        other: "%{count} boutiques fermées"
+    accounts:
+      title: "Comptes"
+      active:
+        one: "%{count} compte actif"
+        other: "%{count} comptes actifs"
+      suspended:
+        one: "%{count} compte suspendu"
+        other: "%{count} comptes suspendus"
+      closed:
+        one: "%{count} compte fermé"
+        other: "%{count} comptes fermés"
+    product_reports:
+      title: "Signalements de produits"
+      open:
+        one: "%{count} signalement ouvert"
+        other: "%{count} signalements ouverts"
+      view: "Ouvrir la file des signalements"
+    moderation_reviews:
+      title: "Examens de modération produit"
+      to_review:
+        one: "%{count} examen à traiter"
+        other: "%{count} examens à traiter"
+      waiting_for_information:
+        one: "%{count} examen en attente d’informations"
+        other: "%{count} examens en attente d’informations"
+      view: "Ouvrir la file des examens"
+    message_reports:
+      title: "Signalements de messages"
+      open:
+        one: "%{count} signalement ouvert"
+        other: "%{count} signalements ouverts"
+      view: "Ouvrir la file de modération des communications"
+    delivery_reconciliation:
+      title: "Rapprochement des envois"
+      description: "La file existante demande un motif avant d’afficher les dossiers."
+      view: "Ouvrir la file de rapprochement"

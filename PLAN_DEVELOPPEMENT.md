@@ -1813,7 +1813,7 @@ Tous les besoins du §3 sont repris. Ceux dont le cahier ne précise pas les rè
 
 | Besoin du cahier (§3) | Existant | Périmètre V1 proposé | À confirmer |
 |---|---|---|---|
-| Tableau de bord (§2) | Files de demandes, modération, rapprochements, communications | Compteurs et liens vers les éléments à traiter : demandes à examiner ou en attente d'informations, boutiques actives ou fermées, comptes, conversations non lues ou en attente, alertes produits et commandes | — |
+| Tableau de bord (§2) | Files de demandes, modération, rapprochements, communications | V1 livrée en lecture seule : demandes vendeur à examiner ou en attente d'informations, boutiques ouvertes ou fermées, comptes actifs/suspendus/fermés, signalements produit et message ouverts, examens de modération à traiter ou en attente d'informations, liens vers les files existantes | Conversations non lues/en attente et alertes de commandes exclues faute de définition métier validée ; rapprochement des envois sans compteur |
 | Comptes : consulter, créer, modifier, suspendre, désactiver | `moderation_suspended_at`, `account_closed_at`, fermeture ordinaire | Consulter avec motif ; suspendre et réactiver avec motif, notification et historique (existant étendu) ; désactiver par le parcours de fermeture existant, en appliquant ses règles de conservation | **Création** d'un compte par l'administrateur, et ce que peut **modifier** l'administrateur (nom, e-mail ?). Proposition : la création envoie un lien personnel de 24 h, sans mot de passe défini par l'administrateur ; e-mail modifié uniquement par la récupération assistée déjà validée. |
 | Attribuer ou modifier un profil | Profil vendeur par demande acceptée ; administrateur unique (index) ; collaborateur par le responsable ; administrateur de groupe par invitation | Profil vendeur : attribué par l'acceptation de la demande (existant) ; retrait par suspension ou fermeture de la boutique, avec motif. Aucune attribution manuelle de `platform_admin`, de collaborateur ou d'administrateur de groupe : ces droits suivent leurs parcours validés au bloc 0. | Autres profils attribuables manuellement : aucun n'est prévu à ce jour. |
 | Boutiques : consulter et gérer | `shops.closed_at`, demandes vendeur, pièces configurables | Consulter avec motif ; fermer ou suspendre une boutique avec motif, notification au responsable et historique ; demandes et pièces (existant) | La suspension temporaire d'une boutique (distincte de la fermeture) est-elle voulue ? Aucune colonne n'est ajoutée avant cette réponse. |
@@ -2156,6 +2156,16 @@ Tests d'acceptation prévus : chaque permission exercée seule et refus des deux
 - Les droits sont relus sous verrous acteur → session → boutique → groupe. La réponse est privée sans cache et la restauration navigateur recharge la page. Une suspension déjà engagée sous verrou est observée avant l'affichage.
 - **Vérifications :** suite Rails 844 tests, 6 844 assertions ; suite navigateur 26 tests, 469 assertions ; aucune erreur ni échec. Tests ciblés sur rôles, isolation intergroupes, commandes privées, états du groupe, invitations, planning, absence de N+1, suspension concurrente et retour arrière mobile. RuboCop 649 fichiers sans infraction ; Brakeman 0 alerte ; Bundler Audit sans vulnérabilité ; Zeitwerk et `git diff --check` réussis. Les avertissements URI et Selenium restent à surveiller ; les tests mobiles ne remplacent pas une recette d'accessibilité exhaustive ni NVDA.
 
+#### 17. Tableau de bord plateforme — troisième brique du 25/11/2026
+
+**Périmètre validé :** tableau plateforme V1 en lecture seule, accessible à `/admin`. Aucun changement de schéma, migration, cache partagé, envoi réel, commit ou push.
+
+- Les compteurs sont agrégés sans identité ni contenu : demandes vendeur `under_review` et `changes_requested` séparées ; boutiques ouvertes/fermées ; comptes actifs/suspendus/fermés selon les champs existants ; signalements produit ouverts ; examens de modération `received`/`in_review` et `waiting_for_information` séparés ; signalements de messages `open`.
+- Les liens mènent aux files existantes et ne confèrent aucun accès supplémentaire. Les dossiers détaillés conservent leurs motifs d’accès, journaux et policies. Le rapprochement des envois est accessible par lien, sans compteur non défini.
+- L’accès est autorisé par Pundit via `RetentionHold.authorize!`, avec compte plateforme actif et session MFA valide. La route est déclarée dans `config/access_registry.yml`. Les compteurs globaux sont exécutés sans contexte de tenant ; la réponse est privée sans cache et la page n’est pas conservée dans le cache Turbo.
+- Conversations non lues/en attente et alertes de commandes restent exclues jusqu’à validation de règles métier précises. Aucun index ni autre évolution du schéma n’a été nécessaire.
+- **Vérifications ciblées :** 34 tests, 435 assertions, aucun échec ni erreur, incluant le registre des routes et les parcours d’accès motivé liés. RuboCop ciblé sans infraction ; Zeitwerk valide ; Brakeman : 0 erreur et 0 alerte.
+
 ### Objectif
 
 Fournir aux vendeurs, administrateurs de groupe et administrateurs plateforme des interfaces adaptées à leurs tâches autorisées.
@@ -2167,7 +2177,7 @@ Fournir aux vendeurs, administrateurs de groupe et administrateurs plateforme de
 - Attribuer aux collaborateurs des permissions granulaires par action, refusées par défaut et limitées à la boutique concernée : catalogue/stock, commandes/livraisons, messagerie, règlements, exports et gestion d’autres collaborateurs. Ne jamais accorder implicitement les opérations sensibles ; exiger une permission explicite pour les exports. Historiser tout changement de droits et appliquer immédiatement leur révocation.
 - Ne jamais conférer au rôle collaborateur des droits d’administration plateforme ou d’administration de groupe ; ces rôles restent distincts et ne peuvent être obtenus par héritage des permissions vendeur.
 - Construire l’espace administrateur de groupe sans accès aux commandes des membres au-delà des droits confirmés.
-- Construire le tableau de bord plateforme : demandes, comptes, boutiques, alertes et conversations à traiter.
+- Étendre le tableau de bord plateforme uniquement après définition et validation des règles métier des prochains indicateurs ; les alertes de commandes et conversations non lues/en attente restent exclues de la V1.
 - Mettre en place gestion de comptes, suspension, profils, contenus, catégories, points de retrait et paramètres selon la matrice du bloc 1 ; motiver et auditer les changements sensibles.
 - Limiter l’accès administrateur aux données détaillées et conversations aux besoins de support, modération ou conformité ; auditer toute consultation sensible.
 
