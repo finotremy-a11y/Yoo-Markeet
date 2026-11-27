@@ -40,6 +40,78 @@ class Seller::ProductsControllerTest < ActionDispatch::IntegrationTest
     assert_equal 325, ActsAsTenant.with_tenant(@shop) { product.price_rules.active.sole.price_cents }
   end
 
+  test "seller forms select active global categories or no category without creating a category" do
+    category = ProductCategory.create!(name: "Légumes")
+    archived = ProductCategory.create!(name: "Ancienne", archived_at: Time.current)
+    get new_seller_product_path
+    assert_select "input[name='product[category]']", count: 0
+    assert_select "select[name='product[product_category_id]']", count: 1
+    assert_select "select[name='product[product_category_id]'] option[value='#{category.id}']", text: category.name
+    assert_select "select[name='product[product_category_id]'] option[value='#{archived.id}']", count: 0
+    assert_no_difference "ProductCategory.count" do
+      post seller_products_path, params: { product: { name: "Tomates", product_category_id: category.id, category: "Inventée" } }
+    end
+    assert_redirected_to seller_products_path
+    product = ActsAsTenant.with_tenant(@shop) { Product.find_by!(name: "Tomates") }
+    assert_equal category.id, product.product_category_id
+    assert_nil product.category
+    get seller_products_path
+    assert_select "article", text: /Légumes/
+    post seller_products_path, params: { product: { name: "Sans catégorie", product_category_id: "" } }
+    assert_redirected_to seller_products_path
+    assert_nil ActsAsTenant.with_tenant(@shop) { Product.find_by!(name: "Sans catégorie").product_category_id }
+  end
+
+  test "an archived assignment stays editable and historical text is never rewritten" do
+    category = ProductCategory.create!(name: "Légumes")
+    product = ActsAsTenant.with_tenant(@shop) do
+      Product.create!(name: "Tomates", category: "Ancien libellé", product_category: category)
+    end
+    category.update!(archived_at: Time.current)
+    get edit_seller_product_path(product)
+    assert_response :success
+    assert_select "select option[selected][value='#{category.id}']", text: /archivée/
+    assert_select "p", text: /Ancien libellé/
+    patch seller_product_path(product), params: { product: { name: "Tomates anciennes", product_category_id: category.id } }
+    assert_redirected_to seller_products_path
+    ActsAsTenant.with_tenant(@shop) do
+      assert_equal category.id, product.reload.product_category_id
+      assert_equal "Ancien libellé", product.category
+    end
+    patch seller_product_path(product), params: { product: { product_category_id: "" } }
+    assert_redirected_to seller_products_path
+    ActsAsTenant.with_tenant(@shop) do
+      assert_nil product.reload.product_category_id
+      assert_equal "Ancien libellé", product.category
+    end
+  end
+
+  test "an archived or malformed selection rolls back product and price changes and renders the form" do
+    category = ProductCategory.create!(name: "Légumes")
+    product = ActsAsTenant.with_tenant(@shop) { Product.create!(name: "Tomates", category: "Ancien libellé") }
+    get edit_seller_product_path(product)
+    category.update!(archived_at: Time.current)
+    [ category.id, "123abc", { id: category.id } ].each do |id|
+      patch seller_product_path(product), params: {
+        product: { name: "Non enregistré", product_category_id: id }, pricing: { base: "3.25" }
+      }
+      assert_response :unprocessable_entity
+      assert_select "[role=alert]", text: /catégorie globale active/
+      assert_select "select[name='product[product_category_id]']"
+      assert_select "input[name='pricing[base]'][value='3.25']"
+      ActsAsTenant.with_tenant(@shop) do
+        assert_equal "Tomates", product.reload.name
+        assert_nil product.product_category_id
+        assert_empty product.price_rules
+      end
+    end
+    assert_no_difference -> { ActsAsTenant.with_tenant(@shop) { Product.count } } do
+      post seller_products_path, params: { product: { name: "Refusé", product_category_id: category.id } }
+      assert_response :unprocessable_entity
+      assert_select "select[name='product[product_category_id]']"
+    end
+  end
+
   test "a seller can record an audited stock movement and configure a low-stock threshold" do
     product = ActsAsTenant.with_tenant(@shop) do
       Product.create!(name: "Miel", unit_code: "piece", minimum_quantity: 1, quantity_step: 1)
@@ -63,8 +135,9 @@ class Seller::ProductsControllerTest < ActionDispatch::IntegrationTest
   end
 
   test "a seller imports CSV rows through the authorized product route" do
+    category = ProductCategory.create!(name: "Légumes")
     Tempfile.create([ "products", ".csv" ]) do |file|
-      file.write("name,unit,minimum_quantity,quantity_step,base_price\nHaricots,kg,0.5,0.25,4.20\n")
+      file.write("name,unit,minimum_quantity,quantity_step,base_price,category\nHaricots,kg,0.5,0.25,4.20,Légumes\n")
       file.rewind
       upload = Rack::Test::UploadedFile.new(file.path, "text/csv", true, original_filename: "products.csv")
 
@@ -74,7 +147,23 @@ class Seller::ProductsControllerTest < ActionDispatch::IntegrationTest
       assert_equal I18n.t("flash.products.imported", count: 1, unresolved: 0), flash[:notice], flash.to_hash.inspect
       product = ActsAsTenant.with_tenant(@shop) { Product.find_by!(name: "Haricots") }
       assert_not product.published?
+      assert_equal category.id, product.product_category_id
       assert_equal 420, ActsAsTenant.with_tenant(@shop) { product.price_rules.active.sole.price_cents }
+    end
+  end
+
+  test "invalid import category displays a refusal and saves no products or prices" do
+    Tempfile.create([ "products", ".csv" ]) do |file|
+      file.write("name,unit,base_price,category,minimum_quantity,quantity_step\nHaricots,kg,4.20,,1,1\nRefusé,kg,2.00,Inconnue,1,1\n")
+      file.rewind
+      upload = Rack::Test::UploadedFile.new(file.path, "text/csv", true, original_filename: "products.csv")
+      ActsAsTenant.with_tenant(@shop) do
+        assert_no_difference [ "Product.count", "ProductPriceRule.count", "ProductCategory.count" ] do
+          post seller_product_import_path, params: { file: upload }
+          assert_redirected_to seller_products_path
+          assert_equal I18n.t("flash.products.import_invalid"), flash[:alert]
+        end
+      end
     end
   end
 

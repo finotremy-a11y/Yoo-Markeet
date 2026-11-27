@@ -9,9 +9,15 @@ Ce document organise la réalisation de la plateforme à partir des cahiers des 
 - administrateur de groupe ;
 - administrateur de la plateforme.
 
-**État courant : bloc 0 clôturé et approuvé ; bloc 1 et le plan complet approuvés par le client.** Maxime Marty est désigné administrateur global et responsable des validations métier, de la recette, de la sécurité et des données personnelles. La matrice des données, ses durées de conservation et ses exceptions sont validées. Les validations juridiques et comptables sont explicitement reportées à la toute fin du projet, juste avant la livraison et la mise en production. Aucun compte administrateur partagé ni remplaçant n’est prévu à ce stade. Le cadrage et les autorisations préalables sont approuvés ; le développement n’est pas commencé dans le cadre de cette mise à jour documentaire.
+**Cadrage initial : bloc 0 clôturé et approuvé ; bloc 1 et le plan complet approuvés par le client.** Maxime Marty est désigné administrateur global et responsable des validations métier, de la recette, de la sécurité et des données personnelles. La matrice des données, ses durées de conservation et ses exceptions sont validées. Les validations juridiques et comptables sont explicitement reportées à la toute fin du projet, juste avant la livraison et la mise en production. Aucun compte administrateur partagé ni remplaçant n’est prévu à ce stade. Le cadrage et les autorisations préalables sont approuvés ; le développement n’était pas commencé au moment de cette mise à jour documentaire.
 
-Le projet doit être réalisé **bloc par bloc et dans l’ordre**. Un bloc n’est terminé que lorsque ses livrables, critères d’acceptation, tests et documentation sont vérifiés. **Aucun bloc suivant ne commence avant la clôture explicite du bloc en cours.** Une dépendance ou une décision en attente bloque les seuls éléments concernés ; elle ne doit pas être remplacée silencieusement par une supposition.
+Le projet doit être réalisé **bloc par bloc et dans l’ordre**, sauf exception explicitement validée ci-dessous. Un bloc n’est terminé que lorsque ses livrables, critères d’acceptation, tests et documentation sont vérifiés. **Aucun bloc suivant ne commence avant la clôture explicite du bloc en cours sans accord distinct.** Une dépendance ou une décision en attente bloque les seuls éléments concernés ; elle ne doit pas être remplacée silencieusement par une supposition.
+
+### État courant — clôture du bloc 13 validée le 26/11/2026
+
+Le bloc 12 est commencé mais reste en pause et non clôturé ; Brevo et les SMS restent désactivés. Les travaux du bloc 13 constituent une exception à l'ordre prévu, sans valider ni clôturer le bloc 12. Le client a clôturé explicitement le bloc 13 avec les réserves et reports de la section 19 : les trois tableaux de bord sont livrés en lecture seule, mais les critères non démontrés ne sont pas déclarés satisfaits. Aucun autre incrément ni le bloc 14 ne commence sans validation distincte. Les bilans datés ci-dessous conservent les autorisations et états historiques à leur date.
+
+Pas d'envoi réel, de migration hors test, de commit ni de push. Aucun provisionnement ou déploiement n'est autorisé par cette clarification.
 
 ### Séquence fonctionnalités, design et déploiement — décision du 18/11/2026
 
@@ -1690,7 +1696,9 @@ Mettre en place des communications dont les destinataires, le contexte et la con
 
 ## Bloc 13 — Espaces et opérations d’administration
 
-### Cadrage d'architecture — version corrigée du 20/11/2026 ; principes, schéma de l'incrément 1, matrice cible et délégation validés le 20/11/2026 à 13 h 59 ; incréments 1 et 2 réalisés et validés ; incrément 3 : seul le volet catalogue et stocks est réalisé (autres domaines NON AUTORISÉS) ; incréments 4 à 6 NON AUTORISÉS
+### Cadrage d'architecture historique — version corrigée du 20/11/2026
+
+Les limites d'autorisation initiales et les états de réalisation indiqués dans ce cadrage sont historiques ; les bilans ultérieurs et l'état courant du 26/11/2026 décrivent les autorisations et travaux intervenus ensuite.
 
 Cadrage autorisé malgré la pause du bloc 12. Il s'appuie sur l'existant inspecté le 20/11/2026 :
 - `shops.user_id` est unique, donc un seul responsable par boutique.
@@ -2165,6 +2173,68 @@ Tests d'acceptation prévus : chaque permission exercée seule et refus des deux
 - L’accès est autorisé par Pundit via `RetentionHold.authorize!`, avec compte plateforme actif et session MFA valide. La route est déclarée dans `config/access_registry.yml`. Les compteurs globaux sont exécutés sans contexte de tenant ; la réponse est privée sans cache et la page n’est pas conservée dans le cache Turbo.
 - Conversations non lues/en attente et alertes de commandes restent exclues jusqu’à validation de règles métier précises. Aucun index ni autre évolution du schéma n’a été nécessaire.
 - **Vérifications ciblées :** 34 tests, 435 assertions, aucun échec ni erreur, incluant le registre des routes et les parcours d’accès motivé liés. RuboCop ciblé sans infraction ; Zeitwerk valide ; Brakeman : 0 erreur et 0 alerte.
+- **Vérifications globales du 25/11/2026 :** 847 tests Rails, 6 958 assertions, aucun échec ni erreur ; RuboCop 652 fichiers sans infraction ; Bundler Audit sans vulnérabilité. Ces résultats ne remplacent pas la recette navigateur et clavier par rôle encore attendue.
+
+#### 18. État historique des critères avant clôture — 26/11/2026
+
+Cet état précède la décision de clôture de la section 19 ; ses points alors ouverts y sont rapprochés des reports et réserves acceptés.
+
+**Preuves existantes :**
+- Le report du bloc 6 sur les alertes stock est implémenté et testé : destinataires autorisés, autre boutique exclue, suppression après retrait ou révocation et concurrence (`test/jobs/stock_low_notification_job_test.rb`, `test/integration/seller_catalog_stock_concurrency_test.rb`).
+- Le report du bloc 9 sur les fiches professionnelles, contacts, brouillons, versions et PDF est implémenté et testé : permissions distinctes et prérequis, isolation, retrait et concurrence (`test/controllers/professional_customers_controller_test.rb`, `test/controllers/invoice_drafts_controller_test.rb`, `test/services/invoice_draft_concurrency_test.rb`). Il n'était pas livré au bloc 9, mais l'a été depuis au bloc 13.
+- Messagerie, communications et offres disposent de tests de permissions, signature, isolation et révocation, dont des tests concurrents (`test/services/shop_staff_messaging_test.rb`, `test/controllers/shop_staff_messaging_controller_test.rb`, `test/controllers/weekly_offers_controller_test.rb`, `test/services/communication_delivery_pause_concurrency_test.rb`). Ces preuves ne clôturent pas le bloc 12.
+- Le registre explicite, l'isolation, la délégation, la conservation des invitations et la révocation sont couverts par des tests ciblés. Les bilans des sections 8 à 17 donnent leurs résultats à leur date ; ces exemples ne démontrent pas à eux seuls toutes les combinaisons de la matrice cible.
+- Les trois tableaux de bord sont livrés en lecture seule. La page plateforme affiche des agrégats sans motif ; les files et dossiers détaillés conservent leurs contrôles de motif et de journalisation propres.
+
+**Points encore ouverts avant clôture :**
+- Rapprocher chaque report des blocs 11 et 12, chaque permission ouverte et les refus sans écriture de leurs preuves effectives ; documenter les lacunes éventuelles sans présumer que des tests existent.
+- Arbitrer la lecture du journal des droits par l'administrateur plateforme : la policy actuelle la réserve au responsable. Arbitrer séparément la durée de conservation des adhésions révoquées, qui reste non fixée ; aucune nouvelle purge n'est approuvée.
+- Le référentiel des catégories et les autres opérations plateforme de l'incrément 5 ne sont pas livrés ; leur cadrage et leur autorisation restent distincts. L'export est prévu au bloc 14 et ne constitue pas un droit effectif d'export par anticipation.
+- Compléter la preuve mobile et clavier à 375 et 1 280 px par rôle, notamment pour le tableau plateforme ; les tests existants à 375 px et l'activation partielle au clavier ne prouvent pas la recette complète. L'écoute NVDA reste prévue après le design final.
+- Après traitement autorisé des points ouverts, rejouer les contrôles de clôture et documenter les résultats avant validation explicite du bloc.
+
+#### 19. Clôture du bloc 13 avec réserves — 26/11/2026
+
+Le client valide la clôture du bloc 13 avec les reports et limites ci-dessous. Elle ne clôture pas le bloc 12, ne valide pas les critères non démontrés et n'autorise aucune nouvelle fonctionnalité. La matrice des permissions et des preuves disponibles figure dans [le README](README.md#block-13-permission-evidence-2026-11-26).
+
+**Reports et décisions :**
+- Catégories : cadrage avant l'import du bloc 14 ; toute implémentation nécessite une validation distincte. Le rapprochement des valeurs existantes et l'absence de perte restent à cadrer et vérifier.
+- Exports : bloc 14, avec autorisation explicite, périmètre des données et tests propres ; la présence de la clé `exports` ne constitue pas un export livré.
+- Autres opérations plateforme non livrées : inventaire et cadrage après le bloc 14, avant la recette globale ; chaque implémentation nécessite une validation distincte.
+- Journal des droits : lecture limitée au responsable de la boutique. Le critère historique de lecture par l'administrateur plateforme n'est pas satisfait ; toute évolution exige une décision et une validation distinctes avant mise en production.
+- Adhésions révoquées : analyse des obligations applicables et décision explicite avant mise en production et avant toute modification de conservation ou purge. Les 36 mois de `collaborator_permission_history` concernent les événements du journal, pas les adhésions.
+- Recette globale, parcours par rôle et écoute NVDA : bloc 15, après le design final pour NVDA. Les tests locaux ne constituent pas cette recette.
+
+**Preuves et réserves acceptées pour la clôture :**
+- Les tests ciblés couvrent notamment délégation, absence d'élévation, isolation, révocation, commandes, livraisons, stock, documents professionnels et aspects de la messagerie et des offres. Le registre rapproche routes et décisions déclarées ; il ne prouve pas tous les comportements. Les combinaisons route/permission et les refus sans modification métier ne sont pas tous démontrés.
+- Les tests de messagerie établissent plusieurs refus après retrait, sans preuve de bout en bout distincte couvrant tous les anciens et nouveaux messages après révocation.
+- Les tests navigateur couvrent un parcours clavier par rôle à 375 et 1 280 px, pas toutes les actions ni toute l'accessibilité.
+- Suite Rails : 856 tests, 7 157 assertions, sans échec ni erreur. Suite navigateur : 29 tests, 549 assertions, puis rejeu ciblé de 3 tests, 81 assertions après la dernière assertion. RuboCop : 653 fichiers sans infraction ni autocorrection ; Brakeman sans alerte ; Bundler Audit sans vulnérabilité.
+- Importmap Audit ne signale aucune vulnérabilité, mais aucun paquet npm versionné n'est présent à auditer et les JavaScript fournis par les gems ne sont pas couverts. Zeitwerk réussit avec un avertissement : les aperçus de mailers ne sont pas chargés en eager loading.
+- Les derniers changements de tests précèdent les contrôles complets, sauf l'assertion navigateur ajoutée après la suite navigateur complète et rejouée avec succès en ciblé. Aucun changement de code de production ou de dépendances n'a été constaté depuis ces contrôles ; les modifications documentaires ultérieures ne nécessitent pas leur rejeu. Les limites ci-dessus restent à examiner au bloc 15.
+
+#### 20. Catégories avant import — autorisation du 26/11/2026 après clôture du bloc 13
+
+Cette étape distincte ne rouvre pas le bloc 13 et ne démarre pas le bloc 14. Le client autorise une implémentation incrémentale sur données synthétiques, avec migrations en base de test uniquement. Tout inventaire réel, migration hors test et déploiement nécessite un accord distinct ; aucun envoi réel, commit ou push.
+
+- Référentiel global plat `product_categories`, sans activation par boutique ; catégories facultatives dans le formulaire et l'import actuels. Toute nouvelle affectation fournie doit viser une catégorie globale active ; une catégorie archivée déjà affectée reste conservée.
+- Identifiants stables pour les nouveaux filtres ; anciens liens texte limités aux produits encore non rattachés, sans résultat incohérent après recatégorisation. Aucun rapprochement automatique ni suppression du texte historique.
+- Liste V1 validée : Fruits, Légumes, Viandes et volailles, Œufs, Produits laitiers, Épicerie, Boissons ; extension après validation. Aucun peuplement hors tests ni rattachement réel n'est autorisé.
+- La règle antérieure « catégorie déjà existante dans la boutique » est remplacée par « catégorie globale active existante », sans création automatique. Le futur import du bloc 14 conserve sa catégorie obligatoire et son aperçu/confirmation ; l'import actuel reste une création uniquement, avec catégorie facultative. Leur bascule n'est pas livrée par le socle ci-dessous.
+- Journal dédié : accès plateforme actif, MFA et motif. Douze mois constituent une durée de travail, non une obligation légale spécifique. La finalité, le cadre applicable et les gels ciblés avec revue trimestrielle sont documentés dans [la matrice de conservation](MATRICE_CONSERVATION.md). Activation et purge restent bloquées ; tout élément remettant en cause cette durée impose un arrêt et un arbitrage préalable.
+- **Premier incrément :** table globale avec nom unique sans distinction de casse, archivage et référence produit facultative/indexée avec clé étrangère restrictive ; modèles et tests synthétiques uniquement. Aucun écran, route, import, seed, journal ni purge n'est basculé. Le code historique reste utilisé jusqu'à la brique de transition coordonnée.
+- **Vérifications du socle :** configuration `test` et base `yoo_markeet_test` vérifiées avant migration ; 40 tests ciblés, 352 assertions, aucun échec ni erreur, incluant les régressions catalogue/import et permissions existantes. RuboCop ciblé : 4 fichiers sans infraction. Une attente de classe d'exception PostgreSQL a été corrigée dans le nouveau test, sans affaiblir la clé étrangère. Les contrôles complets du bloc 13 restent historiques et ne valident pas ce nouveau code.
+- **Découpage initial :** services/policies, puis transition coordonnée sélection vendeur, filtres publics et import actuel. L'autorisation suivante isole la sélection vendeur et impose un bilan avant de poursuivre ; aucune opération réelle n'est déduite de l'autorisation de développer.
+- **Deuxième incrément autorisé — services/policies et sélection vendeur :** sélection facultative par identifiant stable parmi toutes les catégories globales actives, maintien ou retrait de l'affectation archivée existante, texte historique préservé. Le service recontrôle la session, le contexte boutique et le droit catalogue, puis verrouille la catégorie dans la transaction produit/prix. Les opérations de gestion du référentiel restent refusées et aucune route d'administration n'est ajoutée tant que les conditions du journal ne sont pas levées. La liste vendeur affiche le référentiel avec repli sur le texte historique ; le formulaire explicite que les filtres publics et l'import sont encore historiques.
+- **Vérifications de cette brique :** 57 tests ciblés, 514 assertions, aucun échec ni erreur, couvrant notamment permissions, isolation, révocation, erreurs de catégorie sans sauvegarde partielle, conservation des prix soumis et archivage concurrent réellement bloquant. Le parcours navigateur vendeur existant enrichi passe à 375 px : 1 test, 19 assertions. Les erreurs initiales de tests et de réaffichage des prix ont été corrigées ; le navigateur a ensuite révélé le sélecteur répété dans la boucle des champs, corrigé avant le rejeu réussi des tests ciblés et navigateur. RuboCop ciblé : 8 fichiers sans infraction ni autocorrection ; Zeitwerk en environnement test réussi, avec l'avertissement connu sur les aperçus de mailers. Ces preuves ne constituent ni un contrôle complet de l'application ni une recette globale/NVDA.
+- **Arrêt après la brique vendeur :** filtres publics et adaptation de l'import alors non commencés, en attente du bilan et d'une nouvelle validation. Journal et purge désactivés ; aucun inventaire réel, seed, nouvelle migration, envoi réel, déploiement, commit ou push pour cette brique. Les contrôles complets sont à rejouer en fin de fonctionnalité ; les résultats historiques du bloc 13 ne valident pas ces nouveaux changements.
+- **Troisième incrément autorisé — filtres publics uniquement :** nouveaux liens et sélection de recherche par `category_id`, sans changement de schéma. L'annuaire paginé distingue les références des anciens libellés, même homonymes ; seuls les produits publics alimentent l'annuaire et les choix. Le libellé public suit le référentiel dans les listes, fiches et boutiques. Un renommage conserve le lien et une catégorie archivée reste consultable tant qu'elle est représentée par des produits publics. Après recatégorisation, les anciens liens texte ne retrouvent que les produits sans référence ; aucun rapprochement ou changement du texte historique n'est effectué.
+- **Sécurité des filtres :** maintien du scope public existant, exclusion des brouillons, produits suspendus et boutiques fermées ; seules des requêtes paramétrées sont utilisées pour les entrées. Identifiants strictement positifs dans la limite bigint, refus HTTP 400 des formes invalides et des filtres texte/identifiant simultanés. Un identifiant valide inconnu ou sans produit public donne une liste vide, sans divulguer le nom d'une catégorie privée. L'ancien filtre est explicitement affiché et peut être changé ou retiré ; aucun accès vendeur ou plateforme n'est ajouté.
+- **Vérifications des filtres :** 41 tests ciblés, 379 assertions, sans échec ni erreur, avec renommage, archivage, recatégorisation, anciens liens, visibilité, pagination et recherche, entrées mal formées, préchargement borné et régressions vendeur/import existantes. Deux parcours navigateur mobiles existants (catalogue public et vendeur) réussissent : 46 assertions. Le premier passage a révélé un tri SQL incompatible avec DISTINCT, un chargement de catégories inutile dans le comptage et des erreurs dans l'assertion de pagination ; corrections puis rejeux réussis. RuboCop ciblé : 6 fichiers sans infraction ni autocorrection ; `git diff --check` réussi. Aucune recette exhaustive ni NVDA dans cette brique.
+- **Arrêt après les filtres publics :** import alors inchangé et en attente d'une étape distincte ; journal et purge restent désactivés. Aucun inventaire réel, nouvelle migration, envoi réel, déploiement, commit ou push. Les contrôles complets restent à relancer en fin de fonctionnalité. Bloc 12 et Brevo restent en pause.
+- **Quatrième incrément autorisé — import actuel :** création uniquement, catégorie facultative et, si fournie, nom exact d'une catégorie globale active après retrait des espaces périphériques. Aucun rapprochement automatique, aucune création de catégorie ni modification d'un produit existant. Les catégories du lot sont verrouillées par identifiant croissant ; le service recontrôle sous verrou l'acteur, la session, le contexte boutique et le droit catalogue. Une erreur annule produits et prix de tout le lot, y compris quand le contrôleur intercepte l'erreur dans sa transaction. L'import futur du bloc 14 reste distinct et non implémenté.
+- **Vérifications de l'import :** 56 tests ciblés, 619 assertions, sans échec ni erreur, couvrant notamment catégorie absente, active, inconnue, archivée ou non exacte, création uniquement, retour HTTP, annulation des produits et prix, isolation, session révoquée et retrait du droit. Les tests concurrents attestent une attente effective sur verrou avant archivage, renommage ou retrait du droit. Les premiers CSV synthétiques omettaient des quantités obligatoires pour l'unité utilisée et ont été corrigés. Un test HTTP a révélé une annulation incomplète préexistante lorsque l'erreur était interceptée dans la transaction externe ; un point de sauvegarde dédié corrige ce défaut, puis les tests ont été rejoués. RuboCop ciblé : 5 fichiers sans infraction ni autocorrection ; `git diff --check` réussi. Aucune migration ni donnée réelle.
+- **Arrêt après l'import actuel :** journal et purge désactivés ; aucun inventaire réel, envoi réel, migration, déploiement, commit ou push. Les contrôles complets restent à lancer en fin de fonctionnalité ; bloc 12 et Brevo restent en pause.
 
 ### Objectif
 
@@ -2183,10 +2253,12 @@ Fournir aux vendeurs, administrateurs de groupe et administrateurs plateforme de
 
 ### Critères de clôture
 
+Ces critères sont conservés comme cible historique ; la clôture effective et les critères reportés ou non démontrés sont précisés en section 19.
+
 - Les espaces ne contournent pas les policies ni les scopes multi-tenant.
-- Report validé du bloc 6, à réaliser et tester pour clôturer le bloc 13 : notifier les seuls collaborateurs autorisés des stocks faibles ou épuisés et tester leurs permissions, l'isolation des boutiques et la révocation des accès.
-- Report validé du bloc 9, obligatoire pour clôturer le bloc 13 : implémenter et tester les permissions explicites des collaborateurs pour les fiches professionnelles, leurs contacts et les brouillons de facturation, y compris leurs versions et PDF ; vérifier le refus par défaut, les seules actions autorisées, l'isolation entre boutiques et la révocation immédiate. Ce contrôle n'a été ni livré ni testé au bloc 9.
-- Les reports validés et maintenus à la clôture du bloc 11 restent obligatoires ; vérifier aussi l'intégration des collaborateurs à la messagerie du bloc 12 avec permission explicite, refus par défaut, isolation boutique et révocation immédiate. Aucun accès collaborateur n'est livré ou réputé testé par anticipation au bloc 12.
+- Report validé du bloc 6 : notifier les seuls collaborateurs autorisés des stocks faibles ou épuisés et tester permissions, isolation et révocation. Implémenté et testé au bloc 13 ; preuves en section 18.
+- Report validé du bloc 9 : permissions explicites pour fiches professionnelles, contacts et brouillons, versions et PDF ; refus par défaut, isolation et révocation. Implémenté et testé au bloc 13 ; preuves en section 18.
+- Les reports validés des blocs 11 et 12 restent obligatoires. L'intégration des collaborateurs à la messagerie est implémentée et partiellement documentée en section 18 ; le rapprochement complet des critères et preuves reste à faire, sans clôturer le bloc 12.
 - Les tests vérifient que chaque collaborateur n’accède qu’aux fonctions et données autorisées, et que la révocation retire ses accès vendeur.
 - Les tests vérifient le refus par défaut, chaque permission attribuée séparément, l’autorisation explicite des exports, le refus d’accès aux fonctions d’administration plateforme et de groupe, l’absence d’accès aux autres boutiques, l’historisation des changements et leur révocation immédiate.
 - Les données sensibles et paiements ne sont jamais affichés en clair lorsqu’ils ne doivent pas l’être.
@@ -2195,6 +2267,8 @@ Fournir aux vendeurs, administrateurs de groupe et administrateurs plateforme de
 ---
 
 ## Bloc 14 — Indicateurs, exports et finitions métier
+
+Le cadrage des catégories précède l'import ; l'implémentation et le démarrage du bloc 14 exigent chacun une validation distincte. Les exports et leurs contrôles restent dans ce bloc.
 
 ### Objectif
 
@@ -2240,6 +2314,8 @@ Valider l’application complète, son exploitabilité et sa conformité aux exi
 - Vérifier l’isolation entre deux tenants et les tentatives d’accès non autorisé.
 - Vérifier les transactions et scénarios concurrents de stock/commande.
 - Vérifier les emails, jobs, médias, locales, logs, erreurs et comportements de reprise.
+- Examiner les lacunes de preuve acceptées à la clôture du bloc 13 : combinaisons routes/permissions et refus sans modification métier, anciens et nouveaux messages après révocation, et parcours clavier/mobile au-delà des exemples déjà testés. Déterminer les vérifications complémentaires nécessaires sans présenter les preuves existantes comme exhaustives.
+- Examiner la couverture des dépendances JavaScript non auditées par Importmap Audit et l'avertissement Zeitwerk sur les aperçus de mailers ; réaliser la recette d'accessibilité et NVDA après le design final.
 - Rendre les seeds idempotents avec des données réalistes non sensibles si ce jeu est requis.
 - Documenter installation, configuration, migrations, sauvegardes, tâches d’exploitation et déploiement.
 - Corriger les défauts de ce périmètre avant la livraison ; ne pas masquer un échec par un fallback silencieux.

@@ -71,4 +71,126 @@ class ReviewAttachmentsTest < ActionDispatch::IntegrationTest
     get product_review_attachment_path(attachment)
     assert_response :forbidden
   end
+
+  test "catalog staff can upload and download a clean attachment until catalog permission is withdrawn" do
+    staff = User.create!(email_address: "review-catalog-staff@example.com", password: "password",
+      email_verified_at: Time.current)
+    membership = add_staff(staff, %w[catalog stock])
+    sign_in_as(staff)
+    get seller_moderation_review_path(@review)
+    assert_response :success
+
+    assert_difference "ActiveStorage::Blob.count", 1 do
+      post seller_moderation_review_review_attachments_path(@review), params: { file: pdf_upload }
+    end
+    assert_redirected_to seller_moderation_review_path(@review)
+    attachment = ActsAsTenant.with_tenant(@shop) { @review.attachments.sole }
+    assert_equal "pending", attachment.scan_status
+    assert_no_business_writes_or_scans do
+      get product_review_attachment_path(attachment)
+      assert_response :forbidden
+    end
+    with_clamd_response("stream: OK") { ScanProductReviewAttachmentJob.perform_now(@shop.id, attachment.id) }
+    get product_review_attachment_path(attachment)
+    assert_response :success
+    assert_equal "%PDF-1.4\npreuve", response.body
+
+    staff_session = Current.session
+    Current.session = @seller.sessions.create!
+    ShopStaffWorkflow.new(actor: @seller, shop: @shop).update_permissions!(membership.id, %w[stock])
+    Current.session = staff_session
+    assert_equal %w[stock], ActsAsTenant.with_tenant(@shop) { membership.reload.permission_keys }
+    original_review = @review.reload.attributes
+    original_attachment = attachment.reload.attributes
+    original_blob = attachment.blob.attributes
+
+    assert_no_business_writes_or_scans do
+      post seller_moderation_review_review_attachments_path(@review), params: { file: pdf_upload }
+      assert_response :not_found
+      get product_review_attachment_path(attachment)
+      assert_response :not_found
+    end
+    assert_equal original_review, @review.reload.attributes
+    assert_equal original_attachment, attachment.reload.attributes
+    assert_equal original_blob, attachment.blob.reload.attributes
+    assert_equal "%PDF-1.4\npreuve", attachment.blob.download
+  end
+
+  test "catalog staff cannot upload or download another shop's review attachment" do
+    other_seller = User.create!(email_address: "review-other-seller@example.com", password: "password",
+      email_verified_at: Time.current, seller: true)
+    application = SellerApplication.create!(user: other_seller, status: "accepted")
+    other_shop = Shop.create!(user: other_seller, seller_application: application, name: "Autre ferme")
+    sign_in_as(@admin)
+    Current.session.update!(mfa_verified_at: Time.current)
+    other_product = ActsAsTenant.with_tenant(other_shop) do
+      Product.create!(name: "Poire", published: true).tap do |product|
+        product.moderate!(actor: @admin, measure: "suspended", category: "legal_or_platform_rules",
+          reason: "Informations manquantes", corrections: "Compléter")
+      end
+    end
+    sign_in_as(other_seller)
+    post seller_product_moderation_review_path(other_product), params: { statement: "Dossier corrigé" }
+    other_review = ActsAsTenant.with_tenant(other_shop) { ProductModerationReview.sole }
+    assert_redirected_to seller_moderation_review_path(other_review)
+    post seller_moderation_review_review_attachments_path(other_review), params: { file: pdf_upload }
+    assert_redirected_to seller_moderation_review_path(other_review)
+    other_attachment = ActsAsTenant.with_tenant(other_shop) { other_review.attachments.sole }
+    with_clamd_response("stream: OK") { ScanProductReviewAttachmentJob.perform_now(other_shop.id, other_attachment.id) }
+    get product_review_attachment_path(other_attachment)
+    assert_response :success
+    assert_equal "%PDF-1.4\npreuve", response.body
+
+    staff = User.create!(email_address: "review-other-staff@example.com", password: "password",
+      email_verified_at: Time.current)
+    add_staff(staff, %w[catalog])
+    sign_in_as(staff)
+    post seller_moderation_review_review_attachments_path(@review), params: { file: pdf_upload }
+    assert_redirected_to seller_moderation_review_path(@review)
+    own_attachment = ActsAsTenant.with_tenant(@shop) { @review.attachments.sole }
+    with_clamd_response("stream: OK") { ScanProductReviewAttachmentJob.perform_now(@shop.id, own_attachment.id) }
+    get product_review_attachment_path(own_attachment)
+    assert_response :success
+    assert_equal "%PDF-1.4\npreuve", response.body
+
+    original_review = other_review.reload.attributes
+    original_attachment = other_attachment.reload.attributes
+    original_blob = other_attachment.blob.attributes
+    assert_no_business_writes_or_scans do
+      post seller_moderation_review_review_attachments_path(other_review), params: { file: pdf_upload }
+      assert_response :not_found
+      get product_review_attachment_path(other_attachment)
+      assert_response :not_found
+    end
+    assert_equal original_review, other_review.reload.attributes
+    assert_equal original_attachment, other_attachment.reload.attributes
+    assert_equal original_blob, other_attachment.blob.reload.attributes
+    assert_equal "%PDF-1.4\npreuve", other_attachment.blob.download
+  end
+
+  private
+    def pdf_upload
+      Rack::Test::UploadedFile.new(StringIO.new("%PDF-1.4\npreuve"), "application/pdf", true, original_filename: "preuve.pdf")
+    end
+
+    def add_staff(user, permissions)
+      ActsAsTenant.with_tenant(@shop) do
+        ShopStaffMembership.create!(user:, accepted_at: Time.current).tap do |membership|
+          permissions.each { membership.permissions.create!(permission: _1, granted_by: @seller, granted_at: Time.current) }
+        end
+      end
+    end
+
+    def assert_no_business_writes_or_scans
+      writes = []
+      callback = lambda do |*, payload|
+        sql = payload[:sql]
+        writes << sql if sql.match?(/\A\s*(INSERT|UPDATE|DELETE)\b/i) &&
+          !sql.match?(/\A\s*(INSERT INTO|UPDATE|DELETE FROM)\s+"sessions"/i)
+      end
+      assert_no_enqueued_jobs only: ScanProductReviewAttachmentJob do
+        ActiveSupport::Notifications.subscribed(callback, "sql.active_record") { yield }
+      end
+      assert_empty writes
+    end
 end

@@ -21,7 +21,7 @@ module Catalog
     def show
       @shop = policy_scope(Shop, policy_scope_class: PublicShopPolicy::Scope).find(params[:id])
       authorize @shop, policy_class: PublicShopPolicy
-      @pagy, @products = pagy(:offset, Product.visible_in_catalog.where(shop_id: @shop.id).order(:name, :id))
+      @pagy, @products = pagy(:offset, Product.visible_in_catalog.where(shop_id: @shop.id).includes(:product_category).order(:name, :id))
       @following = policy_scope(ShopFollow).exists?(shop_id: @shop.id) if resume_session
       @media = policy_scope(ShopMedia, policy_scope_class: PublicShopMediaPolicy::Scope).where(shop_id: @shop.id, product_id: nil).order(:id).to_a
     end

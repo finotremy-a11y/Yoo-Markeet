@@ -79,6 +79,55 @@ class SellerCatalogStockAccessTest < ActionDispatch::IntegrationTest
     assert_other_domains_refused
   end
 
+  test "catalog category selection is shop scoped and a previously open form loses access after withdrawal" do
+    category = ProductCategory.create!(name: "Épicerie")
+    membership = add_member(@staff, %w[catalog stock])
+    sign_in_as(@staff)
+    get edit_seller_product_path(@product)
+    assert_response :success
+    assert_select "select option[value='#{category.id}']"
+    patch seller_product_path(@product), params: { product: { product_category_id: category.id } }
+    assert_redirected_to seller_products_path
+    assert_equal category.id, ActsAsTenant.with_tenant(@shop) { @product.reload.product_category_id }
+
+    assert_no_changes -> { ActsAsTenant.with_tenant(@other_shop) { @other_product.reload.attributes } } do
+      patch seller_product_path(@other_product), params: { product: { product_category_id: category.id } }
+      assert_response :not_found
+    end
+    with_session(@owner) { ShopStaffWorkflow.new(actor: @owner, shop: @shop).update_permissions!(membership.id, %w[stock]) }
+    assert_no_changes -> { ActsAsTenant.with_tenant(@shop) { @product.reload.attributes } } do
+      patch seller_product_path(@product), params: { product: { product_category_id: "" } }
+      assert_response :not_found
+    end
+  end
+
+  test "catalog import is limited to the selected shop and denied after permission withdrawal" do
+    category = ProductCategory.create!(name: "Épicerie")
+    membership = add_member(@staff, %w[catalog stock])
+    sign_in_as(@staff)
+    Tempfile.create([ "catalog", ".csv" ]) do |file|
+      file.write("name,unit,base_price,category,minimum_quantity,quantity_step\nProduit importé,kg,2.50,Épicerie,1,1\n")
+      file.rewind
+      upload = Rack::Test::UploadedFile.new(file.path, "text/csv", true, original_filename: "catalog.csv")
+      assert_no_changes -> { ActsAsTenant.with_tenant(@other_shop) { [ Product.count, ProductPriceRule.count ] } } do
+        post seller_product_import_path, params: { file: upload, shop_id: @other_shop.id }
+        assert_redirected_to seller_products_path
+        assert_equal I18n.t("flash.products.imported", count: 1, unresolved: 0), flash[:notice]
+      end
+      ActsAsTenant.with_tenant(@shop) do
+        assert_equal category.id, Product.find_by!(name: "Produit importé").product_category_id
+      end
+
+      with_session(@owner) { ShopStaffWorkflow.new(actor: @owner, shop: @shop).update_permissions!(membership.id, %w[stock]) }
+      assert_no_changes -> {
+        ActsAsTenant.without_tenant { [ Product.count, ProductPriceRule.count, ProductCategory.count ] }
+      } do
+        post seller_product_import_path, params: { file: upload }
+        assert_response :not_found
+      end
+    end
+  end
+
   test "a collaborator without catalog or stock is refused both domains without any write" do
     add_member(@staff, %w[orders])
     sign_in_as(@staff)

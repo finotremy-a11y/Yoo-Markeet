@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_11_23_155800) do
+ActiveRecord::Schema[8.1].define(version: 2026_11_26_161000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
 
@@ -1119,6 +1119,16 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_23_155800) do
     t.index ["subject_type", "subject_id", "created_at"], name: "index_platform_admin_access_logs_on_subject"
   end
 
+  create_table "product_categories", force: :cascade do |t|
+    t.string "name", limit: 200, null: false
+    t.datetime "archived_at"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index "lower((name)::text)", name: "index_product_categories_on_lower_name", unique: true
+    t.index ["archived_at"], name: "index_product_categories_on_archived_at"
+    t.check_constraint "name::text = btrim(name::text) AND char_length(name::text) >= 1 AND char_length(name::text) <= 200", name: "product_categories_name_check"
+  end
+
   create_table "product_favorites", force: :cascade do |t|
     t.bigint "shop_id", null: false
     t.bigint "product_id", null: false
@@ -1305,7 +1315,9 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_23_155800) do
     t.string "unit_code"
     t.decimal "minimum_quantity", precision: 12, scale: 3
     t.decimal "quantity_step", precision: 12, scale: 3
+    t.bigint "product_category_id"
     t.index ["id", "shop_id"], name: "index_products_on_id_and_shop_id", unique: true
+    t.index ["product_category_id"], name: "index_products_on_product_category_id"
     t.index ["shop_id", "published"], name: "index_products_on_shop_id_and_published"
     t.index ["shop_id"], name: "index_products_on_shop_id"
     t.check_constraint "(minimum_quantity IS NULL OR minimum_quantity > 0::numeric) AND (quantity_step IS NULL OR quantity_step > 0::numeric)", name: "products_quantity_rules_positive"
@@ -2223,6 +2235,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_23_155800) do
   add_foreign_key "product_review_attachments", "active_storage_blobs", column: "blob_id"
   add_foreign_key "product_review_attachments", "product_moderation_reviews"
   add_foreign_key "product_review_attachments", "shops"
+  add_foreign_key "products", "product_categories", on_delete: :restrict
   add_foreign_key "products", "shops"
   add_foreign_key "professional_addresses", "professional_customers", column: ["professional_customer_id", "shop_id"], primary_key: ["id", "shop_id"]
   add_foreign_key "professional_addresses", "shops"

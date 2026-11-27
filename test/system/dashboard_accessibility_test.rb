@@ -1,0 +1,127 @@
+require "application_system_test_case"
+
+class DashboardAccessibilityTest < ApplicationSystemTestCase
+  teardown do
+    page.driver.browser.execute_cdp("Emulation.clearDeviceMetricsOverride")
+    Current.reset
+    ActsAsTenant.current_tenant = nil
+  end
+
+  test "seller owner and stock collaborator navigate at mobile and desktop widths" do
+    owner = users(:one)
+    staff = users(:two)
+    shop = create_shop(owner)
+    membership = ActsAsTenant.with_tenant(shop) do
+      ShopStaffMembership.create!(user: staff, accepted_at: Time.current).tap do |record|
+        record.permissions.create!(permission: "stock", granted_by: owner, granted_at: Time.current)
+      end
+    end
+
+    sign_in(owner)
+    [ 375, 1280 ].each do |width|
+      assert_keyboard_navigation(seller_dashboard_path, seller_product_inventories_path, width) do
+        assert_text "Boutique : Ferme accessible"
+        assert_selector "[data-dashboard-section=orders]"
+        assert_selector "[data-dashboard-section=stock]"
+      end
+    end
+    click_button I18n.t("navigation.sign_out")
+    sign_in(staff)
+    [ 375, 1280 ].each do |width|
+      assert_keyboard_navigation(seller_dashboard_path, seller_product_inventories_path, width) do
+        assert_text "Boutique : Ferme accessible"
+        assert_selector "[data-dashboard-section=stock]"
+        assert_no_selector "[data-dashboard-section=orders]"
+      end
+    end
+
+    visit seller_dashboard_path
+    assert_text "Boutique : Ferme accessible"
+    visit catalog_products_path
+    Current.session = owner.sessions.create!
+    ShopStaffWorkflow.new(actor: owner, shop:).revoke!(membership.id)
+    Current.reset
+    page.go_back
+    assert_current_path shop_selection_path
+    assert_no_text "Boutique : Ferme accessible"
+  end
+
+  test "group primary and deputy navigate at mobile and desktop widths" do
+    shop = create_shop(users(:one))
+    primary = users(:two)
+    deputy = User.create!(email_address: "dashboard-deputy@example.com", password: "password",
+      email_verified_at: Time.current)
+    group = ActsAsTenant.with_tenant(shop) do
+      Group.create!(name: "Groupe accessible").tap do |record|
+        record.group_memberships.create!(user: primary, role: "primary", joined_at: Time.current)
+        record.group_memberships.create!(user: deputy, role: "deputy", joined_at: Time.current)
+        record.update!(status: "active")
+      end
+    end
+
+    [ primary, deputy ].each do |user|
+      sign_in(user)
+      [ 375, 1280 ].each do |width|
+        assert_keyboard_navigation(group_dashboard_path(group), group_path(group), width) do
+          assert_text "Groupe : Groupe accessible"
+        end
+      end
+      click_button I18n.t("navigation.sign_out")
+    end
+  end
+
+  test "MFA platform administrator navigates to the motivated queue at mobile and desktop widths" do
+    admin = users(:two)
+    admin.webauthn_credentials.create!(credential_id: SecureRandom.hex, public_key: "test-key", name: "Clé")
+    recovery_code = MfaRecoveryCode.generate_for!(user: admin).first
+    PlatformAdminPromotion.call(user: admin)
+    sign_in(admin, mfa: recovery_code)
+
+    [ 375, 1280 ].each do |width|
+      assert_keyboard_navigation(admin_dashboard_path, admin_seller_applications_path, width) do
+        assert_selector "[data-dashboard-section=seller_applications]"
+        assert_no_selector "main form"
+      end
+      assert_selector "textarea#access_reason"
+    end
+  end
+
+  private
+    def create_shop(owner)
+      owner.update!(seller: true)
+      application = SellerApplication.create!(user: owner, status: "accepted")
+      Shop.create!(user: owner, seller_application: application, name: "Ferme accessible")
+    end
+
+    def sign_in(user, mfa: nil)
+      visit new_session_path
+      fill_in "Adresse e-mail", with: user.email_address
+      fill_in "Mot de passe", with: "password"
+      click_button "Se connecter"
+      if mfa
+        assert_current_path new_platform_mfa_session_path
+        fill_in "recovery_code", with: mfa
+        find("#recovery_code").send_keys(:enter)
+      end
+      assert_button I18n.t("navigation.sign_out")
+    end
+
+    def assert_keyboard_navigation(path, destination, width)
+      page.driver.browser.execute_cdp("Emulation.setDeviceMetricsOverride",
+        width:, height: 955, deviceScaleFactor: 1, mobile: false)
+      visit path
+      assert_equal width, page.evaluate_script("window.innerWidth")
+      assert_selector "main h1"
+      assert page.evaluate_script("document.documentElement.scrollWidth <= document.documentElement.clientWidth")
+      yield
+
+      target = find("main a[href='#{destination}']", match: :first).native
+      60.times do
+        page.driver.browser.action.send_keys(:tab).perform
+        break if page.driver.browser.switch_to.active_element == target
+      end
+      assert_equal target, page.driver.browser.switch_to.active_element, "Keyboard cannot reach #{destination} at #{width}px"
+      page.driver.browser.action.send_keys(:enter).perform
+      assert_current_path destination
+    end
+end

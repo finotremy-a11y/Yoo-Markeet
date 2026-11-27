@@ -269,6 +269,7 @@ fr:
         name: Nom du produit
         description: Description
         category: Catégorie
+        product_category: Catégorie du référentiel
         origin: Origine
         unit: Unité
         unit_code: Unité de vente
@@ -287,6 +288,18 @@ fr:
         fulfillment_point: Point de remise
       shop_post:
         body: Publication
+      product_category:
+        name: Nom de la catégorie
+    errors:
+      models:
+        product:
+          attributes:
+            product_category:
+              inactive: doit correspondre à une catégorie globale active
+        product_category:
+          attributes:
+            base:
+              archive_instead: Archivez la catégorie plutôt que de la supprimer.
   shops:
     title: Ma boutique
     introduction: Ces informations sont publiées sur la page de votre boutique dès que vous publiez un produit. Indiquez uniquement les coordonnées et l’adresse que vous souhaitez rendre publiques.
@@ -324,13 +337,17 @@ fr:
     unit: Unité
     unit_code: Unité de vente
     choose_unit: Choisir une unité
+    no_reference_category: Aucune catégorie du référentiel
+    archived_category: "%{name} (archivée, conservée sur cette fiche)"
+    historical_category: "Catégorie historique conservée : %{category}."
+    category_transition: La catégorie est facultative. Le catalogue public utilise la catégorie du référentiel si elle est renseignée, sinon le texte historique conservé.
     minimum_quantity: Quantité minimale
     quantity_step: Pas de commande
     historical_unit: "Unité historique conservée : %{unit} (à confirmer si nécessaire)."
     unresolved_unit: "Unité historique : %{unit} — à confirmer."
     unknown_unit: non renseignée
     import_title: Importer des fiches CSV
-    import_format: "CSV UTF-8 séparé par des virgules. En-têtes obligatoires : name, unit, base_price. Facultatifs : description, category, origin, unit_code, minimum_quantity, quantity_step. Les fiches importées restent privées."
+    import_format: "CSV UTF-8 séparé par des virgules. En-têtes obligatoires : name, unit, base_price. Facultatifs : description, category, origin, unit_code, minimum_quantity, quantity_step. La catégorie facultative doit correspondre exactement au nom d’une catégorie globale active (hors espaces périphériques). Les fiches importées restent privées ; toute erreur annule le lot."
     import_file: Fichier CSV (2 Mo maximum, 500 lignes)
     import_submit: Importer les fiches
     available: Produit disponible
@@ -390,6 +407,12 @@ fr:
     title: Catalogue
     shops_title: Boutiques
     categories_title: Catégories
+    all_categories: Toutes les catégories
+    legacy_category: "%{name} (ancienne catégorie)"
+    legacy_category_filter: "Ancien filtre « %{name} » : uniquement les produits non rattachés au référentiel."
+    change_category: Choisir une autre catégorie
+    clear_category: Retirer le filtre de catégorie
+    no_products: Aucun produit ne correspond à ces filtres.
     shop_search: Rechercher une boutique ou une commune
     shop_products: Produits de la boutique
     search: Rechercher un produit ou une boutique

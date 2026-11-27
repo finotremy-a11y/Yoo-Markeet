@@ -5,6 +5,7 @@ class SellerShopTest < ApplicationSystemTestCase
     page.driver.browser.manage.window.resize_to(375, 812)
     Municipality.create!(code: "81004", name: "Albi", postal_codes: [ "81000" ], latitude: 43.925, longitude: 2.148)
     user = users(:one)
+    ProductCategory.create!(name: "Légumes")
     SellerApplication.create!(user: user, status: "accepted")
     user.update!(seller: true)
 
@@ -30,11 +31,13 @@ class SellerShopTest < ApplicationSystemTestCase
     click_link "Ajouter un produit"
     fill_in "Nom du produit", with: "Tomates anciennes"
     fill_in "Origine", with: "Albi"
+    select "Légumes", from: "Catégorie"
     select "kg", from: "Unité de vente"
     fill_in "Quantité minimale", with: "0.5"
     fill_in "Pas de commande", with: "0.25"
     click_button "Enregistrer le produit"
     assert_text "Tomates anciennes"
+    assert_text "Légumes"
     assert_text "Vous pouvez publier directement vos fiches"
     click_button "Publier"
     assert_text "Votre produit est publié"

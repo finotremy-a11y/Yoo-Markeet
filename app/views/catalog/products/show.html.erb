@@ -8,7 +8,7 @@
   <p><%= link_to @product.shop.name, catalog_shop_path(@product.shop), class: "underline" %> · <%= @product.shop.city %></p>
   <p class="whitespace-pre-line"><%= @product.description %></p>
   <dl class="space-y-2">
-    <div><dt class="font-semibold"><%= t("products.category") %></dt><dd><%= @product.category %></dd></div>
+    <div><dt class="font-semibold"><%= t("products.category") %></dt><dd><%= @product.product_category&.name || @product.category %></dd></div>
     <div><dt class="font-semibold"><%= t("products.origin") %></dt><dd><%= @product.origin %></dd></div>
     <div><dt class="font-semibold"><%= t("products.unit") %></dt><dd><%= @product.unit_code.present? ? UnitOfMeasure.label(@product.unit_code) : t("products.unresolved_unit", unit: @product.unit.presence || t("products.unknown_unit")) %></dd></div>
     <% if @orderable_configuration %>

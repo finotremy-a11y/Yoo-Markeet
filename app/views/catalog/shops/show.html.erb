@@ -27,7 +27,7 @@
     <% @products.each do |product| %>
       <article class="rounded-2xl border p-4">
         <h3 class="font-serif text-xl"><%= link_to product.name, catalog_product_path(product), class: "underline" %></h3>
-        <p><%= product.category %></p>
+        <p><%= product.product_category&.name || product.category %></p>
       </article>
     <% end %>
   </div>

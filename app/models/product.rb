@@ -2,34 +2,38 @@
 #
 # Table name: products
 #
-#  id                :bigint           not null, primary key
-#  available         :boolean          default(TRUE), not null
-#  category          :string
-#  description       :text
-#  minimum_quantity  :decimal(12, 3)
-#  moderation_status :string           default("none"), not null
-#  name              :string           not null
-#  origin            :string
-#  published         :boolean          default(FALSE), not null
-#  quantity_step     :decimal(12, 3)
-#  unit              :string
-#  unit_code         :string
-#  created_at        :datetime         not null
-#  updated_at        :datetime         not null
-#  shop_id           :bigint           not null
+#  id                  :bigint           not null, primary key
+#  available           :boolean          default(TRUE), not null
+#  category            :string
+#  description         :text
+#  minimum_quantity    :decimal(12, 3)
+#  moderation_status   :string           default("none"), not null
+#  name                :string           not null
+#  origin              :string
+#  published           :boolean          default(FALSE), not null
+#  quantity_step       :decimal(12, 3)
+#  unit                :string
+#  unit_code           :string
+#  created_at          :datetime         not null
+#  updated_at          :datetime         not null
+#  product_category_id :bigint
+#  shop_id             :bigint           not null
 #
 # Indexes
 #
 #  index_products_on_id_and_shop_id         (id,shop_id) UNIQUE
+#  index_products_on_product_category_id    (product_category_id)
 #  index_products_on_shop_id                (shop_id)
 #  index_products_on_shop_id_and_published  (shop_id,published)
 #
 # Foreign Keys
 #
+#  fk_rails_...  (product_category_id => product_categories.id) ON DELETE => restrict
 #  fk_rails_...  (shop_id => shops.id)
 #
 class Product < ApplicationRecord
   acts_as_tenant :shop
+  belongs_to :product_category, optional: true
   has_many :moderation_events, class_name: "ProductModerationEvent", dependent: :restrict_with_error
   has_many :shop_media, class_name: "ShopMedia", dependent: :restrict_with_error
   has_many :price_rules, class_name: "ProductPriceRule", dependent: :restrict_with_error
@@ -43,6 +47,8 @@ class Product < ApplicationRecord
   validate :valid_quantity_configuration
   validate :unit_code_change_safe
   validate :cannot_publish_while_suspended
+  validate :active_product_category_on_assignment
+  before_save :lock_product_category_on_assignment
 
   scope :visible_in_catalog, -> {
     joins(:shop).where(published: true, shops: { closed_at: nil }).where.not(moderation_status: "suspended")
@@ -95,6 +101,25 @@ class Product < ApplicationRecord
   end
 
   private
+    def active_product_category_on_assignment
+      return unless product_category_id.present? && will_save_change_to_product_category_id?
+
+      unless ProductCategory.active.exists?(id: product_category_id)
+        errors.add(:product_category, :inactive)
+      end
+    end
+
+    def lock_product_category_on_assignment
+      return unless product_category_id.present? && will_save_change_to_product_category_id?
+
+      # Keep the category locked until the product save commits, including validation-free saves.
+      category = ProductCategory.lock.find_by(id: product_category_id)
+      unless category && category.archived_at.nil?
+        errors.add(:product_category, :inactive)
+        throw :abort
+      end
+    end
+
     def valid_quantity_configuration
       return if unit_code.blank? && minimum_quantity.blank? && quantity_step.blank?
 

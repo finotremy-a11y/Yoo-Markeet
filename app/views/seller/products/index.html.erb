@@ -19,7 +19,7 @@
     <% @products.each do |product| %>
       <article class="rounded-2xl border border-slate-200 p-4">
         <h2 class="font-serif text-xl"><%= product.name %></h2>
-        <p class="mt-2 text-sm text-slate-700"><%= product.category %></p>
+        <p class="mt-2 text-sm text-slate-700"><%= product.product_category&.name || product.category %></p>
         <%= link_to t("products.edit"), edit_seller_product_path(product), class: "mt-3 inline-flex font-semibold text-emerald-900 underline" %>
         <% if Current.shop_access.allows?(:stock) %>
           <%= link_to seller_product_inventory_path(product), class: "mt-3 ml-4 inline-flex font-semibold text-emerald-900 underline" do %>

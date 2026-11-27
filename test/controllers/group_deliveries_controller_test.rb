@@ -80,7 +80,7 @@ class GroupDeliveriesControllerTest < ActionDispatch::IntegrationTest
     token = ActionMailer::Base.deliveries.last.body.to_s[/token=([\w-]+)/, 1]
     assert invitation && token
     Current.session = staff.sessions.create!
-    ShopStaffWorkflow.accept!(actor: staff, token:)
+    membership = ShopStaffWorkflow.accept!(actor: staff, token:)
 
     sign_in_as(staff)
     get new_group_delivery_path(group_id: @group.id)
@@ -110,6 +110,23 @@ class GroupDeliveriesControllerTest < ActionDispatch::IntegrationTest
     event = in_shop { order.order_events.find_by!(action: "propose_group_delivery") }
     assert_equal staff.id, event.actor_id
     assert_equal "seller", event.actor_role
+
+    proposal = in_shop { delivery.group_delivery_proposals.sole }
+    other_staff = create_user("other-delivery-staff")
+    other_shop = Shop.find_by!(user: @other_seller)
+    ActsAsTenant.with_tenant(other_shop) do
+      other_membership = ShopStaffMembership.create!(user: other_staff, accepted_at: Time.current)
+      other_membership.permissions.create!(permission: "deliveries", granted_by: @other_seller, granted_at: Time.current)
+    end
+    sign_in_as(other_staff)
+    assert_delivery_access_refused(delivery, proposal, order)
+
+    sign_in_as(staff)
+    staff_session = Current.session
+    Current.session = @seller.sessions.create!
+    ShopStaffWorkflow.new(actor: @seller, shop: @shop).update_permissions!(membership.id, [])
+    Current.session = staff_session
+    assert_delivery_access_refused(delivery, proposal, order)
   end
 
   test "invalid scheduling input gives an explicit error and creates no delivery" do
@@ -462,6 +479,26 @@ class GroupDeliveriesControllerTest < ActionDispatch::IntegrationTest
   end
 
   private
+    def assert_delivery_access_refused(delivery, proposal, order)
+      snapshot = in_shop { [ delivery.reload.attributes, proposal.reload.attributes, order.reload.attributes ] }
+      writes = []
+      callback = lambda do |*, payload|
+        sql = payload[:sql]
+        writes << sql if sql.match?(/\A\s*(INSERT|UPDATE|DELETE)\b/i) &&
+          !sql.match?(/\A\s*(INSERT INTO|UPDATE|DELETE FROM)\s+"sessions"/i)
+      end
+      assert_no_enqueued_jobs do
+        ActiveSupport::Notifications.subscribed(callback, "sql.active_record") do
+          get group_delivery_path(delivery)
+          assert_response :not_found
+          delete group_delivery_proposal_path(delivery, proposal)
+          assert_response :not_found
+        end
+      end
+      assert_empty writes
+      assert_equal snapshot, in_shop { [ delivery.reload.attributes, proposal.reload.attributes, order.reload.attributes ] }
+    end
+
     def create_user(name, seller: false)
       User.create!(email_address: "group-delivery-#{name}@example.com", password: "password",
         email_verified_at: Time.current, seller: seller)

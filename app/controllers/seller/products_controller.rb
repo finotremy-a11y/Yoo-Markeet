@@ -5,13 +5,14 @@ module Seller
     around_action :with_locked_seller_shop
 
     def index
-      @pagy, @products = pagy(:offset, policy_scope(Product).order(:name, :id))
+      @pagy, @products = pagy(:offset, policy_scope(Product).includes(:product_category).order(:name, :id))
     end
 
     def new
       @product = Product.new
       load_pricing_values
       authorize @product
+      load_product_categories
     end
 
     def create
@@ -20,6 +21,9 @@ module Seller
       if save_product
         redirect_to seller_products_path, notice: t("flash.products.created")
       else
+        load_product_categories
+        load_pricing_values
+        @pricing_values.merge!(pricing_params.to_h)
         render :new, status: :unprocessable_entity
       end
     end
@@ -27,6 +31,7 @@ module Seller
     def edit
       @product = policy_scope(Product).find(params[:id])
       authorize @product
+      load_product_categories
       load_moderation_events
       load_media
       load_pricing_values
@@ -40,9 +45,11 @@ module Seller
       if save_product
         redirect_to seller_products_path, notice: t("flash.products.updated")
       else
+        load_product_categories
         load_moderation_events
         load_media
         load_pricing_values
+        @pricing_values.merge!(pricing_params.to_h)
         load_inventory
         render :edit, status: :unprocessable_entity
       end
@@ -69,6 +76,13 @@ module Seller
     end
 
     private
+      def load_product_categories
+        @product_categories = policy_scope(ProductCategory).order(:name, :id).to_a
+        if @product.product_category&.archived_at?
+          @product_categories << @product.product_category
+        end
+      end
+
       # Media stay reserved to the owner until their permission is decided (bloc 13).
       def load_media
         @shop_media = Current.shop_access.owner? ? policy_scope(ShopMedia).where(product_id: @product.id).order(:id).to_a : []
@@ -102,7 +116,8 @@ module Seller
         pricing_submitted = params[:pricing].present?
         Product.transaction do
           @product.unit = UnitOfMeasure.label(@product.unit_code) if @product.new_record? && @product.unit_code.present?
-          @product.save!
+          category_id = params[:product].fetch(:product_category_id, @product.product_category_id)
+          ProductCategorySelection.save!(product: @product, actor: Current.user, category_id:)
           ProductPricing.replace_rules!(product: @product, values: pricing_params.to_h, actor: Current.user) if pricing_submitted
         end
         true
@@ -117,7 +132,7 @@ module Seller
 
 
       def product_params
-        params.require(:product).permit(:name, :description, :category, :origin, :unit_code, :minimum_quantity, :quantity_step, :available)
+        params.require(:product).permit(:name, :description, :origin, :unit_code, :minimum_quantity, :quantity_step, :available)
       end
 
       def pricing_params

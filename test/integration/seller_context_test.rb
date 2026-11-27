@@ -50,6 +50,90 @@ class SellerContextTest < ActionDispatch::IntegrationTest
     assert_not_equal 200, response.status
   end
 
+  test "all staff permissions cannot decide real group requests reserved to the owner" do
+    requests = ActsAsTenant.with_tenant(@shop) do
+      %w[Accept Refuse].map do |name|
+        GroupRequest.create!(requested_by: @staff, group_name: "Groupe #{name}",
+          representative_name: "Représentant", representative_role: "Direction")
+      end
+    end
+    consent = { designated_email: @staff.email_address, representative_name: "Responsable",
+      representative_role: "Gérant", confirmation_channel: "Courriel" }
+    original_requests = requests.map(&:attributes)
+    sign_in_as(@staff)
+
+    writes = nil
+    assert_no_difference "ActionMailer::Base.deliveries.size" do
+      writes = capture_writes do
+        get seller_group_requests_path
+        assert_response :not_found
+        post accept_seller_group_request_path(requests.first), params: { consent: }
+        assert_response :not_found
+        post refuse_seller_group_request_path(requests.last), params: { reason: "Non retenue" }
+        assert_response :not_found
+      end
+    end
+    assert_empty writes
+    assert_equal original_requests, requests.map { _1.reload.attributes }
+
+    sign_in_as(@owner)
+    assert_difference "ActionMailer::Base.deliveries.size", 1 do
+      post accept_seller_group_request_path(requests.first), params: { consent: }
+    end
+    assert_redirected_to seller_group_requests_path
+    assert_equal "accepted", requests.first.reload.status
+    assert_equal @owner.id, requests.first.decided_by_id
+    assert_not_nil requests.first.group_id
+    post refuse_seller_group_request_path(requests.last), params: { reason: "Non retenue" }
+    assert_redirected_to seller_group_requests_path
+    assert_equal "refused", requests.last.reload.status
+    assert_equal @owner.id, requests.last.decided_by_id
+  end
+
+  test "all staff permissions do not confer a group administrator role" do
+    primary = User.create!(email_address: "staff-group-primary@example.com", password: "password",
+      email_verified_at: Time.current)
+    group = ActsAsTenant.with_tenant(@shop) do
+      Group.create!(name: "Groupe réservé").tap do |record|
+        record.group_memberships.create!(user: primary, role: "primary", joined_at: Time.current)
+        record.group_memberships.create!(user: @staff, role: "member", joined_at: Time.current)
+        record.update!(status: "active")
+      end
+    end
+    sign_in_as(primary)
+    get group_dashboard_path(group)
+    assert_response :success
+
+    sign_in_as(@staff)
+    original_group = group.reload.attributes
+    writes = capture_writes do
+      get group_dashboard_path(group)
+      assert_response :not_found
+    end
+    assert_empty writes
+    assert_equal original_group, group.reload.attributes
+  end
+
+  test "all staff permissions do not confer platform administrator access" do
+    admin = User.create!(email_address: "staff-platform-admin@example.com", password: "password",
+      email_verified_at: Time.current)
+    admin.webauthn_credentials.create!(credential_id: SecureRandom.hex, public_key: "key", name: "Dashboard key")
+    MfaRecoveryCode.generate_for!(user: admin)
+    PlatformAdminPromotion.call(user: admin)
+    sign_in_as(admin)
+    Current.session.update!(mfa_verified_at: Time.current)
+    get admin_dashboard_path
+    assert_response :success
+
+    sign_in_as(@staff)
+    Current.session.update!(mfa_verified_at: Time.current)
+    writes = capture_writes do
+      get admin_dashboard_path
+      assert_response :forbidden
+    end
+    assert_empty writes
+  end
+
   test "revocation applies to the next request" do
     sign_in_as(@staff)
     get "/carts"

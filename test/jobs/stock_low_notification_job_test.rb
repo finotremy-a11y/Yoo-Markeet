@@ -105,6 +105,29 @@ class StockLowNotificationJobTest < ActiveJob::TestCase
     assert events.all? { _1.reload.email_status == "sent" }
   end
 
+  test "an out of stock alert reaches only the owner and active stock collaborators" do
+    stock = member(@shop, "zero-stock@example.com", %w[stock])
+    member(@shop, "zero-catalog@example.com", %w[catalog])
+    revoked = member(@shop, "zero-revoked@example.com", %w[stock])
+    ActsAsTenant.with_tenant(@shop) { revoked.update!(status: "revoked", revoked_at: Time.current, revoked_by: @seller) }
+    member(other_shop, "zero-elsewhere@example.com", %w[stock])
+    ActsAsTenant.with_tenant(@shop) do
+      @inventory.update!(on_hand_quantity: 5)
+      @inventory.update!(on_hand_quantity: 0)
+    end
+    events = ServiceNotificationEvent.where(product_inventory: @inventory, kind: "stock_low").order(:id).to_a
+    assert_equal [ @seller.id, stock.user_id ].sort, events.map(&:user_id).sort
+
+    assert_emails 2 do
+      events.each { StockLowNotificationJob.perform_now(@shop.id, @inventory.id, _1.id) }
+    end
+    mails = ActionMailer::Base.deliveries.last(2)
+    assert_equal [ [ @seller.email_address ], [ stock.user.email_address ] ].sort, mails.map(&:to).sort
+    mails.each { assert_includes _1.body.encoded, "0 kg" }
+    assert events.all? { _1.reload.email_status == "sent" }
+    assert_no_emails { events.each { StockLowNotificationJob.perform_now(@shop.id, @inventory.id, _1.id) } }
+  end
+
   test "an alert already scheduled is suppressed when the stock right was withdrawn before sending" do
     withdrawn = member(@shop, "withdrawn@example.com", %w[stock catalog])
     revoked = member(@shop, "revoked@example.com", %w[stock])

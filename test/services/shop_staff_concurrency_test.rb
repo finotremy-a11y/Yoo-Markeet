@@ -75,6 +75,69 @@ class ShopStaffConcurrencyTest < ActiveSupport::TestCase
     assert_nil ShopAccess.for(user: @manager, shop: @shop)
   end
 
+  test "a rights change waiting on the shop lock is denied after the manager is revoked" do
+    manager = add_member(@manager, %w[staff catalog])
+    target = add_member(@staff, [])
+    manager_session = @manager.sessions.create!
+    owner_session = @owner.sessions.create!
+
+    Current.session = manager_session
+    ShopStaffWorkflow.new(actor: @manager, shop: @shop).update_permissions!(target.id, %w[catalog])
+    ActsAsTenant.with_tenant(@shop) { assert_equal %w[catalog], target.reload.permission_keys }
+    ShopStaffWorkflow.new(actor: @manager, shop: @shop).update_permissions!(target.id, [])
+
+    worker = nil
+    backend_pid = Queue.new
+    expected_target = expected_events = nil
+    ActsAsTenant.with_tenant(@shop) do
+      ActiveRecord::Base.transaction do
+        User.lock("FOR NO KEY UPDATE").find(@owner.id)
+        @shop.lock!
+        owner_pid = ActiveRecord::Base.connection.select_value("SELECT pg_backend_pid()")
+        Current.session = owner_session
+        ShopStaffWorkflow.new(actor: @owner, shop: @shop).revoke!(manager.id)
+        expected_target = target.reload.attributes
+        expected_events = ShopStaffEvent.order(:id).map(&:attributes)
+
+        worker = Thread.new do
+          ActiveRecord::Base.connection_pool.with_connection do |connection|
+            Current.session = Session.find(manager_session.id)
+            actor = User.find(@manager.id)
+            shop = Shop.find(@shop.id)
+            backend_pid << connection.select_value("SELECT pg_backend_pid()")
+            begin
+              ShopStaffWorkflow.new(actor:, shop:).update_permissions!(target.id, %w[catalog])
+              :changed
+            rescue Pundit::NotAuthorizedError
+              :denied
+            end
+          ensure
+            Current.reset
+          end
+        end
+        pid = Timeout.timeout(10) { backend_pid.pop }
+        sql = ActiveRecord::Base.sanitize_sql_array([ "SELECT ? = ANY(pg_blocking_pids(?))", owner_pid, pid ])
+        Timeout.timeout(10) do
+          ActiveRecord::Base.uncached do
+            sleep 0.02 until ActiveRecord::Base.connection.select_value(sql)
+          end
+        end
+      end
+    end
+
+    assert_equal :denied, Timeout.timeout(30) { worker.value }
+    ActsAsTenant.with_tenant(@shop) do
+      assert_equal "revoked", manager.reload.status
+      assert_empty manager.permission_keys
+      assert_equal expected_target, target.reload.attributes
+      assert_empty target.permission_keys
+      assert_equal expected_events, ShopStaffEvent.order(:id).map(&:attributes)
+    end
+  ensure
+    worker&.join(30)
+    Current.reset
+  end
+
   private
     def invite(actor, email, permissions)
       Current.session = actor.sessions.create!

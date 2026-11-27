@@ -6,8 +6,16 @@
       <%= form.search_field :q, value: @query, maxlength: 200, class: "w-full min-w-0 rounded-xl border p-3" %>
     </div>
     <div class="min-w-0">
-      <%= form.label :category, t("products.category"), class: "block font-medium" %>
-      <%= form.text_field :category, value: @category, maxlength: 200, class: "w-full min-w-0 rounded-xl border p-3" %>
+      <% if @category.present? %>
+        <p><%= t("catalog.legacy_category_filter", name: @category) %></p>
+        <%= form.hidden_field :category, value: @category %>
+        <%= link_to t("catalog.change_category"), catalog_categories_path, class: "underline" %>
+        <%= link_to t("catalog.clear_category"), catalog_products_path(q: @query), class: "underline" %>
+      <% else %>
+        <%= form.label :category_id, t("products.category"), class: "block font-medium" %>
+        <%= form.select :category_id, options_from_collection_for_select(@product_categories, :id, :name, @category_id),
+          { include_blank: t("catalog.all_categories") }, class: "w-full min-w-0 rounded-xl border p-3" %>
+      <% end %>
     </div>
     <%= form.submit t("catalog.search_submit"), class: "min-h-11 rounded-full bg-emerald-900 px-5 py-2 font-semibold text-white" %>
   <% end %>
@@ -16,9 +24,10 @@
       <article class="rounded-2xl bg-white p-5 shadow-sm">
         <h2 class="font-serif text-xl"><%= link_to product.name, catalog_product_path(product), class: "underline" %></h2>
         <p><%= product.shop.name %> · <%= product.shop.city %></p>
-        <p><%= product.category %></p>
+        <p><%= product.product_category&.name || product.category %></p>
       </article>
     <% end %>
   </div>
+  <% if @products.empty? %><p role="status"><%= t("catalog.no_products") %></p><% end %>
   <% if @pagy.pages > 1 %><nav aria-label="<%= t("pagination.label") %>"><%== @pagy.series_nav %></nav><% end %>
 </section>

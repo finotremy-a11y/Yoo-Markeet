@@ -97,6 +97,75 @@ class BlockSixTest < ActiveSupport::TestCase
     end
   end
 
+  test "CSV categories are optional exact global active names and imports create new private products" do
+    category = ProductCategory.create!(name: "Légumes")
+    csv = <<~CSV
+      name,unit,base_price,category,minimum_quantity,quantity_step
+      Lentilles,kg,2.50,  Légumes,1,1
+      Sans catégorie,kg,1.00,,1,1
+    CSV
+    ActsAsTenant.with_tenant(@shop) do
+      result = ProductCsvImporter.call(file: StringIO.new(csv), shop: @shop, actor: @seller)
+      assert_equal 2, result.created_count
+      products = Product.where(name: "Lentilles").order(:id).to_a
+      assert_equal 2, products.size
+      assert_nil products.first.product_category_id
+      assert_equal category.id, products.last.product_category_id
+      assert_nil products.last.category
+      assert_not products.last.published?
+      assert_nil Product.find_by!(name: "Sans catégorie").product_category_id
+      assert_equal 250, products.last.price_rules.active.sole.price_cents
+    end
+  end
+
+  test "unknown archived and nonexact CSV categories roll back products and prices for the entire lot" do
+    category = ProductCategory.create!(name: "Fruits")
+    ProductCategory.create!(name: "Ancienne", archived_at: Time.current)
+    [ "Inconnue", "Ancienne", "fruits", "Fruit", "Fruits en trop" ].each do |invalid_name|
+      csv = "name,unit,base_price,category,minimum_quantity,quantity_step\nCréation annulée,kg,2.50,Fruits,1,1\nRefusé,kg,1.00,#{invalid_name},1,1\n"
+      ActsAsTenant.with_tenant(@shop) do
+        assert_no_difference [ "Product.count", "ProductPriceRule.count", "ProductCategory.count" ] do
+          error = assert_raises(ProductCsvImporter::Invalid) do
+            ProductCsvImporter.call(file: StringIO.new(csv), shop: @shop, actor: @seller)
+          end
+          assert_match(/row 3/, error.message)
+        end
+        assert_not Product.exists?(name: "Création annulée")
+        assert category.reload.archived_at.nil?
+      end
+    end
+  end
+
+  test "CSV import refuses a different tenant or selected shop and a revoked session without writes" do
+    other_owner = users(:two)
+    application = SellerApplication.create!(user: other_owner, status: "accepted")
+    other_owner.update!(seller: true)
+    other_shop = Shop.create!(user: other_owner, seller_application: application, name: "Autre ferme")
+    csv = "name,unit,base_price,minimum_quantity,quantity_step\nInterdit,kg,2.50,1,1\n"
+    ActsAsTenant.with_tenant(other_shop) do
+      assert_no_difference "Product.count" do
+        assert_raises(Pundit::NotAuthorizedError) do
+          ProductCsvImporter.call(file: StringIO.new(csv), shop: @shop, actor: @seller)
+        end
+      end
+    end
+    ActsAsTenant.with_tenant(@shop) do
+      Current.session.update!(selected_shop_id: other_shop.id, shop_context_version: 2)
+      assert_no_difference [ "Product.count", "ProductPriceRule.count" ] do
+        assert_raises(Pundit::NotAuthorizedError) do
+          ProductCsvImporter.call(file: StringIO.new(csv), shop: @shop, actor: @seller)
+        end
+      end
+      Current.session.update!(selected_shop_id: @shop.id)
+      Current.session.destroy!
+      assert_no_difference [ "Product.count", "ProductPriceRule.count" ] do
+        assert_raises(Pundit::NotAuthorizedError) do
+          ProductCsvImporter.call(file: StringIO.new(csv), shop: @shop, actor: @seller)
+        end
+      end
+    end
+  end
+
   test "price selection follows combined, customer, quantity, then base priority without combining" do
     ActsAsTenant.with_tenant(@shop) do
       ProductPricing.replace_rules!(

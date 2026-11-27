@@ -5,7 +5,10 @@ module Catalog
 
     def index
       categories = policy_scope(Product, policy_scope_class: PublicProductPolicy::Scope)
-        .where.not(category: [ nil, "" ]).select(:category).distinct.order(:category)
+        .left_joins(:product_category)
+        .where("products.product_category_id IS NOT NULL OR (products.category IS NOT NULL AND products.category <> '')")
+        .select("products.product_category_id, COALESCE(product_categories.name, products.category) AS category")
+        .distinct.order(Arel.sql("category ASC, products.product_category_id ASC"))
       @pagy, @categories = pagy(:offset, categories)
     end
 

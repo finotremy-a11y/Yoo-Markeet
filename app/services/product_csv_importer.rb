@@ -44,10 +44,25 @@ class ProductCsvImporter
     raise Invalid, "CSV row count is invalid" if rows.empty? || rows.length > MAX_ROWS
 
     unresolved_count = 0
-    Product.transaction do
+    Product.transaction(requires_new: true) do
+      @actor.lock!("FOR NO KEY UPDATE")
+      session = Session.lock.find_by(id: Current.session.id, user_id: @actor.id)
+      raise Pundit::NotAuthorizedError unless @actor.active? && session&.resume!
+
+      ShopSelection.verify_locked_context!(session)
+      Current.session = session
+      @shop.lock!
+      raise Pundit::NotAuthorizedError unless ProductPolicy.new(@actor, Product.new(shop: @shop)).create?
+
+      names = rows.filter_map { |row| row["category"]&.strip.presence }.uniq
+      categories = ProductCategory.active.where(name: names).order(:id).lock.index_by(&:name)
       rows.each_with_index do |row, index|
         begin
-          product = create_product!(row)
+          name = row["category"]&.strip.presence
+          category = categories[name] if name
+          raise ArgumentError, "Unknown or archived category" if name && !category
+
+          product = create_product!(row, category:)
           unresolved_count += 1 if product.unit_code.blank?
         rescue ActiveRecord::RecordInvalid, ArgumentError
           raise Invalid, "CSV row #{index + 2} is invalid"
@@ -61,7 +76,7 @@ class ProductCsvImporter
   end
 
   private
-    def create_product!(row)
+    def create_product!(row, category:)
       legacy_unit = row["unit"].to_s.strip
       explicit_code = row["unit_code"].to_s.strip.presence
       normalized_legacy = UnitOfMeasure.normalize_legacy(legacy_unit)
@@ -74,7 +89,7 @@ class ProductCsvImporter
       unit_code = explicit_code || normalized_legacy
       attributes = {
         shop: @shop, name: row["name"], description: row["description"],
-        category: row["category"], origin: row["origin"], unit: legacy_unit.presence,
+        product_category: category, origin: row["origin"], unit: legacy_unit.presence,
         unit_code: unit_code, published: false
       }
       if unit_code.present?

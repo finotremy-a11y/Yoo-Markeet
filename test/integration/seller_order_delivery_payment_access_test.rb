@@ -221,7 +221,108 @@ class SellerOrderDeliveryPaymentAccessTest < ActionDispatch::IntegrationTest
     assert_equal own_shop.id, Shop.find_by!(user_id: @staff.id).id
   end
 
+  test "orders staff can prepare and resolve cancellations while unrelated staff cannot" do
+    add_staff(@staff, %w[orders])
+    unrelated = verified_user("order-access-unrelated@example.com")
+    add_staff(unrelated, %w[catalog])
+    fulfillment_at = Time.iso8601(@order.summary.fetch("slot").fetch("starts_at")).in_time_zone("Paris")
+      .strftime("%Y-%m-%dT%H:%M:%S.%6N")
+
+    accept = { action: "accept", idempotency_key: "orders-accept", fulfillment_at: }
+    assert_order_action_denied(unrelated, @order, accept)
+    sign_in_as(@staff)
+    post seller_order_events_path(@order), params: { order_event: accept }
+    assert_redirected_to seller_order_path(@order)
+    assert_equal "accepted", @order.reload.status
+
+    sign_in_as(@buyer)
+    post order_cancellation_request_path(@order), params: { idempotency_key: "cancel-first" }
+    assert_redirected_to order_path(@order)
+    cancellation = ActsAsTenant.with_tenant(@shop) { @order.order_cancellation_requests.sole }
+    deny = { action: "deny_cancellation", idempotency_key: "orders-deny", cancellation_request_id: cancellation.id,
+      reason: "Commande déjà préparée" }
+    assert_order_action_denied(unrelated, @order, deny)
+    sign_in_as(@staff)
+    post seller_order_events_path(@order), params: { order_event: deny }
+    assert_redirected_to seller_order_path(@order)
+    assert_equal "denied", cancellation.reload.status
+
+    sign_in_as(@buyer)
+    post order_cancellation_request_path(@order), params: { idempotency_key: "cancel-second" }
+    assert_redirected_to order_path(@order)
+    cancellation = ActsAsTenant.with_tenant(@shop) { @order.order_cancellation_requests.order(:id).last }
+
+    %w[prepare mark_ready].each do |action|
+      values = { action:, idempotency_key: "orders-#{action}" }
+      assert_order_action_denied(unrelated, @order, values)
+      sign_in_as(@staff)
+      post seller_order_events_path(@order), params: { order_event: values }
+      assert_redirected_to seller_order_path(@order)
+      assert_equal action == "prepare" ? "preparing" : "ready", @order.reload.status
+    end
+    cancel = { action: "accept_cancellation", idempotency_key: "orders-cancel", cancellation_request_id: cancellation.id }
+    assert_order_action_denied(unrelated, @order, cancel)
+    sign_in_as(@staff)
+    post seller_order_events_path(@order), params: { order_event: cancel }
+    assert_redirected_to seller_order_path(@order)
+    assert_equal "accepted", cancellation.reload.status
+    assert_equal "cancelled", @order.reload.status
+    ActsAsTenant.with_tenant(@shop) do
+      events = @order.order_events.where(action: %w[accept deny_cancellation prepare mark_ready accept_cancellation]).order(:id)
+      assert_equal %w[accept deny_cancellation prepare mark_ready accept_cancellation], events.pluck(:action)
+      assert_equal [ @staff.id ], events.reorder(nil).distinct.pluck(:actor_id)
+    end
+  end
+
+  test "orders staff can propose prices and refuse while unrelated staff cannot" do
+    buyer = verified_user("order-access-refusal-buyer@example.com")
+    refusal_order = submit_order(@shop, buyer, @product, @pickup_slot)
+    add_staff(@staff, %w[orders])
+    unrelated = verified_user("order-access-unrelated@example.com")
+    add_staff(unrelated, %w[catalog])
+    item = ActsAsTenant.with_tenant(@shop) { @order.order_items.sole }
+    proposal = { action: "propose_price_change", idempotency_key: "orders-proposal",
+      order_item_id: item.id, new_unit_price: "3,01" }
+    assert_order_action_denied(unrelated, @order, proposal)
+    sign_in_as(@staff)
+    post seller_order_events_path(@order), params: { order_event: proposal }
+    assert_redirected_to seller_order_path(@order)
+    ActsAsTenant.with_tenant(@shop) do
+      assert_equal "pending", @order.order_price_proposals.sole.status
+      assert_equal @staff.id, @order.order_events.find_by!(action: "propose_price_change").actor_id
+    end
+
+    refusal = { action: "refuse", idempotency_key: "orders-refuse", reason_code: "unavailable" }
+    assert_order_action_denied(unrelated, refusal_order, refusal)
+    sign_in_as(@staff)
+    post seller_order_events_path(refusal_order), params: { order_event: refusal }
+    assert_redirected_to seller_order_path(refusal_order)
+    assert_equal "refused", refusal_order.reload.status
+    ActsAsTenant.with_tenant(@shop) do
+      assert_equal @staff.id, refusal_order.order_events.find_by!(action: "refuse").actor_id
+    end
+  end
+
   private
+    def assert_order_action_denied(user, order, values)
+      sign_in_as(user)
+      original_order = order.reload.attributes
+      writes = []
+      callback = lambda do |*, payload|
+        sql = payload[:sql]
+        writes << sql if sql.match?(/\A\s*(INSERT|UPDATE|DELETE)\b/i) &&
+          !sql.match?(/\A\s*(INSERT INTO|UPDATE|DELETE FROM)\s+"sessions"/i)
+      end
+      assert_no_enqueued_jobs do
+        ActiveSupport::Notifications.subscribed(callback, "sql.active_record") do
+          post seller_order_events_path(order), params: { order_event: values }
+          assert_response :not_found, values[:action]
+        end
+      end
+      assert_empty writes, values[:action]
+      assert_equal original_order, order.reload.attributes
+    end
+
     def create_shop(user, name)
       application = SellerApplication.create!(user:, status: "accepted")
       user.update!(seller: true)
