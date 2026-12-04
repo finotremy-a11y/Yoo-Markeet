@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_11_26_161000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_04_160000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
 
@@ -1066,6 +1066,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_26_161000) do
     t.index ["id", "shop_id", "group_delivery_id"], name: "orders_group_delivery_identity", unique: true
     t.index ["id", "shop_id"], name: "index_orders_on_id_and_shop_id", unique: true
     t.index ["professional_customer_id"], name: "index_orders_on_professional_customer_id"
+    t.index ["shop_id", "created_at", "id"], name: "index_orders_on_shop_and_created_at"
     t.index ["shop_id", "fulfillment_slot_id", "status"], name: "index_orders_on_slot_status"
     t.index ["shop_id", "user_id", "submission_key"], name: "index_orders_on_submission", unique: true
     t.index ["shop_id"], name: "index_orders_on_shop_id"
@@ -1119,6 +1120,26 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_26_161000) do
     t.index ["subject_type", "subject_id", "created_at"], name: "index_platform_admin_access_logs_on_subject"
   end
 
+  create_table "private_export_cleanup_states", force: :cascade do |t|
+    t.string "domain", null: false
+    t.datetime "monitoring_started_at", null: false
+    t.datetime "last_started_at"
+    t.datetime "last_finished_at"
+    t.datetime "last_success_at"
+    t.bigint "cursor_id", default: 0, null: false
+    t.integer "deleted_count", default: 0, null: false
+    t.integer "failed_count", default: 0, null: false
+    t.bigint "retry_runs", default: 0, null: false
+    t.bigint "duration_ms", default: 0, null: false
+    t.bigint "pending_count", default: 0, null: false
+    t.datetime "oldest_due_at"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["domain"], name: "index_private_export_cleanup_states_on_domain", unique: true
+    t.check_constraint "cursor_id >= 0 AND deleted_count >= 0 AND failed_count >= 0 AND retry_runs >= 0 AND duration_ms >= 0 AND pending_count >= 0", name: "private_export_cleanup_states_counts_check"
+    t.check_constraint "domain::text = ANY (ARRAY['orders'::character varying, 'professional_customers'::character varying]::text[])", name: "private_export_cleanup_states_domain_check"
+  end
+
   create_table "product_categories", force: :cascade do |t|
     t.string "name", limit: 200, null: false
     t.datetime "archived_at"
@@ -1127,6 +1148,50 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_26_161000) do
     t.index "lower((name)::text)", name: "index_product_categories_on_lower_name", unique: true
     t.index ["archived_at"], name: "index_product_categories_on_archived_at"
     t.check_constraint "name::text = btrim(name::text) AND char_length(name::text) >= 1 AND char_length(name::text) <= 200", name: "product_categories_name_check"
+  end
+
+  create_table "product_category_events", force: :cascade do |t|
+    t.bigint "product_category_id", null: false
+    t.bigint "actor_id", null: false
+    t.string "action", null: false
+    t.string "reason", limit: 500, null: false
+    t.string "previous_name", limit: 200
+    t.string "new_name", limit: 200
+    t.datetime "created_at", null: false
+    t.index ["actor_id"], name: "index_product_category_events_on_actor_id"
+    t.index ["created_at", "id"], name: "index_category_events_on_time"
+    t.index ["product_category_id", "created_at", "id"], name: "index_category_events_on_category_and_time"
+    t.index ["product_category_id"], name: "index_product_category_events_on_product_category_id"
+    t.check_constraint "action::text = 'created'::text AND previous_name IS NULL AND new_name IS NOT NULL AND char_length(btrim(new_name::text)) > 0 OR action::text = 'renamed'::text AND previous_name IS NOT NULL AND char_length(btrim(previous_name::text)) > 0 AND new_name IS NOT NULL AND char_length(btrim(new_name::text)) > 0 AND previous_name::text <> new_name::text OR action::text = 'archived'::text AND previous_name IS NOT NULL AND char_length(btrim(previous_name::text)) > 0 AND new_name IS NULL", name: "category_events_action_values"
+    t.check_constraint "char_length(btrim(reason::text)) > 0", name: "category_events_reason_present"
+  end
+
+  create_table "product_code_corrections", force: :cascade do |t|
+    t.bigint "shop_id", null: false
+    t.bigint "product_id", null: false
+    t.bigint "actor_id", null: false
+    t.string "previous_code", limit: 100, null: false, collation: "C"
+    t.string "new_code", limit: 100, null: false, collation: "C"
+    t.string "reason", limit: 500, null: false
+    t.uuid "request_reference", null: false
+    t.datetime "created_at", null: false
+    t.index ["actor_id", "created_at"], name: "index_code_corrections_on_actor_time"
+    t.index ["product_id", "created_at", "id"], name: "index_code_corrections_on_product_time"
+    t.index ["request_reference"], name: "index_product_code_corrections_on_request_reference", unique: true
+    t.index ["shop_id", "created_at", "id"], name: "index_code_corrections_on_shop_time"
+    t.check_constraint "previous_code::text <> new_code::text", name: "product_code_corrections_distinct_codes"
+    t.check_constraint "reason::text = btrim(reason::text, ' \t\n\r\f\v'::text) AND char_length(reason::text) >= 10 AND char_length(reason::text) <= 500", name: "product_code_corrections_reason_check"
+  end
+
+  create_table "product_code_reservations", force: :cascade do |t|
+    t.bigint "shop_id", null: false
+    t.bigint "product_id", null: false
+    t.string "code", limit: 100, null: false, collation: "C"
+    t.datetime "created_at", null: false
+    t.index ["product_id"], name: "index_product_code_reservations_on_product_id"
+    t.index ["shop_id", "code"], name: "index_code_reservations_on_shop_and_code", unique: true
+    t.index ["shop_id", "product_id", "code"], name: "index_code_reservations_on_shop_product_code", unique: true
+    t.check_constraint "code::text ~ '^[A-Za-z0-9]'::text AND code::text !~ '[^A-Za-z0-9._/-]'::text", name: "product_code_reservations_format_check"
   end
 
   create_table "product_favorites", force: :cascade do |t|
@@ -1139,6 +1204,32 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_26_161000) do
     t.index ["shop_id"], name: "index_product_favorites_on_shop_id"
     t.index ["user_id", "product_id"], name: "index_product_favorites_on_user_id_and_product_id", unique: true
     t.index ["user_id"], name: "index_product_favorites_on_user_id"
+  end
+
+  create_table "product_import_previews", force: :cascade do |t|
+    t.bigint "shop_id", null: false
+    t.bigint "user_id", null: false
+    t.bigint "session_id", null: false
+    t.string "token_digest", null: false
+    t.string "state", default: "pending", null: false
+    t.text "payload"
+    t.integer "visited_pages", default: 0, null: false
+    t.integer "page_count", null: false
+    t.datetime "expires_at", null: false
+    t.datetime "receipt_expires_at"
+    t.integer "created_count"
+    t.integer "updated_count"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["expires_at"], name: "index_product_import_previews_pending_expiration", where: "((state)::text = 'pending'::text)"
+    t.index ["receipt_expires_at"], name: "index_product_import_previews_receipt_expiration", where: "((state)::text = 'confirmed'::text)"
+    t.index ["session_id"], name: "index_product_import_previews_on_session_id"
+    t.index ["shop_id"], name: "index_product_import_previews_on_shop_id"
+    t.index ["token_digest"], name: "index_product_import_previews_on_token_digest", unique: true
+    t.index ["user_id"], name: "index_product_import_previews_on_user_id"
+    t.check_constraint "char_length(btrim(token_digest::text)) > 0", name: "product_import_previews_token_present"
+    t.check_constraint "state::text = 'pending'::text AND payload IS NOT NULL AND receipt_expires_at IS NULL AND created_count IS NULL AND updated_count IS NULL OR state::text = 'confirmed'::text AND payload IS NULL AND receipt_expires_at IS NOT NULL AND created_count IS NOT NULL AND created_count >= 0 AND updated_count IS NOT NULL AND updated_count >= 0", name: "product_import_previews_state_consistent"
+    t.check_constraint "visited_pages >= 0 AND page_count > 0", name: "product_import_previews_pages_valid"
   end
 
   create_table "product_inventories", force: :cascade do |t|
@@ -1316,11 +1407,14 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_26_161000) do
     t.decimal "minimum_quantity", precision: 12, scale: 3
     t.decimal "quantity_step", precision: 12, scale: 3
     t.bigint "product_category_id"
+    t.string "code", limit: 100, collation: "C"
     t.index ["id", "shop_id"], name: "index_products_on_id_and_shop_id", unique: true
     t.index ["product_category_id"], name: "index_products_on_product_category_id"
+    t.index ["shop_id", "code"], name: "index_products_on_shop_id_and_code", unique: true, where: "(code IS NOT NULL)"
     t.index ["shop_id", "published"], name: "index_products_on_shop_id_and_published"
     t.index ["shop_id"], name: "index_products_on_shop_id"
     t.check_constraint "(minimum_quantity IS NULL OR minimum_quantity > 0::numeric) AND (quantity_step IS NULL OR quantity_step > 0::numeric)", name: "products_quantity_rules_positive"
+    t.check_constraint "code IS NULL OR code::text ~ '^[A-Za-z0-9]'::text AND code::text !~ '[^A-Za-z0-9._/-]'::text", name: "products_code_format_check"
     t.check_constraint "moderation_status::text = ANY (ARRAY['none'::character varying, 'correction_requested'::character varying, 'suspended'::character varying]::text[])", name: "products_moderation_status_check"
     t.check_constraint "unit_code IS NULL AND minimum_quantity IS NULL AND quantity_step IS NULL OR unit_code IS NOT NULL AND minimum_quantity > 0::numeric AND quantity_step > 0::numeric AND ((unit_code::text = ANY (ARRAY['piece'::character varying, 'bunch'::character varying, 'basket'::character varying, 'bottle'::character varying, 'jar'::character varying, 'bag'::character varying, 'box'::character varying, 'dozen'::character varying]::text[])) AND minimum_quantity = trunc(minimum_quantity) AND quantity_step = trunc(quantity_step) OR (unit_code::text = ANY (ARRAY['kg'::character varying, 'g'::character varying, 'L'::character varying, 'mL'::character varying]::text[])))", name: "products_quantity_configuration_consistency"
     t.check_constraint "unit_code IS NULL OR (unit_code::text = ANY (ARRAY['piece'::character varying, 'bunch'::character varying, 'basket'::character varying, 'bottle'::character varying, 'jar'::character varying, 'bag'::character varying, 'box'::character varying, 'dozen'::character varying, 'kg'::character varying, 'g'::character varying, 'L'::character varying, 'mL'::character varying]::text[]))", name: "products_unit_code_check"
@@ -1533,6 +1627,108 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_26_161000) do
     t.index ["activity_id"], name: "index_seller_document_requirements_on_activity_id"
     t.index ["legal_form_id", "activity_id", "active"], name: "index_seller_document_requirements_on_scope_and_status"
     t.index ["legal_form_id"], name: "index_seller_document_requirements_on_legal_form_id"
+  end
+
+  create_table "seller_indicator_export_events", force: :cascade do |t|
+    t.bigint "shop_id", null: false
+    t.bigint "actor_id", null: false
+    t.string "kind", null: false
+    t.datetime "created_at", null: false
+    t.index ["actor_id"], name: "index_seller_indicator_export_events_on_actor_id"
+    t.index ["shop_id", "created_at", "id"], name: "index_seller_indicator_export_events_for_history"
+    t.index ["shop_id"], name: "index_seller_indicator_export_events_on_shop_id"
+    t.check_constraint "kind::text = 'indicators_csv_pdf'::text", name: "seller_indicator_export_events_kind_check"
+  end
+
+  create_table "seller_order_export_events", force: :cascade do |t|
+    t.bigint "shop_id", null: false
+    t.bigint "actor_id", null: false
+    t.string "kind", null: false
+    t.datetime "created_at", null: false
+    t.index ["actor_id"], name: "index_seller_order_export_events_on_actor_id"
+    t.index ["shop_id", "created_at", "id"], name: "index_seller_order_export_events_for_history"
+    t.index ["shop_id"], name: "index_seller_order_export_events_on_shop_id"
+    t.check_constraint "kind::text = ANY (ARRAY['orders_csv'::character varying, 'orders_pdf'::character varying]::text[])", name: "seller_order_export_events_kind_check"
+  end
+
+  create_table "seller_order_export_items", force: :cascade do |t|
+    t.bigint "shop_id", null: false
+    t.bigint "seller_order_export_id", null: false
+    t.bigint "order_id", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["order_id"], name: "index_seller_order_export_items_on_order_id"
+    t.index ["seller_order_export_id", "order_id"], name: "index_seller_order_export_items_on_export_and_order", unique: true
+    t.index ["shop_id"], name: "index_seller_order_export_items_on_shop_id"
+  end
+
+  create_table "seller_order_exports", force: :cascade do |t|
+    t.bigint "shop_id", null: false
+    t.bigint "user_id", null: false
+    t.bigint "session_id"
+    t.bigint "shop_context_version", null: false
+    t.bigint "membership_id"
+    t.bigint "orders_permission_id"
+    t.bigint "exports_permission_id"
+    t.integer "source_count", null: false
+    t.datetime "expires_at", null: false
+    t.datetime "invalidated_at"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.datetime "ready_at"
+    t.index ["expires_at"], name: "index_seller_order_exports_on_expires_at"
+    t.index ["id", "shop_id"], name: "index_seller_order_exports_on_id_and_shop_id", unique: true
+    t.index ["invalidated_at"], name: "index_seller_order_exports_on_invalidated_at", where: "(invalidated_at IS NOT NULL)"
+    t.index ["session_id"], name: "index_seller_order_exports_on_session_id"
+    t.index ["shop_id"], name: "index_seller_order_exports_on_shop_id"
+    t.index ["user_id"], name: "index_seller_order_exports_on_user_id"
+    t.check_constraint "shop_context_version >= 0 AND source_count >= 0", name: "seller_order_exports_counts_check"
+  end
+
+  create_table "seller_professional_customer_export_events", force: :cascade do |t|
+    t.bigint "shop_id", null: false
+    t.bigint "actor_id", null: false
+    t.string "kind", null: false
+    t.datetime "created_at", null: false
+    t.index ["actor_id"], name: "index_seller_professional_customer_export_events_on_actor_id"
+    t.index ["shop_id", "created_at", "id"], name: "index_seller_pro_customer_export_events_history"
+    t.index ["shop_id"], name: "index_seller_professional_customer_export_events_on_shop_id"
+    t.check_constraint "kind::text = ANY (ARRAY['professional_customers_csv'::character varying, 'professional_customers_pdf'::character varying]::text[])", name: "seller_pro_customer_export_events_kind_check"
+  end
+
+  create_table "seller_professional_customer_export_items", force: :cascade do |t|
+    t.bigint "shop_id", null: false
+    t.bigint "seller_professional_customer_export_id", null: false
+    t.bigint "professional_customer_id", null: false
+    t.datetime "source_updated_at", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["professional_customer_id"], name: "index_seller_pro_customer_export_items_customer"
+    t.index ["seller_professional_customer_export_id", "professional_customer_id"], name: "index_seller_pro_customer_export_items_identity", unique: true
+    t.index ["shop_id"], name: "index_seller_professional_customer_export_items_on_shop_id"
+  end
+
+  create_table "seller_professional_customer_exports", force: :cascade do |t|
+    t.bigint "shop_id", null: false
+    t.bigint "user_id", null: false
+    t.bigint "session_id"
+    t.bigint "shop_context_version", null: false
+    t.bigint "membership_id"
+    t.bigint "professional_customers_permission_id"
+    t.bigint "exports_permission_id"
+    t.integer "source_count", null: false
+    t.datetime "expires_at", null: false
+    t.datetime "invalidated_at"
+    t.datetime "ready_at"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["expires_at"], name: "index_seller_pro_customer_exports_expiry"
+    t.index ["id", "shop_id"], name: "index_seller_pro_customer_exports_identity", unique: true
+    t.index ["invalidated_at"], name: "index_seller_pro_customer_exports_invalidated", where: "(invalidated_at IS NOT NULL)"
+    t.index ["session_id"], name: "index_seller_professional_customer_exports_on_session_id"
+    t.index ["shop_id"], name: "index_seller_professional_customer_exports_on_shop_id"
+    t.index ["user_id"], name: "index_seller_professional_customer_exports_on_user_id"
+    t.check_constraint "shop_context_version >= 0 AND source_count >= 0", name: "seller_pro_customer_exports_counts_check"
   end
 
   create_table "service_notification_events", force: :cascade do |t|
@@ -2206,9 +2402,21 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_26_161000) do
   add_foreign_key "personal_notifications", "service_notification_events", on_delete: :cascade
   add_foreign_key "personal_notifications", "users", on_delete: :cascade
   add_foreign_key "platform_admin_access_logs", "users", column: "actor_id"
+  add_foreign_key "product_category_events", "product_categories", on_delete: :restrict
+  add_foreign_key "product_category_events", "users", column: "actor_id", on_delete: :restrict
+  add_foreign_key "product_code_corrections", "product_code_reservations", column: ["shop_id", "product_id", "new_code"], primary_key: ["shop_id", "product_id", "code"], name: "fk_code_corrections_new_reservation", on_delete: :restrict
+  add_foreign_key "product_code_corrections", "product_code_reservations", column: ["shop_id", "product_id", "previous_code"], primary_key: ["shop_id", "product_id", "code"], name: "fk_code_corrections_previous_reservation", on_delete: :restrict
+  add_foreign_key "product_code_corrections", "products", column: ["product_id", "shop_id"], primary_key: ["id", "shop_id"], name: "fk_code_corrections_product_shop", on_delete: :restrict
+  add_foreign_key "product_code_corrections", "shops", on_delete: :restrict
+  add_foreign_key "product_code_corrections", "users", column: "actor_id", on_delete: :restrict
+  add_foreign_key "product_code_reservations", "products", column: ["product_id", "shop_id"], primary_key: ["id", "shop_id"], name: "fk_code_reservations_product_shop", on_delete: :restrict
+  add_foreign_key "product_code_reservations", "shops", on_delete: :restrict
   add_foreign_key "product_favorites", "products"
   add_foreign_key "product_favorites", "shops"
   add_foreign_key "product_favorites", "users"
+  add_foreign_key "product_import_previews", "sessions", on_delete: :cascade
+  add_foreign_key "product_import_previews", "shops"
+  add_foreign_key "product_import_previews", "users"
   add_foreign_key "product_inventories", "products", column: ["product_id", "shop_id"], primary_key: ["id", "shop_id"]
   add_foreign_key "product_inventories", "shops"
   add_foreign_key "product_moderation_events", "products"
@@ -2236,6 +2444,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_26_161000) do
   add_foreign_key "product_review_attachments", "product_moderation_reviews"
   add_foreign_key "product_review_attachments", "shops"
   add_foreign_key "products", "product_categories", on_delete: :restrict
+  add_foreign_key "products", "product_code_reservations", column: ["shop_id", "id", "code"], primary_key: ["shop_id", "product_id", "code"], name: "fk_products_current_code_reservation", deferrable: :deferred
   add_foreign_key "products", "shops"
   add_foreign_key "professional_addresses", "professional_customers", column: ["professional_customer_id", "shop_id"], primary_key: ["id", "shop_id"]
   add_foreign_key "professional_addresses", "shops"
@@ -2261,6 +2470,24 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_26_161000) do
   add_foreign_key "seller_applications", "users"
   add_foreign_key "seller_document_requirements", "seller_application_classifications", column: "activity_id"
   add_foreign_key "seller_document_requirements", "seller_application_classifications", column: "legal_form_id"
+  add_foreign_key "seller_indicator_export_events", "shops"
+  add_foreign_key "seller_indicator_export_events", "users", column: "actor_id", on_delete: :restrict
+  add_foreign_key "seller_order_export_events", "shops"
+  add_foreign_key "seller_order_export_events", "users", column: "actor_id", on_delete: :restrict
+  add_foreign_key "seller_order_export_items", "orders", column: ["order_id", "shop_id"], primary_key: ["id", "shop_id"], on_delete: :cascade
+  add_foreign_key "seller_order_export_items", "seller_order_exports", column: ["seller_order_export_id", "shop_id"], primary_key: ["id", "shop_id"], on_delete: :cascade
+  add_foreign_key "seller_order_export_items", "shops"
+  add_foreign_key "seller_order_exports", "sessions", on_delete: :nullify
+  add_foreign_key "seller_order_exports", "shops"
+  add_foreign_key "seller_order_exports", "users"
+  add_foreign_key "seller_professional_customer_export_events", "shops"
+  add_foreign_key "seller_professional_customer_export_events", "users", column: "actor_id", on_delete: :restrict
+  add_foreign_key "seller_professional_customer_export_items", "professional_customers", column: ["professional_customer_id", "shop_id"], primary_key: ["id", "shop_id"], on_delete: :cascade
+  add_foreign_key "seller_professional_customer_export_items", "seller_professional_customer_exports", column: ["seller_professional_customer_export_id", "shop_id"], primary_key: ["id", "shop_id"], on_delete: :cascade
+  add_foreign_key "seller_professional_customer_export_items", "shops"
+  add_foreign_key "seller_professional_customer_exports", "sessions", on_delete: :nullify
+  add_foreign_key "seller_professional_customer_exports", "shops"
+  add_foreign_key "seller_professional_customer_exports", "users"
   add_foreign_key "service_notification_events", "product_inventories", on_delete: :cascade
   add_foreign_key "service_notification_events", "users", on_delete: :cascade
   add_foreign_key "sessions", "shops", column: "selected_shop_id", on_delete: :nullify

@@ -97,6 +97,12 @@ Rails.application.routes.draw do
 
   namespace :admin do
     get "/", to: "dashboards#show", as: :dashboard
+    resources :product_categories, only: %i[index create update] do
+      resource :archival, only: :create, controller: :product_category_archivals
+    end
+    resources :product_category_events, only: :index do
+      post :access, on: :collection
+    end
     resources :communication_deliveries, only: :index do
       collection { post :access }
       post :reconcile, on: :member
@@ -169,18 +175,26 @@ Rails.application.routes.draw do
     resources :orders, only: %i[index show] do
       resources :events, only: :create, controller: :order_events
     end
+    resources :order_exports, only: %i[new create show]
+    resource :indicator_export, only: :create
+    resources :professional_customer_exports, only: %i[new create show]
     resources :fulfillment_points, only: %i[index new create show edit update] do
       resources :fulfillment_slots, only: %i[create edit update]
     end
     resources :shop_media, only: %i[create show destroy], path: "media"
     resources :posts, only: %i[index create]
     resource :product_import, only: :create, controller: :product_imports
+    resource :product_import_preview, only: :create, controller: :product_import_previews
+    resource :product_import_preview_page, only: :create, controller: :product_import_preview_pages
+    resource :product_import_confirmation, only: :create, controller: :product_import_confirmations
     resources :product_inventories, only: :index, path: "stock"
     resources :moderation_reviews, only: %i[index show] do
       post :provide_information, on: :member
       resources :review_attachments, only: :create
     end
     resources :products, only: %i[index new create edit update] do
+      resource :code_correction, only: %i[new create], controller: :product_code_corrections
+      resource :code_correction_preview, only: :create, controller: :product_code_correction_previews
       resource :moderation_review, only: :create, controller: :moderation_reviews
       resources :stock_movements, only: :create, controller: :stock_movements
       resource :inventory, only: %i[show update], controller: :product_inventories

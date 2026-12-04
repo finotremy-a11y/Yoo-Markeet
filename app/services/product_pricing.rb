@@ -63,6 +63,16 @@ class ProductPricing
     end
   end
 
+  def self.replace_base!(product:, value:, actor:)
+    authorize_actor!(product, actor)
+    price_cents = parse_price_cents(value)
+    product.with_lock do
+      product.price_rules.active.where(customer_type: nil, minimum_quantity: nil)
+        .update_all(superseded_at: Time.current, updated_at: Time.current)
+      product.price_rules.create!(shop: product.shop, created_by: actor, price_cents: price_cents)
+    end
+  end
+
   def self.price_for(product:, customer_type:, quantity:)
     raise ArgumentError, "Unknown customer type" unless ProductPriceRule::CUSTOMER_TYPES.include?(customer_type)
     raise ArgumentError, "Quantity does not meet the product rules" unless product.order_quantity_valid?(quantity)

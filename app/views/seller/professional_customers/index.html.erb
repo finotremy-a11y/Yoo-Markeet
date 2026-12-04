@@ -1,5 +1,8 @@
 <section class="mx-auto w-full max-w-3xl space-y-4 rounded-3xl bg-white p-6">
   <h1 class="font-serif text-3xl"><%= t("professionals.title") %></h1>
+  <% if Rails.configuration.x.seller_professional_customer_export_enabled && SellerProfessionalCustomerExportPolicy.new(Current.user, Current.shop_access.shop).create? %>
+    <%= link_to t("seller_professional_customer_export.title"), new_seller_professional_customer_export_path, class: "inline-flex min-h-11 items-center underline" %>
+  <% end %>
   <%= link_to t("professionals.new_customer"), new_seller_professional_customer_path, class: "inline-flex min-h-11 items-center underline" %>
   <% @customers.each do |customer| %>
     <article class="rounded-2xl border p-4">

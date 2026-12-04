@@ -52,7 +52,12 @@ class AccessRegistryTest < ActiveSupport::TestCase
     assert_equal({
       "seller/fulfillment_points" => %w[deliveries], "seller/fulfillment_slots" => %w[deliveries],
       "seller/moderation_reviews" => %w[catalog], "seller/product_imports" => %w[catalog],
-      "seller/orders" => %w[orders], "seller/product_inventories" => %w[stock], "seller/products" => %w[catalog],
+      "seller/product_import_previews" => %w[catalog], "seller/product_import_preview_pages" => %w[catalog],
+      "seller/product_import_confirmations" => %w[catalog],
+      "seller/orders" => %w[orders], "seller/order_exports" => %w[exports],
+      "seller/indicator_exports" => %w[exports],
+      "seller/professional_customer_exports" => %w[exports],
+      "seller/product_inventories" => %w[stock], "seller/products" => %w[catalog],
       "seller/professional_customers" => %w[professional_customers],
       "seller/professional_contacts" => %w[professional_customers],
       "seller/professional_addresses" => %w[professional_customers],

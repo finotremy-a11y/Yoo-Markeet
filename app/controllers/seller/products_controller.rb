@@ -114,7 +114,7 @@ module Seller
 
       def save_product
         pricing_submitted = params[:pricing].present?
-        Product.transaction do
+        Product.transaction(requires_new: true) do
           @product.unit = UnitOfMeasure.label(@product.unit_code) if @product.new_record? && @product.unit_code.present?
           category_id = params[:product].fetch(:product_category_id, @product.product_category_id)
           ProductCategorySelection.save!(product: @product, actor: Current.user, category_id:)
@@ -124,6 +124,14 @@ module Seller
       rescue ActiveRecord::RecordInvalid => error
         @product.errors.add(:base, :invalid) unless error.record == @product
         false
+      rescue ActiveRecord::RecordNotUnique => error
+        cause = error.cause
+        raise unless cause.is_a?(PG::UniqueViolation) &&
+          [ Product::CODE_UNIQUE_INDEX, ProductCodeReservation::UNIQUE_INDEX ].include?(
+            cause.result.error_field(PG::Result::PG_DIAG_CONSTRAINT_NAME))
+
+        @product.errors.add(:code, :taken)
+        false
       rescue ArgumentError => error
         Rails.logger.info("Rejected product pricing configuration for product #{@product.id || 'new'}: #{error.class}")
         @product.errors.add(:base, t("products.errors.invalid"))
@@ -132,7 +140,7 @@ module Seller
 
 
       def product_params
-        params.require(:product).permit(:name, :description, :origin, :unit_code, :minimum_quantity, :quantity_step, :available)
+        params.require(:product).permit(:name, :description, :origin, :code, :unit_code, :minimum_quantity, :quantity_step, :available)
       end
 
       def pricing_params

@@ -47,6 +47,22 @@ class BlockSixTest < ActiveSupport::TestCase
     assert_raises(ExactQuantity::Invalid) { ProductPricing.line_total_cents(price_cents: 1, quantity: "0.5001") }
   end
 
+  test "replacing only the base price preserves customer and quantity prices" do
+    ActsAsTenant.with_tenant(@shop) do
+      ProductPricing.replace_rules!(product: @product, actor: @seller,
+        values: { "base" => "2", "professional" => "1.5", "quantity" => "1",
+                  "quantity_minimum_quantity" => "1" })
+      retained = @product.price_rules.active.where.not(customer_type: nil).pluck(:id) +
+        @product.price_rules.active.where.not(minimum_quantity: nil).pluck(:id)
+      ProductPricing.replace_base!(product: @product, actor: @seller, value: "3,25")
+      assert_equal 325, @product.price_rules.active.find_by!(customer_type: nil, minimum_quantity: nil).price_cents
+      assert_equal retained.sort, @product.price_rules.active.where(id: retained).pluck(:id).sort
+      assert_equal 1, @product.price_rules.where.not(superseded_at: nil).count
+      assert_raises(ArgumentError) { ProductPricing.replace_base!(product: @product, actor: @seller, value: "-1") }
+      assert_equal 325, @product.price_rules.active.find_by!(customer_type: nil, minimum_quantity: nil).price_cents
+    end
+  end
+
   test "unresolved legacy units remain visible but are not orderable" do
     ActsAsTenant.with_tenant(@shop) do
       legacy = Product.create!(name: "Produit historique", unit: "Unité")

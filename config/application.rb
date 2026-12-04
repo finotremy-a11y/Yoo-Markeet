@@ -13,6 +13,14 @@ module YooMarkeet
 
     config.i18n.default_locale = :fr
     config.x.order_checkout_enabled = ENV["ORDER_CHECKOUT_ENABLED"] == "1"
+    config.x.product_category_management_enabled = false
+    config.x.product_import_preview_enabled = false
+    config.x.product_code_correction_enabled = false
+    config.x.seller_order_export_enabled = false
+    config.x.seller_professional_customer_export_enabled = false
+    config.x.seller_indicator_export_enabled = false
+    config.x.private_export_cleanup_enabled = false
+    config.x.private_export_diagnostic_enabled = false
     support_email = ENV["ORDER_SUPPORT_EMAIL"].presence
     if support_email && (!URI::MailTo::EMAIL_REGEXP.match?(support_email) || support_email.match?(/[\r\n]/))
       raise "ORDER_SUPPORT_EMAIL must be a valid email address"

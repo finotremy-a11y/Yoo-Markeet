@@ -37,6 +37,16 @@ fr:
         one: "%{count} signalement ouvert"
         other: "%{count} signalements ouverts"
       view: "Ouvrir la file des signalements"
+    suspended_products:
+      title: "Produits suspendus par modération"
+      count:
+        one: "%{count} produit suspendu"
+        other: "%{count} produits suspendus"
+    active_categories:
+      title: "Catégories"
+      count:
+        one: "%{count} catégorie non archivée"
+        other: "%{count} catégories non archivées"
     moderation_reviews:
       title: "Examens de modération produit"
       to_review:
@@ -45,6 +55,9 @@ fr:
       waiting_for_information:
         one: "%{count} examen en attente d’informations"
         other: "%{count} examens en attente d’informations"
+      overdue:
+        one: "%{count} examen en retard"
+        other: "%{count} examens en retard"
       view: "Ouvrir la file des examens"
     message_reports:
       title: "Signalements de messages"

@@ -86,6 +86,44 @@ class DashboardAccessibilityTest < ApplicationSystemTestCase
     end
   end
 
+  test "MFA administrator manages and consults categories on mobile when enabled in test" do
+    previous_setting = Rails.configuration.x.product_category_management_enabled
+    Rails.configuration.x.product_category_management_enabled = true
+    admin = users(:two)
+    admin.webauthn_credentials.create!(credential_id: SecureRandom.hex, public_key: "test-key", name: "Clé")
+    recovery_code = MfaRecoveryCode.generate_for!(user: admin).first
+    PlatformAdminPromotion.call(user: admin)
+    sign_in(admin, mfa: recovery_code)
+    page.driver.browser.execute_cdp("Emulation.setDeviceMetricsOverride",
+      width: 375, height: 955, deviceScaleFactor: 1, mobile: false)
+    visit admin_dashboard_path
+    click_link "Catégories plateforme"
+    assert page.evaluate_script("document.documentElement.scrollWidth <= document.documentElement.clientWidth")
+    within "form[action='#{admin_product_categories_path}']" do
+      fill_in "Nom de la catégorie", with: "Fruits"
+      fill_in "Motif", with: "Création fictive"
+      click_button "Créer"
+    end
+    within "article", text: "Fruits" do
+      fill_in "Nom de la catégorie", with: "Fruits locaux"
+      fill_in "Motif", with: "Précision fictive"
+      click_button "Renommer"
+    end
+    within "article", text: "Fruits locaux" do
+      fill_in "Motif de l’archivage", with: "Archivage fictif"
+      click_button "Archiver"
+    end
+    assert_text "Archivée"
+    click_link "Journal des catégories"
+    assert_no_text "Archivage fictif"
+    fill_in "Motif de consultation du journal", with: "Contrôle fictif"
+    click_button "Consulter"
+    assert_text "Archivage fictif"
+    assert page.evaluate_script("document.documentElement.scrollWidth <= document.documentElement.clientWidth")
+  ensure
+    Rails.configuration.x.product_category_management_enabled = previous_setting
+  end
+
   private
     def create_shop(owner)
       owner.update!(seller: true)

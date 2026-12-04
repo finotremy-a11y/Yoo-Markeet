@@ -1,0 +1,11 @@
+<section class="mx-auto w-full max-w-3xl space-y-4 rounded-3xl bg-white p-6">
+  <h1 class="font-serif text-3xl"><%= t("seller_professional_customer_export.title") %></h1>
+  <p><%= t("seller_professional_customer_export.explanation") %></p>
+  <p><%= t("seller_professional_customer_export.text_format") %></p>
+  <%= shop_context_form_with url: seller_professional_customer_exports_path, data: { turbo: false } do %>
+    <%= label_tag :export_format, t("seller_professional_customer_export.format"), class: "block font-medium" %>
+    <%= select_tag :export_format, options_for_select([["CSV", "csv"], ["PDF", "pdf"]]), class: "my-2 block w-full rounded-xl border p-3" %>
+    <%= submit_tag t("seller_professional_customer_export.generate"), data: { turbo_submits_with: t("seller_professional_customer_export.generating") }, class: "min-h-11 rounded-xl bg-stone-900 px-4 py-2 text-white" %>
+  <% end %>
+  <%= link_to t("seller_professional_customer_export.back"), seller_professional_customers_path, class: "inline-flex min-h-11 items-center underline" %>
+</section>

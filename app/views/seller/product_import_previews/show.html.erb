@@ -1,0 +1,55 @@
+<section class="mx-auto w-full max-w-4xl rounded-3xl bg-white p-6">
+  <h1 class="font-serif text-3xl"><%= t("product_import_preview.title") %></h1>
+  <p class="mt-3"><%= t("product_import_preview.page", page: @preview.fetch(:page), pages: @preview.fetch(:pages)) %></p>
+  <p class="mt-2"><%= t("product_import_preview.warning") %></p>
+  <% @preview.fetch(:rows).each do |row| %>
+    <% values = row.fetch("values") %>
+    <% snapshot = row.fetch("snapshot") %>
+    <article class="mt-5 rounded-2xl border border-slate-200 p-4">
+      <h2 class="break-words font-semibold"><%= t("product_import_preview.row", number: row.fetch("number"), code: values.fetch("code")) %></h2>
+      <p><%= t(snapshot["product_id"] ? "product_import_preview.update" : "product_import_preview.create") %></p>
+      <% ProductCsvPrevalidator::HEADERS.each do |field| %>
+        <p class="break-words"><strong><%= t("product_import_preview.fields.#{field}") %> :</strong> <%= values.fetch(field) %></p>
+      <% end %>
+      <% if snapshot["product"] %>
+        <p class="mt-2"><%= t("product_import_preview.previous") %></p>
+        <% snapshot.fetch("product").each do |field, value| %>
+          <% display_value = if field == "product_category_id"
+            snapshot["previous_category_name"] || t("product_import_preview.none")
+          elsif value == true || value == false
+            t("product_import_preview.boolean.#{value}")
+          elsif field == "moderation_status"
+            t("product_import_preview.moderation.#{value}")
+          else
+            value.presence || t("product_import_preview.none")
+          end %>
+          <p class="break-words"><%= t("product_import_preview.current_fields.#{field}") %> : <%= display_value %></p>
+        <% end %>
+        <% base = snapshot.fetch("prices").find { |price| price["customer_type"].nil? && price["minimum_quantity"].nil? } %>
+        <p><%= t("product_import_preview.previous_price") %> : <%= base && format("%d,%02d", base["price_cents"] / 100, base["price_cents"] % 100) %></p>
+      <% end %>
+    </article>
+  <% end %>
+  <div class="mt-6 flex flex-wrap gap-3">
+    <% if @preview.fetch(:page) > 1 %>
+      <%= shop_context_form_with url: seller_product_import_preview_page_path, data: { turbo: false } do %>
+        <%= hidden_field_tag :token, @preview.fetch(:token) %>
+        <%= hidden_field_tag :page, @preview.fetch(:page) - 1 %>
+        <%= submit_tag t("product_import_preview.previous_page"), class: "min-h-11 rounded-full border px-5 py-2" %>
+      <% end %>
+    <% end %>
+    <% if @preview.fetch(:page) < @preview.fetch(:pages) %>
+      <%= shop_context_form_with url: seller_product_import_preview_page_path, data: { turbo: false } do %>
+        <%= hidden_field_tag :token, @preview.fetch(:token) %>
+        <%= hidden_field_tag :page, @preview.fetch(:page) + 1 %>
+        <%= submit_tag t("product_import_preview.next_page"), class: "min-h-11 rounded-full border px-5 py-2" %>
+      <% end %>
+    <% end %>
+    <% if @preview.fetch(:visited) == @preview.fetch(:pages) %>
+      <%= shop_context_form_with url: seller_product_import_confirmation_path, data: { turbo: false } do %>
+        <%= hidden_field_tag :token, @preview.fetch(:token) %>
+        <%= submit_tag t("product_import_preview.confirm"), data: { turbo_submits_with: t("product_import_preview.confirming") }, class: "min-h-11 rounded-full bg-emerald-900 px-5 py-2 text-white" %>
+      <% end %>
+    <% end %>
+  </div>
+</section>

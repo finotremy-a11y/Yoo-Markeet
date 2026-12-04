@@ -1,10 +1,15 @@
 test:
   service: Disk
-  root: <%= Rails.root.join("tmp/storage") %>
+  root: <%= ENV.fetch("ACTIVE_STORAGE_TEST_ROOT") { Rails.root.join("tmp/storage") } %>
 
 local:
   service: Disk
   root: <%= Rails.root.join("storage") %>
+
+# Synthetic diagnostics only; no existing export or general storage is moved here.
+export_diagnostic_test:
+  service: Disk
+  root: <%= ENV.fetch("EXPORT_DIAGNOSTIC_TEST_ROOT") { Rails.root.join("tmp/export-diagnostic-test") } %>
 
 # Use bin/rails credentials:edit to set the AWS secrets (as aws:access_key_id|secret_access_key)
 # amazon:

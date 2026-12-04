@@ -1,0 +1,9 @@
+<section class="mx-auto w-full max-w-4xl rounded-3xl bg-white p-6">
+  <h1 class="font-serif text-3xl"><%= t("product_import_preview.invalid_title") %></h1>
+  <ul role="alert" class="mt-4 list-disc pl-5 text-red-800">
+    <% @errors.each do |error| %>
+      <li><%= t("product_import_preview.error", row: error.row || "–", field: error.field ? t("product_import_preview.fields.#{error.field}") : "–", message: t("product_import_preview.errors.#{error.code}")) %></li>
+    <% end %>
+  </ul>
+  <%= link_to t("product_import_preview.back"), seller_products_path, class: "mt-4 inline-block underline" %>
+</section>

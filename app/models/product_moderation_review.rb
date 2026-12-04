@@ -42,6 +42,8 @@ class ProductModerationReview < ApplicationRecord
   acts_as_tenant :shop
   include AASM
 
+  DECISION_PENDING_STATUSES = %w[received in_review].freeze
+
   belongs_to :product
   belongs_to :product_moderation_event
   belongs_to :seller, class_name: "User"
@@ -53,6 +55,10 @@ class ProductModerationReview < ApplicationRecord
   validates :statement, presence: true, length: { maximum: 2000 }
   validates :acknowledgement_due_on, :decision_due_on, presence: true
   validate :consistent_associations
+
+  scope :decision_overdue, ->(at: Time.current) {
+    where(status: DECISION_PENDING_STATUSES).where("decision_due_on < ?", at.in_time_zone("Europe/Paris").to_date)
+  }
 
   aasm column: :status do
     state :received, initial: true
@@ -80,7 +86,7 @@ class ProductModerationReview < ApplicationRecord
   end
 
   def decision_overdue?(at: Time.current)
-    !decided? && !superseded? && !waiting_for_information? && at.in_time_zone("Europe/Paris").to_date > decision_due_on
+    status.in?(DECISION_PENDING_STATUSES) && at.in_time_zone("Europe/Paris").to_date > decision_due_on
   end
 
   def deadline_warning_due?(at: Time.current)

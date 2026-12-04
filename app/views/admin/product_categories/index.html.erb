@@ -1,0 +1,34 @@
+<section class="mx-auto w-full max-w-4xl space-y-6">
+  <h1 class="font-serif text-3xl font-semibold text-emerald-950"><%= t("admin_categories.title") %></h1>
+  <% if ProductCategoryManagement.enabled? %>
+    <%= link_to t("admin_categories.journal"), admin_product_category_events_path, class: "underline" %>
+    <%= form_with scope: :product_category, url: admin_product_categories_path, class: "space-y-3 rounded-2xl bg-white p-5" do |form| %>
+      <h2 class="font-serif text-xl"><%= t("admin_categories.new") %></h2>
+      <div><%= form.label :name, t("admin_categories.name") %><%= form.text_field :name, required: true, maxlength: 200, class: "block w-full rounded-xl border p-3" %></div>
+      <div><%= form.label :reason, t("admin_categories.reason") %><%= form.text_field :reason, required: true, maxlength: 500, class: "block w-full rounded-xl border p-3" %></div>
+      <%= form.submit t("admin_categories.create"), class: "min-h-11 rounded-xl bg-emerald-900 px-4 py-2 text-white" %>
+    <% end %>
+  <% else %>
+    <p role="status"><%= t("admin_categories.disabled") %></p>
+  <% end %>
+  <% @categories.each do |category| %>
+    <article class="space-y-3 rounded-2xl bg-white p-5">
+      <h2 class="font-serif text-xl"><%= category.name %></h2>
+      <p><%= category.archived_at? ? t("admin_categories.archived_status") : t("admin_categories.active_status") %></p>
+      <% if ProductCategoryManagement.enabled? %>
+        <%= form_with scope: :product_category, url: admin_product_category_path(category), method: :patch, class: "space-y-2" do |form| %>
+          <div><%= form.label :name, t("admin_categories.name"), for: "category_#{category.id}_name" %><%= form.text_field :name, id: "category_#{category.id}_name", value: category.name, required: true, maxlength: 200, class: "block w-full rounded-xl border p-3" %></div>
+          <div><%= form.label :reason, t("admin_categories.reason"), for: "category_#{category.id}_reason" %><%= form.text_field :reason, id: "category_#{category.id}_reason", required: true, maxlength: 500, class: "block w-full rounded-xl border p-3" %></div>
+          <%= form.submit t("admin_categories.rename"), class: "min-h-11 rounded-xl border px-4 py-2" %>
+        <% end %>
+        <% unless category.archived_at? %>
+          <%= form_with scope: :archival, url: admin_product_category_archival_path(category), class: "space-y-2" do |form| %>
+            <div><%= form.label :reason, t("admin_categories.archive_reason"), for: "category_#{category.id}_archive_reason" %><%= form.text_field :reason, id: "category_#{category.id}_archive_reason", required: true, maxlength: 500, class: "block w-full rounded-xl border p-3" %></div>
+            <%= form.submit t("admin_categories.archive"), class: "min-h-11 rounded-xl border px-4 py-2" %>
+          <% end %>
+        <% end %>
+      <% end %>
+    </article>
+  <% end %>
+  <% if @pagy.pages > 1 %><nav aria-label="<%= t("pagination.label") %>"><%== @pagy.series_nav %></nav><% end %>
+</section>

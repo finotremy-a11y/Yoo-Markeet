@@ -1,5 +1,8 @@
 <section class="mx-auto w-full max-w-3xl rounded-3xl bg-white p-6 shadow-sm sm:p-8">
   <h1 class="font-serif text-3xl font-semibold text-emerald-950"><%= t("orders.received") %></h1>
+  <% if Rails.configuration.x.seller_order_export_enabled && SellerOrderExportPolicy.new(Current.user, Current.shop_access.shop).create? %>
+    <%= link_to t("seller_order_export.title"), new_seller_order_export_path, class: "mt-4 inline-block font-semibold text-emerald-900 underline" %>
+  <% end %>
   <% if @orders.empty? %><p class="mt-4"><%= t("orders.empty") %></p><% end %>
   <div class="mt-4 space-y-3">
     <% @orders.each do |order| %>

@@ -5,6 +5,7 @@
 #  id                  :bigint           not null, primary key
 #  available           :boolean          default(TRUE), not null
 #  category            :string
+#  code                :string(100)
 #  description         :text
 #  minimum_quantity    :decimal(12, 3)
 #  moderation_status   :string           default("none"), not null
@@ -24,6 +25,7 @@
 #  index_products_on_id_and_shop_id         (id,shop_id) UNIQUE
 #  index_products_on_product_category_id    (product_category_id)
 #  index_products_on_shop_id                (shop_id)
+#  index_products_on_shop_id_and_code       (shop_id,code) UNIQUE WHERE (code IS NOT NULL)
 #  index_products_on_shop_id_and_published  (shop_id,published)
 #
 # Foreign Keys
@@ -32,6 +34,9 @@
 #  fk_rails_...  (shop_id => shops.id)
 #
 class Product < ApplicationRecord
+  CODE_PATTERN = /\A[A-Za-z0-9][A-Za-z0-9._\/-]{0,99}\z/
+  CODE_UNIQUE_INDEX = "index_products_on_shop_id_and_code"
+
   acts_as_tenant :shop
   belongs_to :product_category, optional: true
   has_many :moderation_events, class_name: "ProductModerationEvent", dependent: :restrict_with_error
@@ -39,6 +44,10 @@ class Product < ApplicationRecord
   has_many :price_rules, class_name: "ProductPriceRule", dependent: :restrict_with_error
   has_one :inventory, class_name: "ProductInventory", dependent: :restrict_with_error
 
+  normalizes :code, with: ->(code) { code.gsub(/\A[ \t\r\n\f\v]+|[ \t\r\n\f\v]+\z/, "").presence }
+
+  validates :code, format: { with: CODE_PATTERN }, allow_nil: true
+  validates :code, uniqueness: { scope: :shop_id }, if: -> { code.present? && CODE_PATTERN.match?(code) }
   validates :name, presence: true, length: { maximum: 200 }
   validates :description, length: { maximum: 10_000 }
   validates :category, :origin, :unit, length: { maximum: 200 }
@@ -48,7 +57,11 @@ class Product < ApplicationRecord
   validate :unit_code_change_safe
   validate :cannot_publish_while_suspended
   validate :active_product_category_on_assignment
+  validate :code_cannot_change
+  validate :code_is_not_reserved
+  before_save :lock_existing_code
   before_save :lock_product_category_on_assignment
+  after_save :reserve_initial_code
 
   scope :visible_in_catalog, -> {
     joins(:shop).where(published: true, shops: { closed_at: nil }).where.not(moderation_status: "suspended")
@@ -101,6 +114,35 @@ class Product < ApplicationRecord
   end
 
   private
+    def code_is_not_reserved
+      return unless will_save_change_to_code? && code.present? && CODE_PATTERN.match?(code)
+
+      reservation = ProductCodeReservation.find_by(shop_id: shop_id, code: code)
+      errors.add(:code, :taken) if reservation && reservation.product_id != id
+    end
+
+    def reserve_initial_code
+      return unless saved_change_to_code? && code_before_last_save.nil? && code.present?
+
+      ProductCodeReservation.create!(shop_id: shop_id, product: self, code: code)
+    end
+
+    def code_cannot_change
+      return unless persisted? && will_save_change_to_code? && code_in_database.present?
+
+      errors.add(:code, :immutable)
+    end
+
+    def lock_existing_code
+      return unless persisted? && will_save_change_to_code?
+
+      stored_code = self.class.where(id: id, shop_id: shop_id_in_database).lock.pick(:code)
+      return if stored_code.nil? || stored_code == code
+
+      errors.add(:code, :immutable)
+      raise ActiveRecord::RecordInvalid, self
+    end
+
     def active_product_category_on_assignment
       return unless product_category_id.present? && will_save_change_to_product_category_id?
 

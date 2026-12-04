@@ -1,0 +1,6 @@
+<section class="mx-auto w-full max-w-3xl space-y-4 rounded-3xl bg-white p-6">
+  <h1 class="font-serif text-3xl"><%= t("seller_professional_customer_export.ready") %></h1>
+  <p><%= t("seller_professional_customer_export.expiration") %></p>
+  <%= link_to t("seller_professional_customer_export.download"), seller_professional_customer_export_path(@export), class: "inline-flex min-h-11 items-center underline" %>
+  <%= link_to t("seller_professional_customer_export.back"), seller_professional_customers_path, class: "block underline" %>
+</section>

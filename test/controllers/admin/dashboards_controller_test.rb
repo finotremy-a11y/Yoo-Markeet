@@ -19,6 +19,8 @@ class Admin::DashboardsControllerTest < ActionDispatch::IntegrationTest
   test "requires a platform administrator with a current MFA session" do
     get admin_dashboard_path
     assert_response :success
+    assert_select "[data-dashboard-section=suspended_products]"
+    assert_select "[data-dashboard-section=active_categories]"
 
     sign_out
     ordinary_user = create_user
@@ -26,10 +28,14 @@ class Admin::DashboardsControllerTest < ActionDispatch::IntegrationTest
     Current.session.update!(mfa_verified_at: Time.current)
     get admin_dashboard_path
     assert_response :forbidden
+    assert_select "[data-dashboard-section=suspended_products]", count: 0
+    assert_select "[data-dashboard-section=active_categories]", count: 0
 
     sign_in_as(@admin)
     get admin_dashboard_path
     assert_redirected_to new_session_path
+    assert_select "[data-dashboard-section=suspended_products]", count: 0
+    assert_select "[data-dashboard-section=active_categories]", count: 0
 
     sign_in_as(@admin)
     Current.session.update!(mfa_verified_at: Time.current, last_activity_at: 31.minutes.ago)
@@ -153,6 +159,111 @@ class Admin::DashboardsControllerTest < ActionDispatch::IntegrationTest
     assert_select "nav a[href=?]", admin_dashboard_path, count: 0
   end
 
+  test "suspended products and unarchived categories count globally without details" do
+    get admin_dashboard_path
+    assert_response :success
+    assert_select "[data-dashboard-section=suspended_products] p", text: "0 produit suspendu"
+    assert_select "[data-dashboard-section=active_categories] p", text: "0 catégorie non archivée"
+
+    _, open_shop = create_shop("counter-open")
+    _, closed_shop = create_shop("counter-closed", closed: true)
+    ActsAsTenant.with_tenant(open_shop) do
+      Product.create!(name: "PRIVATE suspended open", moderation_status: "suspended")
+      Product.create!(name: "PRIVATE correction", moderation_status: "correction_requested")
+      Product.create!(name: "PRIVATE normal", moderation_status: "none")
+    end
+    closed_product = ActsAsTenant.with_tenant(closed_shop) do
+      Product.create!(name: "PRIVATE suspended closed", moderation_status: "suspended")
+    end
+    ActsAsTenant.with_tenant(closed_shop) { Product.create!(name: "PRIVATE closed normal", moderation_status: "none") }
+    ProductCategory.create!(name: "PRIVATE category active")
+    ProductCategory.create!(name: "PRIVATE category archived", archived_at: Time.current)
+    ActsAsTenant.current_tenant = open_shop
+
+    get admin_dashboard_path
+    assert_response :success
+    assert_same open_shop, ActsAsTenant.current_tenant
+    assert_select "[data-dashboard-section=suspended_products] p", text: "2 produits suspendus"
+    assert_select "[data-dashboard-section=active_categories] p", text: "1 catégorie non archivée"
+    assert_select "[data-dashboard-section=suspended_products] p", count: 1
+    assert_select "[data-dashboard-section=active_categories] p", count: 1
+    assert_includes response.headers["Cache-Control"], "private"
+    assert_includes response.headers["Cache-Control"], "no-store"
+    assert_select "meta[name=turbo-cache-control][content=no-cache]"
+    assert_no_match(/PRIVATE suspended|PRIVATE correction|PRIVATE normal|PRIVATE closed|PRIVATE category|PRIVATE shop/, response.body)
+    assert_not_includes response.body, "PRIVATE event reason"
+    assert_nil session[:moderation_admin_access]
+
+    ActsAsTenant.with_tenant(closed_shop) { closed_product.update!(moderation_status: "none") }
+    ProductCategory.create!(name: "PRIVATE second category")
+    get admin_dashboard_path
+    assert_response :success
+    assert_select "[data-dashboard-section=suspended_products] p", text: "1 produit suspendu"
+    assert_select "[data-dashboard-section=active_categories] p", text: "2 catégories non archivées"
+  end
+
+  test "new aggregates are inaccessible after session revocation" do
+    get admin_dashboard_path
+    assert_response :success
+    Current.session.destroy!
+    get admin_dashboard_path
+    assert_redirected_to new_session_path
+    assert_select "[data-dashboard-section=suspended_products]", count: 0
+    assert_select "[data-dashboard-section=active_categories]", count: 0
+    assert_no_match(/produits? suspendus?|catégories? non archivées?/, response.body)
+  end
+
+  test "overdue decision count follows Paris dates and pending states across shops" do
+    travel_to Time.utc(2026, 3, 28, 22, 59, 59) do
+      sign_in_as(@admin)
+      Current.session.update!(mfa_verified_at: Time.current)
+      get admin_dashboard_path
+      assert_response :success
+      assert_select "[data-dashboard-section=moderation_reviews] p", text: "0 examen en retard"
+
+      seller, shop = create_shop("overdue-one")
+      other_seller, other_shop = create_shop("overdue-two", closed: true)
+      reviews = [
+        create_review(shop, seller, "received", decision_due_on: Date.new(2026, 3, 27)),
+        create_review(other_shop, other_seller, "in_review", decision_due_on: Date.new(2026, 3, 27)),
+        create_review(shop, seller, "waiting_for_information", decision_due_on: Date.new(2026, 3, 27)),
+        create_review(shop, seller, "decided", decision_due_on: Date.new(2026, 3, 27)),
+        create_review(shop, seller, "superseded", decision_due_on: Date.new(2026, 3, 27)),
+        create_review(shop, seller, "received", decision_due_on: Date.new(2026, 3, 28)),
+        create_review(shop, seller, "in_review", decision_due_on: Date.new(2026, 3, 29))
+      ]
+
+      ActsAsTenant.current_tenant = shop
+      get admin_dashboard_path
+      assert_response :success
+      assert_same shop, ActsAsTenant.current_tenant
+      assert_select "[data-dashboard-section=moderation_reviews] p", text: "2 examens en retard"
+      assert_equal [ true, true, false, false, false, false, false ], reviews.map(&:decision_overdue?)
+      assert_includes response.headers["Cache-Control"], "no-store"
+      assert_no_match(/PRIVATE review product|PRIVATE review statement|PRIVATE event reason/, response.body)
+      reviews.each { assert_not_includes response.body, _1.reference }
+
+      travel 1.second
+      get admin_dashboard_path
+      assert_response :success
+      assert_select "[data-dashboard-section=moderation_reviews] p", text: "3 examens en retard"
+      assert_equal [ true, true, false, false, false, true, false ], reviews.map(&:decision_overdue?)
+    end
+  end
+
+  test "overdue count is inaccessible after administrator session revocation" do
+    seller, shop = create_shop("revoked")
+    create_review(shop, seller, "received", decision_due_on: Date.current - 2)
+    get admin_dashboard_path
+    assert_response :success
+    assert_select "[data-dashboard-section=moderation_reviews] p", text: "1 examen en retard"
+
+    Current.session.destroy!
+    get admin_dashboard_path
+    assert_redirected_to new_session_path
+    assert_no_match(/examen en retard/, response.body)
+  end
+
   private
     def account_counts
       {
@@ -176,14 +287,14 @@ class Admin::DashboardsControllerTest < ActionDispatch::IntegrationTest
       [ seller, shop ]
     end
 
-    def create_review(shop, seller, status)
+    def create_review(shop, seller, status, decision_due_on: 5.days.from_now.to_date)
       ActsAsTenant.with_tenant(shop) do
         product = Product.create!(name: "PRIVATE review product #{status}")
         event = ProductModerationEvent.create!(product:, actor: @admin, measure: "suspended",
           category: "third_party_rights", reason: "PRIVATE event reason", corrections: "PRIVATE corrections")
         ProductModerationReview.create!(product:, seller:, product_moderation_event: event, reference: SecureRandom.uuid,
           status:, statement: "PRIVATE review statement", acknowledgement_due_on: 2.days.from_now.to_date,
-          decision_due_on: 5.days.from_now.to_date,
+          decision_due_on:,
           information_requested_at: (Time.current if status == "waiting_for_information"))
       end
     end

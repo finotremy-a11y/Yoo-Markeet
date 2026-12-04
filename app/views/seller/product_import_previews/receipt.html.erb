@@ -1,0 +1,5 @@
+<section class="mx-auto w-full max-w-4xl rounded-3xl bg-white p-6">
+  <h1 class="font-serif text-3xl"><%= t("product_import_preview.receipt_title") %></h1>
+  <p class="mt-3"><%= t("product_import_preview.receipt", created: @created, updated: @updated) %></p>
+  <%= link_to t("product_import_preview.back"), seller_products_path, class: "mt-4 inline-block underline" %>
+</section>

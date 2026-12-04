@@ -1,0 +1,20 @@
+<section class="mx-auto w-full max-w-3xl rounded-3xl bg-white p-6">
+  <h1 class="font-serif text-3xl"><%= t("seller_order_export.title") %></h1>
+  <p class="mt-3"><%= t("seller_order_export.explanation") %></p>
+  <%= shop_context_form_with url: seller_order_exports_path, data: { turbo: false }, class: "mt-5 space-y-4" do %>
+    <div>
+      <%= label_tag :export_format, t("seller_order_export.format"), class: "block font-medium" %>
+      <%= select_tag :export_format, options_for_select([["CSV", "csv"], ["PDF", "pdf"]]), class: "mt-2 block w-full rounded-xl border p-3" %>
+    </div>
+    <div>
+      <%= label_tag :from, t("seller_order_export.from"), class: "block font-medium" %>
+      <%= date_field_tag :from, @from, required: true, class: "mt-2 block w-full rounded-xl border p-3" %>
+    </div>
+    <div>
+      <%= label_tag :to, t("seller_order_export.to"), class: "block font-medium" %>
+      <%= date_field_tag :to, @to, required: true, class: "mt-2 block w-full rounded-xl border p-3" %>
+    </div>
+    <%= submit_tag t("seller_order_export.generate"), data: { turbo_submits_with: t("seller_order_export.generating") }, class: "min-h-11 rounded-full bg-emerald-900 px-5 py-2 text-white" %>
+  <% end %>
+  <%= link_to t("seller_order_export.back"), seller_orders_path, class: "mt-4 inline-block underline" %>
+</section>

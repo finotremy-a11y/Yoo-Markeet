@@ -7,6 +7,12 @@ fr:
     submitted_orders:
       one: "%{count} nouvelle commande"
       other: "%{count} nouvelles commandes"
+    preparing_orders:
+      one: "%{count} commande en préparation"
+      other: "%{count} commandes en préparation"
+    ready_orders:
+      one: "%{count} commande prête"
+      other: "%{count} commandes prêtes"
     view_orders: "Voir les commandes"
     deliveries: "Livraisons et retraits"
     view_deliveries: "Voir les lieux et créneaux"
@@ -28,6 +34,9 @@ fr:
     group_offers: "Offres de groupe"
     view_group_offers: "Voir les offres"
     professional_customers: "Clients professionnels"
+    unarchived_professional_customers:
+      one: "%{count} fiche professionnelle non archivée"
+      other: "%{count} fiches professionnelles non archivées"
     view_professional_customers: "Voir les clients professionnels"
     invoice_drafts: "Brouillons de facturation"
     preparing_drafts:

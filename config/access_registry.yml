@@ -24,6 +24,53 @@
 # action_permissions: required with seller_action_permission; maps action values to one permission each.
 # environments: restricts an entry to the listed Rails environments.
 routes:
+  "POST /seller/indicator_export(.:format)":
+    to: seller/indicator_exports#create
+    rule: seller_permission
+    permission: exports
+    future_permission: exports
+  "GET /seller/professional_customer_exports/new(.:format)":
+    to: seller/professional_customer_exports#new
+    rule: seller_permission
+    permission: exports
+    future_permission: exports
+  "POST /seller/professional_customer_exports(.:format)":
+    to: seller/professional_customer_exports#create
+    rule: seller_permission
+    permission: exports
+    future_permission: exports
+  "GET /seller/professional_customer_exports/:id(.:format)":
+    to: seller/professional_customer_exports#show
+    rule: seller_permission
+    permission: exports
+    future_permission: exports
+  "GET /seller/order_exports/new(.:format)":
+    to: seller/order_exports#new
+    rule: seller_permission
+    permission: exports
+    future_permission: exports
+  "POST /seller/order_exports(.:format)":
+    to: seller/order_exports#create
+    rule: seller_permission
+    permission: exports
+    future_permission: exports
+  "GET /seller/order_exports/:id(.:format)":
+    to: seller/order_exports#show
+    rule: seller_permission
+    permission: exports
+    future_permission: exports
+  "GET /seller/products/:product_id/code_correction/new(.:format)":
+    to: seller/product_code_corrections#new
+    rule: seller_owner_only
+    future_permission: owner
+  "POST /seller/products/:product_id/code_correction(.:format)":
+    to: seller/product_code_corrections#create
+    rule: seller_owner_only
+    future_permission: owner
+  "POST /seller/products/:product_id/code_correction_preview(.:format)":
+    to: seller/product_code_correction_previews#create
+    rule: seller_owner_only
+    future_permission: owner
   "GET /shop_selection(.:format)":
     to: shop_selections#show
     rule: account
@@ -130,6 +177,12 @@ routes:
     rule: platform_admin
   "GET /admin/products(.:format)":
     to: admin/products#index
+    rule: platform_admin
+  "GET /admin/product_categories(.:format)":
+    to: admin/product_categories#index
+    rule: platform_admin
+  "GET /admin/product_category_events(.:format)":
+    to: admin/product_category_events#index
     rule: platform_admin
   "GET /admin/products/:id(.:format)":
     to: admin/products#show
@@ -513,6 +566,9 @@ routes:
   "PATCH /admin/seller_application_classifications/:id(.:format)":
     to: admin/seller_application_classifications#update
     rule: platform_admin
+  "PATCH /admin/product_categories/:id(.:format)":
+    to: admin/product_categories#update
+    rule: platform_admin
   "PATCH /admin/seller_document_requirements/:id(.:format)":
     to: admin/seller_document_requirements#update
     rule: platform_admin
@@ -662,6 +718,15 @@ routes:
     rule: platform_admin
   "POST /admin/products/access_queue(.:format)":
     to: admin/products#access_queue
+    rule: platform_admin
+  "POST /admin/product_categories(.:format)":
+    to: admin/product_categories#create
+    rule: platform_admin
+  "POST /admin/product_categories/:product_category_id/archival(.:format)":
+    to: admin/product_category_archivals#create
+    rule: platform_admin
+  "POST /admin/product_category_events/access(.:format)":
+    to: admin/product_category_events#access
     rule: platform_admin
   "POST /admin/seller_application_classifications(.:format)":
     to: admin/seller_application_classifications#create
@@ -857,6 +922,18 @@ routes:
     to: seller/product_imports#create
     rule: seller_permission
     permission: catalog
+  "POST /seller/product_import_preview(.:format)":
+    to: seller/product_import_previews#create
+    rule: seller_permission
+    permission: catalog
+  "POST /seller/product_import_preview_page(.:format)":
+    to: seller/product_import_preview_pages#create
+    rule: seller_permission
+    permission: catalog
+  "POST /seller/product_import_confirmation(.:format)":
+    to: seller/product_import_confirmations#create
+    rule: seller_permission
+    permission: catalog
   "POST /seller/products(.:format)":
     to: seller/products#create
     rule: seller_permission
@@ -962,6 +1039,9 @@ routes:
     rule: platform_admin
   "PUT /admin/seller_application_classifications/:id(.:format)":
     to: admin/seller_application_classifications#update
+    rule: platform_admin
+  "PUT /admin/product_categories/:id(.:format)":
+    to: admin/product_categories#update
     rule: platform_admin
   "PUT /admin/seller_document_requirements/:id(.:format)":
     to: admin/seller_document_requirements#update

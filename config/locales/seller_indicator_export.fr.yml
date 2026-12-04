@@ -1,0 +1,20 @@
+fr:
+  seller_indicator_export:
+    download: "Télécharger les indicateurs CSV et PDF"
+    title: "Indicateurs vendeur"
+    timestamp: "Instantané"
+    indicator: "Indicateur"
+    value: "Valeur"
+    empty: "Aucun indicateur n’est accessible avec vos permissions."
+    unavailable: "L’export ne peut pas être journalisé. Réessayez plus tard."
+    rate_limited: "Trop de demandes d’export. Réessayez plus tard."
+    labels:
+      submitted_orders: "Nouvelles commandes"
+      preparing_orders: "Commandes en préparation"
+      ready_orders: "Commandes prêtes"
+      out_of_stock: "Produits en rupture"
+      low_stock: "Produits en stock faible, hors rupture"
+      group_requests: "Demandes de groupe en attente"
+      professional_customers: "Fiches professionnelles non archivées"
+      preparing_drafts: "Brouillons en préparation"
+      unread_messages: "Notifications de message non lues"

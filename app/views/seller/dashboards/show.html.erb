@@ -4,6 +4,11 @@
   <% unless @open_shop %>
     <p class="mt-3 text-slate-700"><%= t("shop_selection.closed_history") %></p>
   <% end %>
+  <% if Rails.configuration.x.seller_indicator_export_enabled && @access.allows?("exports") %>
+    <%= button_to t("seller_indicator_export.download"), seller_indicator_export_path,
+      params: { shop_context_version: Current.session.shop_context_version }, form: { data: { turbo: false } },
+      class: "mt-4 rounded-lg bg-emerald-900 px-4 py-2 font-semibold text-white" %>
+  <% end %>
 
   <% has_sections = @access.allows?("orders") || @access.allows?("invoice_drafts") || @access.allows?("messaging") ||
     (@open_shop && (@access.owner? || %w[catalog stock deliveries professional_customers group_offers communications staff].any? { @access.allows?(it) })) %>
@@ -13,6 +18,8 @@
         <article class="rounded-2xl border border-slate-200 p-4" data-dashboard-section="orders">
           <h2 class="font-serif text-xl"><%= t("seller_dashboard.orders") %></h2>
           <p class="mt-2"><%= t("seller_dashboard.submitted_orders", count: @submitted_orders) %></p>
+          <p><%= t("seller_dashboard.preparing_orders", count: @preparing_orders) %></p>
+          <p><%= t("seller_dashboard.ready_orders", count: @ready_orders) %></p>
           <%= link_to t("seller_dashboard.view_orders"), seller_orders_path, class: "mt-3 inline-flex font-semibold text-emerald-900 underline" %>
         </article>
       <% end %>
@@ -52,6 +59,7 @@
       <% if @open_shop && @access.allows?("professional_customers") %>
         <article class="rounded-2xl border border-slate-200 p-4" data-dashboard-section="professional_customers">
           <h2 class="font-serif text-xl"><%= t("seller_dashboard.professional_customers") %></h2>
+          <p class="mt-2"><%= t("seller_dashboard.unarchived_professional_customers", count: @unarchived_professional_customers) %></p>
           <%= link_to t("seller_dashboard.view_professional_customers"), seller_professional_customers_path, class: "mt-3 inline-flex font-semibold text-emerald-900 underline" %>
         </article>
       <% end %>

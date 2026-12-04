@@ -101,6 +101,24 @@ class SellerCatalogStockAccessTest < ActionDispatch::IntegrationTest
     end
   end
 
+  test "product code assignment requires catalogue permission and remains shop scoped after withdrawal" do
+    membership = add_member(@staff, %w[catalog stock])
+    sign_in_as(@staff)
+    patch seller_product_path(@product), params: { product: { code: "P01" } }
+    assert_redirected_to seller_products_path
+    assert_equal "P01", ActsAsTenant.with_tenant(@shop) { @product.reload.code }
+
+    patch seller_product_path(@other_product), params: { product: { code: "P02" } }
+    assert_response :not_found
+    assert_nil ActsAsTenant.with_tenant(@other_shop) { @other_product.reload.code }
+
+    with_session(@owner) { ShopStaffWorkflow.new(actor: @owner, shop: @shop).update_permissions!(membership.id, %w[stock]) }
+    product = ActsAsTenant.with_tenant(@shop) { Product.create!(name: "Sans code") }
+    patch seller_product_path(product), params: { product: { code: "P03" } }
+    assert_response :not_found
+    assert_nil ActsAsTenant.with_tenant(@shop) { product.reload.code }
+  end
+
   test "catalog import is limited to the selected shop and denied after permission withdrawal" do
     category = ProductCategory.create!(name: "Épicerie")
     membership = add_member(@staff, %w[catalog stock])

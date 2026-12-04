@@ -1,0 +1,21 @@
+<section class="mx-auto w-full max-w-4xl space-y-6">
+  <h1 class="font-serif text-3xl font-semibold text-emerald-950"><%= t("admin_categories.journal") %></h1>
+  <%= form_with url: access_admin_product_category_events_path, class: "space-y-3 rounded-2xl bg-white p-5" do |form| %>
+    <%= form.label :access_reason, t("admin_categories.access_reason"), class: "block font-medium" %>
+    <%= form.text_field :access_reason, required: true, maxlength: 500, class: "block w-full rounded-xl border p-3" %>
+    <%= form.submit t("admin_categories.consult"), class: "min-h-11 rounded-xl bg-emerald-900 px-4 py-2 text-white" %>
+  <% end %>
+  <% if @events %>
+    <% @events.each do |event| %>
+      <article class="space-y-1 rounded-2xl bg-white p-5">
+        <p><%= l(event.created_at, format: :short) %> — <%= t("admin_categories.actions.#{event.action}") %></p>
+        <p><%= t("admin_categories.event_category", id: event.product_category_id) %></p>
+        <p><%= t("admin_categories.event_actor", id: event.actor_id) %></p>
+        <p><%= t("admin_categories.reason") %> : <%= event.reason %></p>
+        <% if event.previous_name %><p><%= t("admin_categories.previous_name") %> : <%= event.previous_name %></p><% end %>
+        <% if event.new_name %><p><%= t("admin_categories.new_name") %> : <%= event.new_name %></p><% end %>
+      </article>
+    <% end %>
+    <% if @pagy.pages > 1 %><nav aria-label="<%= t("pagination.label") %>"><%== @pagy.series_nav %></nav><% end %>
+  <% end %>
+</section>

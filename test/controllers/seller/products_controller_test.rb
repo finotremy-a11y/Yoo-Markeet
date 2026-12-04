@@ -26,6 +26,54 @@ class Seller::ProductsControllerTest < ActionDispatch::IntegrationTest
     assert_equal "Tomates anciennes", ActsAsTenant.with_tenant(@shop) { product.reload.name }
   end
 
+  test "a seller assigns an optional code once and a forged change is rejected" do
+    product = ActsAsTenant.with_tenant(@shop) { Product.create!(name: "Tomates") }
+    get edit_seller_product_path(product)
+    assert_select "input[name='product[code]']"
+    patch seller_product_path(product), params: { product: { code: " P-01 " } }
+    assert_redirected_to seller_products_path
+    assert_equal "P-01", ActsAsTenant.with_tenant(@shop) { product.reload.code }
+    get edit_seller_product_path(product)
+    assert_select "input[name='product[code]']", count: 0
+    assert_select "p", text: "P-01"
+    [ "P-02", "" ].each do |code|
+      patch seller_product_path(product), params: { product: { name: "Non enregistré", code: } }
+      assert_response :unprocessable_entity
+      assert_select "[role=alert]", text: /ne peut pas être modifié ou effacé/
+      ActsAsTenant.with_tenant(@shop) do
+        assert_equal "Tomates", product.reload.name
+        assert_equal "P-01", product.code
+      end
+    end
+  end
+
+  test "creating products handles valid, invalid and duplicate codes without partial writes" do
+    post seller_products_path, params: { product: { name: "Pomme", code: " 001/LOT " } }
+    assert_redirected_to seller_products_path
+    assert_equal "001/LOT", ActsAsTenant.with_tenant(@shop) { Product.find_by!(name: "Pomme").code }
+
+    [ [ "-LOT", /doit comporter/ ], [ "001/LOT", /déjà utilisé/ ] ].each do |code, message|
+      assert_no_difference -> { ActsAsTenant.with_tenant(@shop) { Product.count } } do
+        post seller_products_path, params: { product: { name: "Refusé", code: }, pricing: { base: "3.25" } }
+        assert_response :unprocessable_entity
+        assert_select "[role=alert]", text: message
+        assert_select "input[name='pricing[base]'][value='3.25']"
+      end
+    end
+  end
+
+  test "an invalid price rolls back an initial code assignment" do
+    product = ActsAsTenant.with_tenant(@shop) { Product.create!(name: "Pomme") }
+    patch seller_product_path(product), params: { product: { name: "Non enregistré", code: "P01" }, pricing: { base: "invalide" } }
+    assert_response :unprocessable_entity
+    assert_select "[role=alert]", text: /règles de prix ou de quantité/
+    ActsAsTenant.with_tenant(@shop) do
+      assert_equal "Pomme", product.reload.name
+      assert_nil product.code
+      assert_empty product.price_rules
+    end
+  end
+
   test "a seller configures a canonical unit, exact order rules, and a cent-exact base price" do
     post seller_products_path, params: {
       product: { name: "Pois chiches", unit_code: "kg", minimum_quantity: "0,500", quantity_step: "0,250" },

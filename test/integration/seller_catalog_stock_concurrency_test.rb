@@ -8,6 +8,8 @@ class SellerCatalogStockConcurrencyTest < ActionDispatch::IntegrationTest
   self.use_transactional_tests = false
 
   setup do
+    @previous_correction_setting = Rails.configuration.x.product_code_correction_enabled
+    Rails.configuration.x.product_code_correction_enabled = true
     @owner = User.create!(email_address: "lock-owner@example.com", password: "password-long-enough", email_verified_at: Time.current)
     application = SellerApplication.create!(user: @owner, status: "accepted")
     @owner.update!(seller: true)
@@ -22,6 +24,7 @@ class SellerCatalogStockConcurrencyTest < ActionDispatch::IntegrationTest
   end
 
   teardown do
+    Rails.configuration.x.product_code_correction_enabled = @previous_correction_setting
     Current.reset
     users = [ @owner, @staff ]
     ActsAsTenant.without_tenant do
@@ -29,7 +32,10 @@ class SellerCatalogStockConcurrencyTest < ActionDispatch::IntegrationTest
       PersonalNotification.where(user_id: users.map(&:id)).delete_all
       events.delete_all
       StockMovement.where(shop_id: @shop.id).delete_all
-      [ ShopStaffEvent, ShopStaffPermission, ShopStaffInvitation, ShopStaffMembership, ProductInventory, Product ].each { _1.where(shop_id: @shop.id).delete_all }
+      Product.transaction do
+        [ ShopStaffEvent, ShopStaffPermission, ShopStaffInvitation, ShopStaffMembership, ProductImportPreview,
+          ProductPriceRule, ProductInventory, ProductCodeCorrection, ProductCodeReservation, Product ].each { _1.where(shop_id: @shop.id).delete_all }
+      end
     end
     Session.where(user_id: users.map(&:id)).delete_all
     @shop.delete
@@ -152,7 +158,305 @@ class SellerCatalogStockConcurrencyTest < ActionDispatch::IntegrationTest
     worker&.join(30)
   end
 
+  test "concurrent code assignments cannot overwrite the first assignment" do
+    worker = nil
+    backend_pid = Queue.new
+    ActsAsTenant.with_tenant(@shop) do
+      Product.transaction do
+        @product.lock!
+        @product.update!(code: "FIRST")
+        worker = Thread.new do
+          ActiveRecord::Base.connection_pool.with_connection do |connection|
+            ActsAsTenant.with_tenant(@shop) do
+              stale = Product.find(@product.id)
+              stale.code = "SECOND"
+              backend_pid << connection.select_value("SELECT pg_backend_pid()")
+              begin
+                stale.save!
+                :saved
+              rescue ActiveRecord::RecordInvalid
+                :immutable
+              end
+            end
+          ensure
+            Current.reset
+          end
+        end
+        wait_for_blocking(backend_pid)
+      end
+      assert_equal :immutable, Timeout.timeout(30) { worker.value }
+      assert_equal "FIRST", @product.reload.code
+    end
+  ensure
+    worker&.join(30)
+  end
+
+  test "concurrent creation of the same shop code is decided by the unique index" do
+    worker = nil
+    backend_pid = Queue.new
+    ActsAsTenant.with_tenant(@shop) do
+      Product.transaction do
+        @product.update!(code: "SAME")
+        worker = Thread.new do
+          ActiveRecord::Base.connection_pool.with_connection do |connection|
+            ActsAsTenant.with_tenant(@shop) do
+              duplicate = Product.new(name: "Doublon", code: "SAME")
+              backend_pid << connection.select_value("SELECT pg_backend_pid()")
+              begin
+                duplicate.save!(validate: false)
+                :saved
+              rescue ActiveRecord::RecordNotUnique
+                :duplicate
+              end
+            end
+          ensure
+            Current.reset
+          end
+        end
+        wait_for_blocking(backend_pid)
+      end
+      assert_equal :duplicate, Timeout.timeout(30) { worker.value }
+      assert_equal 1, Product.where(code: "SAME").count
+    end
+  ensure
+    worker&.join(30)
+  end
+
+  test "confirmation waiting for a product change rejects the entire preview" do
+    previous_setting = Rails.configuration.x.product_import_preview_enabled
+    Rails.configuration.x.product_import_preview_enabled = true
+    @category = ProductCategory.create!(name: "Épicerie")
+    session = @owner.sessions.create!
+    Current.session = session
+    preview = ActsAsTenant.with_tenant(@shop) do
+      @product.update!(code: "A")
+      ProductImportWorkflow.prepare!(file: preview_csv, shop: @shop, actor: @owner)
+    end
+    backend_pid = Queue.new
+    worker = nil
+    ActsAsTenant.with_tenant(@shop) do
+      Product.transaction do
+        @product.lock!
+        @product.update!(name: "Modification concurrente")
+        worker = confirmation_worker(session, preview[:token], backend_pid)
+        wait_for_blocking(backend_pid)
+      end
+      assert_equal :changed, Timeout.timeout(30) { worker.value }
+      assert_equal "Modification concurrente", @product.reload.name
+      assert_not Product.exists?(code: "B")
+      assert_empty ProductPriceRule.all
+    end
+  ensure
+    worker&.join(30)
+    Rails.configuration.x.product_import_preview_enabled = previous_setting
+  end
+
+  test "simultaneous confirmations serialize and produce one receipt and one set of prices" do
+    previous_setting = Rails.configuration.x.product_import_preview_enabled
+    Rails.configuration.x.product_import_preview_enabled = true
+    @category = ProductCategory.create!(name: "Épicerie")
+    session = @owner.sessions.create!
+    Current.session = session
+    preview = ActsAsTenant.with_tenant(@shop) do
+      @product.update!(code: "A")
+      ProductImportWorkflow.prepare!(file: preview_csv, shop: @shop, actor: @owner)
+    end
+    backend_pid = Queue.new
+    workers = []
+    Shop.transaction do
+      @shop.lock!
+      2.times { workers << confirmation_worker(session, preview[:token], backend_pid) }
+      2.times { wait_for_blocking(backend_pid) }
+    end
+    assert_equal [ [ 1, 1 ], [ 1, 1 ] ], workers.map { |worker| Timeout.timeout(30) { worker.value } }
+    ActsAsTenant.with_tenant(@shop) do
+      assert_equal 2, Product.count
+      assert_equal 2, ProductPriceRule.active.count
+      assert_equal "confirmed", ProductImportPreview.sole.state
+    end
+  ensure
+    workers&.each { _1.join(30) }
+    Rails.configuration.x.product_import_preview_enabled = previous_setting
+  end
+
+  test "confirmation waiting for category archival rejects the entire preview" do
+    previous_setting = Rails.configuration.x.product_import_preview_enabled
+    Rails.configuration.x.product_import_preview_enabled = true
+    @category = ProductCategory.create!(name: "Épicerie")
+    session = @owner.sessions.create!
+    Current.session = session
+    preview = ActsAsTenant.with_tenant(@shop) do
+      @product.update!(code: "A")
+      ProductImportWorkflow.prepare!(file: preview_csv, shop: @shop, actor: @owner)
+    end
+    backend_pid = Queue.new
+    worker = nil
+    ProductCategory.transaction do
+      @category.lock!
+      @category.update!(archived_at: Time.current)
+      worker = confirmation_worker(session, preview[:token], backend_pid)
+      wait_for_blocking(backend_pid)
+    end
+    assert_equal :changed, Timeout.timeout(30) { worker.value }
+    ActsAsTenant.with_tenant(@shop) do
+      assert_equal "Farine", @product.reload.name
+      assert_not Product.exists?(code: "B")
+      assert_empty ProductPriceRule.all
+    end
+  ensure
+    worker&.join(30)
+    Rails.configuration.x.product_import_preview_enabled = previous_setting
+  end
+
+  test "simultaneous code corrections cannot overwrite the winning correction" do
+    session = @owner.sessions.create!
+    Current.session = session
+    tokens = ActsAsTenant.with_tenant(@shop) do
+      @product.update!(code: "A")
+      [ "B", "C" ].map { correction_preview(_1) }
+    end
+    backend_pid = Queue.new
+    workers = []
+    User.transaction do
+      @owner.lock!
+      2.times { |index| workers << correction_worker(session, tokens[index], backend_pid) }
+      2.times { wait_for_blocking(backend_pid) }
+    end
+    assert_equal [ :changed, :corrected ], workers.map { |worker| Timeout.timeout(30) { worker.value } }.sort
+    ActsAsTenant.with_tenant(@shop) do
+      assert_equal 1, ProductCodeCorrection.count
+      assert_equal 2, ProductCodeReservation.count
+      assert_includes %w[B C], @product.reload.code
+    end
+  ensure
+    workers&.each { _1.join(30) }
+  end
+
+  test "a correction waiting on owner revocation is refused after the revocation commits" do
+    session = @owner.sessions.create!
+    Current.session = session
+    token = ActsAsTenant.with_tenant(@shop) do
+      @product.update!(code: "A")
+      correction_preview("B")
+    end
+    backend_pid = Queue.new
+    worker = nil
+    User.transaction do
+      @owner.lock!
+      @owner.update!(seller: false)
+      worker = correction_worker(session, token, backend_pid)
+      wait_for_blocking(backend_pid)
+    end
+    assert_equal :denied, Timeout.timeout(30) { worker.value }
+    assert_equal "A", @product.reload.code
+  ensure
+    worker&.join(30)
+  end
+
+  test "a correction refuses a code assigned by a concurrent committed product creation" do
+    session = @owner.sessions.create!
+    Current.session = session
+    token = ActsAsTenant.with_tenant(@shop) do
+      @product.update!(code: "A")
+      correction_preview("B")
+    end
+    backend_pid = Queue.new
+    worker = nil
+    ActsAsTenant.with_tenant(@shop) do
+      Product.transaction do
+        Product.create!(name: "Attribution concurrente", code: "B")
+        worker = correction_worker(session, token, backend_pid)
+        wait_for_blocking(backend_pid)
+      end
+      assert_equal :reserved, Timeout.timeout(30) { worker.value }
+      assert_equal "A", @product.reload.code
+      assert_empty ProductCodeCorrection.all
+    end
+  ensure
+    worker&.join(30)
+  end
+
+  test "import confirmation waiting on a correction cannot recreate its retired code" do
+    previous_setting = Rails.configuration.x.product_import_preview_enabled
+    Rails.configuration.x.product_import_preview_enabled = true
+    @category = ProductCategory.create!(name: "Épicerie")
+    session = @owner.sessions.create!
+    Current.session = session
+    preview, token = ActsAsTenant.with_tenant(@shop) do
+      @product.update!(code: "A")
+      [ ProductImportWorkflow.prepare!(file: preview_csv, shop: @shop, actor: @owner), correction_preview("C") ]
+    end
+    backend_pid = Queue.new
+    worker = nil
+    ActsAsTenant.with_tenant(@shop) do
+      User.transaction do
+        ProductCodeCorrectionWorkflow.confirm!(product_id: @product.id, token:, password: "password-long-enough", shop: @shop, actor: @owner)
+        worker = confirmation_worker(session, preview.fetch(:token), backend_pid)
+        wait_for_blocking(backend_pid)
+      end
+      assert_equal :unavailable, Timeout.timeout(30) { worker.value }
+      assert_equal "C", @product.reload.code
+      assert_not Product.exists?(code: "A")
+      assert_not Product.exists?(code: "B")
+      assert_empty ProductPriceRule.all
+    end
+  ensure
+    worker&.join(30)
+    Rails.configuration.x.product_import_preview_enabled = previous_setting
+  end
+
   private
+    def correction_preview(new_code)
+      ProductCodeCorrectionWorkflow.preview!(product_id: @product.id, new_code:, reason: "Correction synthétique",
+        shop: @shop, actor: @owner).fetch(:token)
+    end
+
+    def correction_worker(session, token, backend_pid)
+      Thread.new do
+        ActiveRecord::Base.connection_pool.with_connection do |connection|
+          Current.session = Session.find(session.id)
+          ActsAsTenant.with_tenant(@shop) do
+            backend_pid << connection.select_value("SELECT pg_backend_pid()")
+            begin
+              ProductCodeCorrectionWorkflow.confirm!(product_id: @product.id, token:, password: "password-long-enough", shop: @shop, actor: @owner)
+              :corrected
+            rescue ProductCodeCorrectionWorkflow::Invalid => error
+              error.code
+            rescue Pundit::NotAuthorizedError
+              :denied
+            end
+          end
+        ensure
+          Current.reset
+        end
+      end
+    end
+
+    def preview_csv
+      StringIO.new("code;name;description;category;base_price;unit;minimum_quantity;quantity_step\n" \
+        "A;Premier;;Épicerie;2;kg;1;1\nB;Deuxième;;Épicerie;3;kg;1;1\n")
+    end
+
+    def confirmation_worker(session, token, backend_pid)
+      Thread.new do
+        ActiveRecord::Base.connection_pool.with_connection do |connection|
+          Current.session = Session.find(session.id)
+          ActsAsTenant.with_tenant(@shop) do
+            backend_pid << connection.select_value("SELECT pg_backend_pid()")
+            begin
+              ProductImportWorkflow.confirm!(token: token, shop: @shop, actor: @owner)
+            rescue ProductImportWorkflow::Changed
+              :changed
+            rescue ProductImportWorkflow::Unavailable
+              :unavailable
+            end
+          end
+        ensure
+          Current.reset
+        end
+      end
+    end
+
     def import_worker(session, backend_pid, category: "Épicerie")
       Thread.new do
         ActiveRecord::Base.connection_pool.with_connection do |connection|

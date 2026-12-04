@@ -9,8 +9,11 @@ module Seller
       @open_shop = @shop.closed_at.nil?
 
       if @access.allows?("orders")
-        @submitted_orders = policy_scope(Order, policy_scope_class: SellerOrderPolicy::Scope)
-          .where(shop_id: @shop.id, status: "submitted").count
+        order_counts = policy_scope(Order, policy_scope_class: SellerOrderPolicy::Scope)
+          .where(shop_id: @shop.id, status: %w[submitted preparing ready]).group(:status).count
+        @submitted_orders = order_counts.fetch("submitted", 0)
+        @preparing_orders = order_counts.fetch("preparing", 0)
+        @ready_orders = order_counts.fetch("ready", 0)
       end
 
       if @open_shop && @access.allows?("stock")
@@ -23,6 +26,10 @@ module Seller
 
       if @open_shop && @access.owner? && Current.user.seller?
         @group_requests = policy_scope(GroupRequest).where(shop_id: @shop.id, status: "pending").count
+      end
+
+      if @open_shop && @access.allows?("professional_customers")
+        @unarchived_professional_customers = policy_scope(ProfessionalCustomer).available.where(shop_id: @shop.id).count
       end
 
       if @access.allows?("invoice_drafts")

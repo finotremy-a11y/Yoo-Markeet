@@ -267,6 +267,7 @@ fr:
         seller_application: Demande vendeur
       product:
         name: Nom du produit
+        code: Code produit
         description: Description
         category: Catégorie
         product_category: Catégorie du référentiel
@@ -294,6 +295,10 @@ fr:
       models:
         product:
           attributes:
+            code:
+              invalid: doit comporter 1 à 100 caractères, commencer par une lettre ou un chiffre et contenir uniquement des lettres non accentuées, chiffres, tirets, points, barres obliques ou tirets bas
+              taken: est déjà utilisé dans cette boutique
+              immutable: ne peut pas être modifié ou effacé après attribution
             product_category:
               inactive: doit correspondre à une catégorie globale active
         product_category:
@@ -317,7 +322,148 @@ fr:
     close_description: La fermeture est définitive. Les commandes en cours doivent d’abord être résolues. Les justificatifs du dossier vendeur sont conservés selon la matrice.
     close_confirmation: Confirmer la fermeture définitive de votre boutique ?
     closed: Cette boutique est fermée.
+  seller_professional_customer_export:
+    title: Exporter les clients professionnels
+    format: Format du fichier
+    explanation: "Le fichier contient uniquement l’identifiant, le nom professionnel, la référence et la date de création des fiches non archivées. Aucun filtre temporel ; 5 000 fiches maximum. Aucun contact, adresse ni condition commerciale."
+    text_format: "En CSV, les noms et références sont préfixés par une apostrophe pour protéger les cellules de tableur et conserver les références comme texte. Importez ces colonnes au format texte ; certains logiciels affichent cette apostrophe. Le PDF ne contient pas ce préfixe."
+    generate: Générer le fichier
+    generating: Génération en cours…
+    ready: Export disponible
+    expiration: "Le fichier est privé, disponible pendant 24 heures au maximum dans cette session, et inaccessible dès qu’une fiche source ou vos accès changent."
+    download: Télécharger le fichier
+    back: Retour aux clients professionnels
+    rate_limited: Trop de demandes. Veuillez réessayer ultérieurement.
+    errors:
+      too_many: "L’annuaire contient plus de 5 000 fiches actives. Aucun fichier n’a été généré."
+      unavailable: "Ce fichier est indisponible ou expiré. Générez un nouvel export."
+      invalid_format: "Format de fichier non pris en charge."
+      unsupported_character: "Le PDF contient des caractères non pris en charge. Aucun fichier n’a été généré ; utilisez le CSV."
+    columns:
+      id: Identifiant
+      name: Nom professionnel
+      reference: Référence
+      created_at: Date de création
+  seller_order_export:
+    title: Exporter les commandes
+    format: Format du fichier
+    explanation: "L’export contient uniquement le numéro, la date de création et le statut des commandes non anonymisées. La période est limitée à 90 jours et 5 000 commandes."
+    from: Date de début
+    to: Date de fin
+    generate: Générer le fichier
+    generating: Génération en cours…
+    ready: Export disponible
+    expiration: "Le fichier est privé et disponible pendant 24 heures au maximum dans cette session."
+    download: Télécharger le fichier
+    back: Retour aux commandes
+    rate_limited: Trop de demandes. Veuillez réessayer ultérieurement.
+    errors:
+      invalid_period: "Période invalide : choisissez au maximum 90 jours calendaires."
+      too_many: "Plus de 5 000 commandes correspondent à cette période. Réduisez-la."
+      unavailable: "Ce fichier est indisponible ou expiré. Générez un nouvel export."
+      invalid_format: "Format de fichier non pris en charge."
+      unsupported_character: "Le PDF contient des caractères non pris en charge. Aucun fichier n’a été généré ; utilisez le CSV."
+    columns:
+      id: Numéro
+      created_at: Date de création
+      status: Statut
+  product_code_correction:
+    title: Corriger exceptionnellement le code
+    review: Vérifier la correction du code
+    previous_code: Code actuel
+    new_code: Nouveau code
+    reason: Motif de la correction
+    reason_help: "De 10 à 500 caractères. Ne saisissez aucune donnée personnelle inutile."
+    warning: "L’ancien code restera réservé et ne pourra plus être utilisé, même pour ce produit. Tous les aperçus d’import en attente de la boutique seront invalidés. Aucun stock, prix ou document historique ne sera modifié."
+    expiration: "Cet aperçu expire dans 10 minutes. Confirmez avec votre mot de passe."
+    password: Mot de passe actuel
+    preview: Vérifier avant correction
+    confirm: Confirmer la correction
+    confirming: Correction en cours…
+    back: Retour au produit
+    completed: "Le code a été corrigé. Les aperçus d’import en attente ont été invalidés."
+    errors:
+      password: Mot de passe incorrect. Aucune correction effectuée.
+      invalid: Code ou motif invalide. Vérifiez le format du code et la longueur du motif.
+      unchanged: Le nouveau code doit être différent du code actuel.
+      reserved: Ce code est déjà attribué ou réservé dans cette boutique.
+      changed: Le code du produit a changé. Refaites l’aperçu.
+      unavailable: Cet aperçu est invalide, expiré ou lié à une autre session. Refaites l’aperçu.
+      rate_limited: Trop de tentatives. Veuillez réessayer ultérieurement.
+  product_import_preview:
+    title: Aperçu de l’import catalogue
+    introduction: "Fichier CSV UTF-8 séparé par des points-virgules, limité à 2 Mio et 500 lignes."
+    submit: Prévisualiser le fichier
+    page: "Page %{page} sur %{pages}"
+    warning: "Un code inconnu crée un produit, même si un produit sans code porte le même nom. Vérifiez toutes les pages avant confirmation."
+    row: "Ligne %{number} — code %{code}"
+    create: Création
+    update: Mise à jour
+    previous: Valeurs actuelles
+    none: Non renseigné
+    boolean:
+      "true": Oui
+      "false": Non
+    moderation:
+      none: Aucune mesure
+      correction_requested: Correction demandée
+      suspended: Suspendu
+    previous_price: Prix de base actuel en euros
+    previous_page: Page précédente
+    next_page: Page suivante
+    confirm: Confirmer l’import entier
+    confirming: Import en cours…
+    invalid_title: Le fichier ne peut pas être importé
+    error: "Ligne %{row}, champ %{field} : %{message}"
+    back: Retour aux produits
+    receipt_title: Import terminé
+    receipt: "Produits créés : %{created} ; produits mis à jour : %{updated}."
+    changed: Les données ont changé ou le lot est invalide. Aucun changement n’a été enregistré ; refaites l’aperçu.
+    unavailable: Cet aperçu est indisponible, expiré ou incomplet. Refaites l’aperçu.
+    fields:
+      code: Code
+      name: Nom
+      description: Description
+      category: Catégorie
+      base_price: Prix de base en euros
+      unit: Unité
+      minimum_quantity: Quantité minimale
+      quantity_step: Pas de commande
+    current_fields:
+      name: Nom
+      description: Description
+      product_category_id: Catégorie
+      unit: Unité historique
+      unit_code: Code unité
+      minimum_quantity: Quantité minimale
+      quantity_step: Pas de commande
+      published: Publié
+      available: Disponible
+      moderation_status: Statut de modération
+    errors:
+      invalid_file: Fichier invalide.
+      file_too_large: Fichier trop volumineux.
+      invalid_encoding: Encodage UTF-8 invalide.
+      invalid_content: Caractère interdit dans le fichier.
+      malformed_csv: CSV mal formé.
+      missing_headers: En-têtes manquants.
+      duplicate_columns: Colonnes répétées.
+      unknown_columns: Colonnes inconnues.
+      missing_columns: Colonnes manquantes.
+      invalid_row_count: Nombre de lignes invalide.
+      invalid_column_count: Nombre de colonnes invalide.
+      blank: Valeur obligatoire.
+      too_long: Valeur trop longue.
+      unknown_or_archived: Catégorie inconnue ou archivée.
+      unknown: Unité inconnue.
+      invalid: Valeur invalide.
+      duplicate: Code présent plusieurs fois.
+      retired: Ancien code réservé. Corrigez le fichier et refaites l’aperçu.
+      product_invalid: "Modification incompatible avec le produit, ses règles de quantité ou ses tarifs."
   products:
+    code: Code produit facultatif
+    code_help: "1 à 100 caractères : lettres non accentuées, chiffres, tirets, points, barres obliques ou tirets bas. Commencez par une lettre ou un chiffre. Vérifiez le code : il ne pourra pas être modifié après enregistrement et aucun parcours de correction n’est encore disponible."
+    code_locked: Ce code ne peut pas être modifié après attribution.
     errors:
       invalid: Les règles de prix ou de quantité ne sont pas valides.
     title: Mes produits
@@ -403,6 +549,35 @@ fr:
       allocation: Confirmation
       release: Libération
       fulfillment: Sortie à la remise
+  admin_categories:
+    title: Catégories plateforme
+    journal: Journal des catégories
+    new: Nouvelle catégorie
+    name: Nom de la catégorie
+    reason: Motif
+    archive_reason: Motif de l’archivage
+    access_reason: Motif de consultation du journal
+    create: Créer
+    rename: Renommer
+    archive: Archiver
+    consult: Consulter
+    created: Catégorie créée.
+    updated: Catégorie renommée.
+    archived: Catégorie archivée.
+    active_status: Active
+    archived_status: Archivée
+    disabled: La gestion et le journal des catégories ne sont pas activés.
+    invalid: La modification est invalide ; aucune catégorie n’a été modifiée.
+    reason_required: Un motif de consultation est obligatoire.
+    journal_unavailable: Le journal est temporairement indisponible ; aucune opération n’a été autorisée.
+    event_category: "Identifiant de catégorie : %{id}"
+    event_actor: "Identifiant de l’acteur : %{id}"
+    previous_name: Ancien nom
+    new_name: Nouveau nom
+    actions:
+      created: Création
+      renamed: Renommage
+      archived: Archivage
   catalog:
     title: Catalogue
     shops_title: Boutiques

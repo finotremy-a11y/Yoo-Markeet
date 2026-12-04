@@ -89,6 +89,185 @@ class SellerDashboardsControllerTest < ActionDispatch::IntegrationTest
     assert_select "a[href=?]", seller_product_inventories_path
   end
 
+  test "preparing orders count follows selected shop, permission and withdrawal" do
+    grant(@membership, "orders")
+    grant(@other_membership, "orders")
+    sign_in_to(@shop)
+    get seller_dashboard_path
+    assert_select "[data-dashboard-section=orders]", text: /0 commande en préparation/
+
+    %w[submitted accepted preparing preparing ready in_delivery delivered refused cancelled].each_with_index do |status, index|
+      add_order(@shop, @other_owner, "status-#{index}", status:)
+    end
+    add_order(@other_shop, @owner, "other-preparing", status: "preparing")
+
+    get seller_dashboard_path
+    assert_response :success
+    assert_select "[data-dashboard-section=orders]", text: /1 nouvelle commande/
+    assert_select "[data-dashboard-section=orders]", text: /2 commandes en préparation/
+
+    select_shop(@other_shop)
+    get seller_dashboard_path
+    assert_select "[data-dashboard-section=orders]", text: /1 commande en préparation/
+    select_shop(@shop)
+    ActsAsTenant.with_tenant(@shop) { @membership.permissions.find_by!(permission: "orders").destroy! }
+    get seller_dashboard_path
+    assert_response :success
+    assert_select "[data-dashboard-section=orders]", count: 0
+    assert_no_match(/commandes? en préparation/, response.body)
+  end
+
+  test "ready orders count excludes other states and follows shop, permission and revocation" do
+    grant(@membership, "orders")
+    grant(@other_membership, "orders")
+    sign_in_to(@shop)
+    get seller_dashboard_path
+    assert_select "[data-dashboard-section=orders] p", text: "0 commande prête"
+
+    %w[submitted accepted preparing ready ready in_delivery delivered refused cancelled].each_with_index do |status, index|
+      add_order(@shop, @other_owner, "ready-state-#{index}", status:)
+    end
+    add_order(@other_shop, @owner, "ready-other", status: "ready")
+    get seller_dashboard_path
+    assert_response :success
+    assert_select "[data-dashboard-section=orders] p", text: "2 commandes prêtes"
+    assert_select "[data-dashboard-section=orders] p", count: 3
+    select_shop(@other_shop)
+    get seller_dashboard_path
+    assert_select "[data-dashboard-section=orders] p", text: "1 commande prête"
+    select_shop(@shop)
+
+    ActsAsTenant.with_tenant(@shop) { @membership.permissions.find_by!(permission: "orders").destroy! }
+    grant(@membership, "deliveries")
+    grant(@membership, "payments")
+    get seller_dashboard_path
+    assert_response :success
+    assert_select "[data-dashboard-section=orders]", count: 0
+    assert_no_match(/commandes? prêtes?/, response.body)
+
+    grant(@membership, "orders")
+    get seller_dashboard_path
+    assert_select "[data-dashboard-section=orders] p", text: "2 commandes prêtes"
+    ActsAsTenant.with_tenant(@shop) { @membership.update!(status: "revoked", revoked_at: Time.current, revoked_by: @owner) }
+    get seller_dashboard_path
+    assert_redirected_to shop_selection_path
+    assert_no_match(/commandes? prêtes?/, response.body)
+  end
+
+  test "unarchived professional customer count is isolated and follows selected shop" do
+    grant(@membership, "professional_customers")
+    grant(@other_membership, "professional_customers")
+    sign_in_to(@shop)
+    get seller_dashboard_path
+    assert_response :success
+    assert_select "[data-dashboard-section=professional_customers] p", text: "0 fiche professionnelle non archivée"
+
+    ActsAsTenant.with_tenant(@shop) do
+      ProfessionalCustomer.create!(name: "Private customer A", reference: "PRIVATE-A", created_at: 2.years.ago)
+      ProfessionalCustomer.create!(name: "Private customer B")
+      ProfessionalCustomer.create!(name: "Archived customer", archived_at: Time.current)
+    end
+    ActsAsTenant.with_tenant(@other_shop) { ProfessionalCustomer.create!(name: "Other shop customer") }
+
+    get seller_dashboard_path
+    assert_response :success
+    assert_select "[data-dashboard-section=professional_customers] p", text: "2 fiches professionnelles non archivées"
+    assert_select "[data-dashboard-section=professional_customers] p", count: 1
+    assert_no_match(/Private customer|PRIVATE-A|Archived customer|Other shop customer/, response.body)
+    assert_includes response.headers["Cache-Control"], "no-store"
+    select_shop(@other_shop)
+    get seller_dashboard_path
+    assert_select "[data-dashboard-section=professional_customers] p", text: "1 fiche professionnelle non archivée"
+    select_shop(@shop)
+    get seller_dashboard_path
+    assert_select "[data-dashboard-section=professional_customers] p", text: "2 fiches professionnelles non archivées"
+  end
+
+  test "professional customer count requires its permission and disappears on revocation" do
+    ActsAsTenant.with_tenant(@shop) { ProfessionalCustomer.create!(name: "Restricted customer") }
+    grant(@membership, "exports")
+    sign_in_to(@shop)
+    get seller_dashboard_path
+    assert_response :success
+    assert_select "[data-dashboard-section=professional_customers]", count: 0
+
+    grant(@membership, "professional_customers")
+    get seller_dashboard_path
+    assert_select "[data-dashboard-section=professional_customers] p", text: "1 fiche professionnelle non archivée"
+    ActsAsTenant.with_tenant(@shop) { @membership.permissions.find_by!(permission: "professional_customers").destroy! }
+    get seller_dashboard_path
+    assert_response :success
+    assert_select "[data-dashboard-section=professional_customers]", count: 0
+    assert_no_match(/fiche professionnelle non archivée/, response.body)
+
+    grant(@membership, "professional_customers")
+    get seller_dashboard_path
+    assert_select "[data-dashboard-section=professional_customers] p", text: "1 fiche professionnelle non archivée"
+    ActsAsTenant.with_tenant(@shop) { @membership.update!(status: "revoked", revoked_at: Time.current, revoked_by: @owner) }
+    get seller_dashboard_path
+    assert_redirected_to shop_selection_path
+    assert_no_match(/fiche professionnelle non archivée/, response.body)
+  end
+
+  test "closing shop hides professional customer count from owner and rejects collaborator" do
+    ActsAsTenant.with_tenant(@shop) { ProfessionalCustomer.create!(name: "Closed shop customer") }
+    grant(@membership, "professional_customers")
+    sign_in_as(@owner)
+    get seller_dashboard_path
+    assert_response :success
+    assert_select "[data-dashboard-section=professional_customers] p", text: "1 fiche professionnelle non archivée"
+    sign_in_to(@shop)
+    get seller_dashboard_path
+    assert_select "[data-dashboard-section=professional_customers] p", text: "1 fiche professionnelle non archivée"
+
+    @shop.update!(closed_at: Time.current)
+    get seller_dashboard_path
+    assert_redirected_to shop_selection_path
+    assert_no_match(/fiche professionnelle non archivée/, response.body)
+    sign_in_as(@owner)
+    get seller_dashboard_path
+    assert_response :success
+    assert_select "p", I18n.t("shop_selection.closed_history")
+    assert_select "[data-dashboard-section=professional_customers]", count: 0
+    assert_no_match(/fiche professionnelle non archivée/, response.body)
+  end
+
+  test "owner sees preparing and ready orders in closed shop history" do
+    add_order(@shop, @other_owner, "closed-preparing", status: "preparing")
+    add_order(@other_shop, @owner, "closed-other", status: "preparing")
+    add_order(@shop, @other_owner, "closed-ready", status: "ready")
+    add_order(@other_shop, @owner, "closed-other-ready", status: "ready")
+    sign_in_as(@owner)
+    get seller_dashboard_path
+    assert_response :success
+    assert_select "[data-dashboard-section=orders]", text: /1 commande en préparation/
+    assert_select "[data-dashboard-section=orders] p", text: "1 commande prête"
+
+    @shop.update!(closed_at: Time.current)
+    @owner.update!(seller: false)
+    get seller_dashboard_path
+    assert_response :success
+    assert_select "p", I18n.t("shop_selection.closed_history")
+    assert_select "[data-dashboard-section=orders]", text: /1 commande en préparation/
+    assert_select "[data-dashboard-section=orders] p", text: "1 commande prête"
+  end
+
+  test "closing shop removes collaborator access to preparing and ready order counts" do
+    grant(@membership, "orders")
+    add_order(@shop, @other_owner, "staff-closed", status: "preparing")
+    add_order(@shop, @other_owner, "staff-closed-ready", status: "ready")
+    sign_in_to(@shop)
+    get seller_dashboard_path
+    assert_select "[data-dashboard-section=orders]", text: /1 commande en préparation/
+    assert_select "[data-dashboard-section=orders] p", text: "1 commande prête"
+
+    @shop.update!(closed_at: Time.current)
+    get seller_dashboard_path
+    assert_redirected_to shop_selection_path
+    assert_no_match(/commandes? en préparation/, response.body)
+    assert_no_match(/commandes? prêtes?/, response.body)
+  end
+
   test "owner sees only own pending group requests and closed shop history stays available" do
     ActsAsTenant.with_tenant(@shop) do
       GroupRequest.create!(requested_by: @other_owner, representative_name: "Camille",
@@ -210,13 +389,14 @@ class SellerDashboardsControllerTest < ActionDispatch::IntegrationTest
       assert_response :see_other
     end
 
-    def add_order(shop, buyer, key)
+    def add_order(shop, buyer, key, status: "submitted")
       ActsAsTenant.with_tenant(shop) do
         point = FulfillmentPoint.create!(name: "Retrait", mode: "pickup", location: "Cour")
         slot = point.fulfillment_slots.create!(shop:, starts_at: 2.days.from_now,
           ends_at: 2.days.from_now + 1.hour, closes_at: 1.day.from_now, capacity: 1)
         Order.create!(user: buyer, fulfillment_slot: slot, submission_key: key, summary_digest: "digest",
-          summary: { point: { mode: "pickup" } }, subtotal_cents: 0, fee_cents: 0, total_cents: 0)
+          summary: { point: { mode: "pickup" } }, subtotal_cents: 0, fee_cents: 0, total_cents: 0,
+          status:, fulfillment_confirmation_required: status == "submitted")
       end
     end
 

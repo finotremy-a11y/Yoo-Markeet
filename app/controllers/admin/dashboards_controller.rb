@@ -11,8 +11,11 @@ module Admin
       @closed_shop_count = Shop.where.not(closed_at: nil).count
       @account_counts = User.group(account_state).count
       @product_report_count = policy_scope(ProductReport).where(closed_at: nil).count
-      @review_counts = policy_scope(ProductModerationReview)
-        .where(status: %w[received in_review waiting_for_information]).group(:status).count
+      @suspended_product_count = policy_scope(Product).where(moderation_status: "suspended").count
+      @active_category_count = policy_scope(ProductCategory, policy_scope_class: AdminProductCategoryPolicy::Scope).active.count
+      reviews = policy_scope(ProductModerationReview)
+      @review_counts = reviews.where(status: %w[received in_review waiting_for_information]).group(:status).count
+      @overdue_review_count = reviews.decision_overdue.count
       @message_report_count = policy_scope(MessageReport).where(status: "open").count
     end
 
