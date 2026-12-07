@@ -24,7 +24,7 @@ class PurgeUnverifiedAccountsJob < ApplicationJob
   def perform(at: Time.current)
     candidates = User.where(email_verified_at: nil, moderation_suspended_at: nil, moderation_decision_id: nil)
       .where(unverified_account_expires_at: ..at)
-    RETAINED_REFERENCES.each do |model_name, column|
+    retained_references.each do |model_name, column|
       candidates = candidates.where.not(id: model_name.constantize.where.not(column => nil).select(column))
     end
     candidates.find_each do |user|
@@ -42,6 +42,12 @@ class PurgeUnverifiedAccountsJob < ApplicationJob
 
   private
     def retained_reference?(user_id)
-      RETAINED_REFERENCES.any? { |model_name, column| model_name.constantize.exists?(column => user_id) }
+      retained_references.any? { |model_name, column| model_name.constantize.exists?(column => user_id) }
+    end
+
+    def retained_references
+      return RETAINED_REFERENCES unless AccountMailDelivery.table_exists?
+
+      RETAINED_REFERENCES + [ %w[AccountMailDelivery user_id] ]
     end
 end

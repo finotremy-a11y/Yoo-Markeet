@@ -8,7 +8,8 @@ class PrivateExportDiagnostic
   MAX_ENTRIES = 30_000
   MAX_SECONDS = 30
   GRACE = 1.hour
-  UNCERTAIN = %w[transient changed ambiguous foreign_reference out_of_scope missing_attachment incomplete_upload unknown].freeze
+  UNCERTAIN = %w[transient changed ambiguous foreign_reference out_of_scope missing_attachment incomplete_upload
+    tracked_claim unknown].freeze
 
   class Disabled < StandardError; end
   class InvalidScope < StandardError; end
@@ -154,7 +155,10 @@ class PrivateExportDiagnostic
 
     def snapshot(key)
       blob = ActiveStorage::Blob.where(key: key).pick(:id, :service_name, :created_at, :byte_size)
-      return { blob: nil, attachments: [], export: nil, derived: false } unless blob
+      claims = SellerExportRenderClaim.where(staged_blob_key: key)
+      claims = claims.or(SellerExportRenderClaim.where(blob_id: blob.first)) if blob
+      tracked_claim = claims.exists?
+      return { blob: nil, attachments: [], export: nil, derived: false, tracked_claim: tracked_claim } unless blob
 
       attachments = ActiveStorage::Attachment.where(blob_id: blob.first)
         .order(:id).pluck(:id, :record_type, :record_id, :name)
@@ -163,11 +167,12 @@ class PrivateExportDiagnostic
       export = model&.where(id: attachment[2])&.pick(:id, :shop_id, :created_at, :updated_at, :ready_at)
       derived = ActiveStorage::VariantRecord.where(blob_id: blob.first).exists? ||
         ActiveStorage::Attachment.where(record_type: "ActiveStorage::Blob", record_id: blob.first).exists?
-      { blob: blob, attachments: attachments, export: export, derived: derived }
+      { blob: blob, attachments: attachments, export: export, derived: derived, tracked_claim: tracked_claim }
     end
 
     def classify(snapshot, stat)
       blob = snapshot[:blob]
+      return [ "tracked_claim", {} ] if snapshot[:tracked_claim]
       return [ stat && !recent?(stat[:modified_at]) ? "physical_orphan_candidate" : "transient", {} ] unless blob
       return [ "out_of_scope", {} ] unless blob[1] == SERVICE_NAME
       return [ "ambiguous", {} ] if snapshot[:derived] || snapshot[:attachments].size > 1

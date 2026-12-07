@@ -1,0 +1,8 @@
+fr:
+  mailers:
+    account_outbox:
+      deadline_format: "%d/%m/%Y à %H:%M (heure de Paris)"
+      expiration:
+        single_use: Ce lien est à usage unique et expire le %{deadline}.
+        email_change: Ce lien est à usage unique et expire le %{deadline}. Votre adresse actuelle reste active jusque-là.
+        password_reset: Ce lien expire le %{deadline}.

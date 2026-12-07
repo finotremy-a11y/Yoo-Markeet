@@ -99,6 +99,47 @@ class PrivateExportDiagnosticTest < ActiveSupport::TestCase
     assert report[:observations].all? { it[:shop_id].nil? }
   end
 
+  test "a tracked staged key is never reported as an orphan, even without blob metadata" do
+    blob = make_blob
+    token = SecureRandom.uuid
+    now = Time.current
+    ActsAsTenant.without_tenant do
+      admission_id = SellerExportRenderAdmission.insert_all!([ {
+        shop_id: @shop.id, user_id: @owner.id, captured_session_id: 1, shop_context_version: 1,
+        domain: "professional_customers", format: "csv", fencing_token: token,
+        released_at: now, created_at: now, updated_at: now
+      } ]).rows.first.first
+      @diagnostic_admission_id = admission_id
+      SellerExportRenderClaim.insert_all!([ {
+        shop_id: @shop.id, seller_export_render_admission_id: admission_id, owner_token: SecureRandom.uuid,
+        fencing_token: token, blob_id: blob.id, staged_blob_key: blob.key, created_at: now, updated_at: now
+      } ])
+    end
+    @attachments << ActiveStorage::Attachment.create!(record: @owner, name: "synthetic_shared", blob: blob)
+    report = PrivateExportDiagnostic.call
+    assert_equal "partial", report[:status]
+    assert_equal({ "tracked_claim" => 1 }, report[:counts])
+    assert_nil report[:observations].first[:shop_id]
+    assert_not_includes report.to_json, blob.key
+
+    @attachments.pop.delete
+    ActiveStorage::Blob.where(id: blob.id).delete_all
+    @blobs.delete(blob)
+    @paths << @service.path_for(blob.key)
+    File.utime(2.hours.ago.to_time, 2.hours.ago.to_time, @paths.last)
+    report = PrivateExportDiagnostic.call
+    assert_equal "partial", report[:status]
+    assert_equal({ "tracked_claim" => 1 }, report[:counts])
+    assert File.exist?(@paths.last)
+  ensure
+    if @diagnostic_admission_id
+      ActsAsTenant.without_tenant do
+        SellerExportRenderClaim.where(seller_export_render_admission_id: @diagnostic_admission_id).delete_all
+        SellerExportRenderAdmission.where(id: @diagnostic_admission_id).delete_all
+      end
+    end
+  end
+
   test "general storage referenced files are excluded without being probed or enumerated" do
     export = make_export(SellerOrderExport, service: :test)
     general = ActiveStorage::Blob.service

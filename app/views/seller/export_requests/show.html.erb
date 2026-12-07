@@ -1,0 +1,15 @@
+<section class="mx-auto w-full max-w-3xl space-y-4 rounded-3xl bg-white p-6">
+  <h1 class="font-serif text-3xl"><%= t("seller_export_request.title") %></h1>
+  <turbo-frame id="seller_export_request">
+    <p role="status" aria-live="polite" data-export-status="<%= @status.state %>"><%= t("seller_export_request.states.#{@status.state}") %></p>
+    <p class="mt-3"><%= t("seller_export_request.explanations.#{@status.state}") %></p>
+    <% if @status.state == :ready %>
+      <% download_path = @status.domain == "orders" ? seller_order_export_path(@status.export_id) : seller_professional_customer_export_path(@status.export_id) %>
+      <%= link_to t("seller_export_request.download"), download_path, data: { turbo: false, export_download: true }, class: "mt-4 inline-flex min-h-11 items-center underline" %>
+    <% else %>
+      <%= link_to t("seller_export_request.refresh"), seller_export_request_path(@status.id), data: { turbo_frame: "seller_export_request" }, class: "mt-4 inline-flex min-h-11 items-center underline" %>
+    <% end %>
+  </turbo-frame>
+  <% new_path = @status.domain == "orders" ? new_seller_order_export_path : new_seller_professional_customer_export_path %>
+  <%= link_to t("seller_export_request.new"), new_path, class: "block min-h-11 underline" %>
+</section>

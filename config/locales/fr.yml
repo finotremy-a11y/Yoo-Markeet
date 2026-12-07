@@ -1,4 +1,25 @@
 fr:
+  admin_assistance:
+    title: Demandes d’assistance de compte
+    read_only: Consultation uniquement. Aucune clôture, vérification d’identité ou récupération de compte depuis cette page.
+    access_reason: Motif de consultation des demandes
+    reason_hint: Indiquez la finalité de la consultation, sans mot de passe, jeton ni justificatif personnel.
+    reason_required: Un motif de consultation de 1 à 500 caractères est obligatoire.
+    open: Consulter les demandes
+    opening: Ouverture…
+    filter: État des demandes
+    apply_filter: Filtrer
+    filters:
+      received: Reçues
+      closed: Clôturées
+      all: Toutes
+    status: État
+    created_at: Demande reçue le
+    closed_at: Demande clôturée le
+    empty: Aucune demande pour ce filtre.
+    invalid_filter: Le filtre demandé est invalide.
+    unavailable: La consultation n’a pas pu être journalisée. Aucune demande n’est affichée.
+    back: Retour au tableau de bord plateforme
   app:
     name: YooMarkeet
   navigation:
@@ -344,6 +365,22 @@ fr:
       name: Nom professionnel
       reference: Référence
       created_at: Date de création
+  seller_export_request:
+    title: État de la demande d’export
+    saturated: "Génération refusée : un export est déjà en cours pour cette boutique ou tous les créneaux sont occupés. Réessayez ultérieurement."
+    invalid: "Demande d’export invalide. Vérifiez le format et, pour les commandes, une période de 90 jours maximum."
+    rate_limited: Trop de consultations. Veuillez réessayer ultérieurement.
+    download: Télécharger le fichier privé
+    refresh: Actualiser l’état
+    new: Faire une nouvelle demande
+    states:
+      waiting: Export en attente
+      failed: Export indisponible ou en échec
+      ready: Export prêt
+    explanations:
+      waiting: "La demande attend son traitement ou une finalisation confirmée. Actualisez cette page pour consulter son état ; aucun délai de traitement n’est garanti."
+      failed: "Aucun fichier n’est accessible pour cette demande. Une nouvelle demande peut être refusée si un créneau reste indisponible."
+      ready: "Le fichier est privé et expire 24 heures après sa publication. Le téléchargement vérifie à nouveau vos accès, votre session et les sources."
   seller_order_export:
     title: Exporter les commandes
     format: Format du fichier
@@ -854,6 +891,7 @@ fr:
       invalid_credentials: Adresse e-mail ou mot de passe incorrect.
     passwords:
       reset_instructions_sent: Si cette adresse correspond à un compte, un e-mail de réinitialisation a été envoyé.
+      reset_instructions_queued: Si cette adresse correspond à un compte, une demande de réinitialisation a été enregistrée.
       reset_success: Votre mot de passe a été réinitialisé.
       passwords_do_not_match: Les mots de passe ne correspondent pas.
       invalid_reset_link: Ce lien de réinitialisation est invalide ou a expiré.
@@ -863,6 +901,7 @@ fr:
       use_email_change: "Vous êtes connecté : utilisez le changement d’adresse e-mail depuis votre compte."
     registrations:
       instructions_sent: Si cette adresse peut être utilisée, un message de vérification va être envoyé.
+      instructions_queued: Si cette adresse peut être utilisée, une demande de vérification a été enregistrée.
     accounts:
       current_password_invalid: Le mot de passe actuel est incorrect.
       password_changed: Votre mot de passe a été modifié. Reconnectez-vous.
@@ -874,18 +913,21 @@ fr:
       email_verification_required: Vérifiez votre adresse e-mail avant de poursuivre.
     email_verifications:
       instructions_sent: Si votre compte n’est pas encore vérifié, un lien de vérification va être envoyé.
+      instructions_queued: Si votre compte n’est pas encore vérifié, une demande de vérification a été enregistrée.
       confirmed: Votre adresse e-mail est vérifiée.
       invalid_link: Ce lien de vérification est invalide ou a expiré.
     email_changes:
       verification_required: Vérifiez votre adresse actuelle avant de demander un changement.
       unavailable: Cette adresse ne peut pas être utilisée ou la demande n’a pas pu être enregistrée.
       instructions_sent: Un lien de confirmation a été envoyé à la nouvelle adresse.
+      instructions_queued: Une demande de confirmation pour la nouvelle adresse a été enregistrée.
       confirmed: Votre nouvelle adresse principale est confirmée.
       invalid_link: Ce lien de changement d’adresse est invalide ou a expiré.
     secondary_emails:
       unchanged: Cette adresse est déjà configurée.
       enter_address: Saisissez une adresse secondaire à confirmer.
       instructions_sent: Un lien de confirmation a été envoyé à l’adresse secondaire.
+      instructions_queued: Une demande de confirmation pour l’adresse secondaire a été enregistrée.
       confirmed: Votre adresse secondaire est confirmée pour les alertes et le contact uniquement.
       invalid_link: Ce lien de confirmation est invalide ou a expiré.
       removed: Votre adresse secondaire a été supprimée.

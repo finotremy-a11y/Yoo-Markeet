@@ -279,6 +279,66 @@ class SellerCatalogStockConcurrencyTest < ActionDispatch::IntegrationTest
     Rails.configuration.x.product_import_preview_enabled = previous_setting
   end
 
+  test "confirmation waiting for catalog permission withdrawal is denied without writes" do
+    previous_setting = Rails.configuration.x.product_import_preview_enabled
+    Rails.configuration.x.product_import_preview_enabled = true
+    @category = ProductCategory.create!(name: "Épicerie")
+    session = @staff.sessions.create!
+    Current.session = session
+    preview = ActsAsTenant.with_tenant(@shop) do
+      @product.update!(code: "A")
+      ProductImportWorkflow.prepare!(file: preview_csv, shop: @shop, actor: @staff)
+    end
+    backend_pid = Queue.new
+    worker = nil
+    Shop.transaction do
+      @shop.lock!
+      ActsAsTenant.with_tenant(@shop) { @membership.permissions.where(permission: "catalog").delete_all }
+      worker = confirmation_worker(session, preview[:token], backend_pid, actor: @staff)
+      wait_for_blocking(backend_pid)
+    end
+    assert_equal :denied, Timeout.timeout(30) { worker.value }
+    ActsAsTenant.with_tenant(@shop) do
+      assert_equal "Farine", @product.reload.name
+      assert_not Product.exists?(code: "B")
+      assert_empty ProductPriceRule.all
+      assert_equal "pending", ProductImportPreview.sole.state
+    end
+  ensure
+    worker&.join(30)
+    Rails.configuration.x.product_import_preview_enabled = previous_setting
+  end
+
+  test "confirmation waiting for session revocation is denied without writes" do
+    previous_setting = Rails.configuration.x.product_import_preview_enabled
+    Rails.configuration.x.product_import_preview_enabled = true
+    @category = ProductCategory.create!(name: "Épicerie")
+    session = @owner.sessions.create!
+    Current.session = session
+    preview = ActsAsTenant.with_tenant(@shop) do
+      @product.update!(code: "A")
+      ProductImportWorkflow.prepare!(file: preview_csv, shop: @shop, actor: @owner)
+    end
+    backend_pid = Queue.new
+    worker = nil
+    User.transaction do
+      @owner.lock!
+      session.destroy!
+      worker = confirmation_worker(session, preview[:token], backend_pid)
+      wait_for_blocking(backend_pid)
+    end
+    assert_equal :denied, Timeout.timeout(30) { worker.value }
+    ActsAsTenant.with_tenant(@shop) do
+      assert_equal "Farine", @product.reload.name
+      assert_not Product.exists?(code: "B")
+      assert_empty ProductPriceRule.all
+      assert_empty ProductImportPreview.all
+    end
+  ensure
+    worker&.join(30)
+    Rails.configuration.x.product_import_preview_enabled = previous_setting
+  end
+
   test "confirmation waiting for category archival rejects the entire preview" do
     previous_setting = Rails.configuration.x.product_import_preview_enabled
     Rails.configuration.x.product_import_preview_enabled = true
@@ -437,18 +497,20 @@ class SellerCatalogStockConcurrencyTest < ActionDispatch::IntegrationTest
         "A;Premier;;Épicerie;2;kg;1;1\nB;Deuxième;;Épicerie;3;kg;1;1\n")
     end
 
-    def confirmation_worker(session, token, backend_pid)
+    def confirmation_worker(session, token, backend_pid, actor: @owner)
       Thread.new do
         ActiveRecord::Base.connection_pool.with_connection do |connection|
           Current.session = Session.find(session.id)
           ActsAsTenant.with_tenant(@shop) do
             backend_pid << connection.select_value("SELECT pg_backend_pid()")
             begin
-              ProductImportWorkflow.confirm!(token: token, shop: @shop, actor: @owner)
+              ProductImportWorkflow.confirm!(token: token, shop: @shop, actor: actor)
             rescue ProductImportWorkflow::Changed
               :changed
             rescue ProductImportWorkflow::Unavailable
               :unavailable
+            rescue Pundit::NotAuthorizedError
+              :denied
             end
           end
         ensure

@@ -124,7 +124,48 @@ class DashboardAccessibilityTest < ApplicationSystemTestCase
     Rails.configuration.x.product_category_management_enabled = previous_setting
   end
 
+  test "MFA administrator consults assistance with a reason and filters by keyboard on mobile" do
+    admin = users(:two)
+    admin.webauthn_credentials.create!(credential_id: SecureRandom.hex, public_key: "test-key", name: "Clé")
+    recovery_code = MfaRecoveryCode.generate_for!(user: admin).first
+    PlatformAdminPromotion.call(user: admin)
+    received = AccountAssistanceRequest.create!(contact_email: "#{"long-contact-" * 8}@example.test")
+    closed = AccountAssistanceRequest.create!(contact_email: "closed-assistance@example.test",
+      status: "closed", closed_at: Time.current)
+    sign_in(admin, mfa: recovery_code)
+
+    [ 375, 1280 ].each do |width|
+      assert_keyboard_navigation(admin_dashboard_path, admin_account_assistance_requests_path, width) do
+        assert_no_text received.contact_email
+        assert_no_text closed.contact_email
+      end
+      unless page.has_selector?("#status")
+        focus_by_keyboard(find("#access_reason").native)
+        page.driver.browser.action.send_keys("Consultation fictive sans justificatif", :tab, :enter).perform
+      end
+      assert_text received.contact_email
+      assert_no_text closed.contact_email
+      assert page.evaluate_script("document.documentElement.scrollWidth <= document.documentElement.clientWidth")
+      focus_by_keyboard(find("#status").native)
+      page.driver.browser.action.send_keys(:home, :arrow_down, :tab, :enter).perform
+      assert_text closed.contact_email
+      assert_no_text received.contact_email
+      assert page.evaluate_script("document.documentElement.scrollWidth <= document.documentElement.clientWidth")
+    end
+    assert PlatformAdminAccessLog.exists?(actor: admin, subject_type: "AccountAssistanceRequest",
+      subject_id: received.id.to_s, reason: "Consultation fictive sans justificatif")
+  end
+
   private
+    def focus_by_keyboard(target)
+      60.times do
+        break if page.driver.browser.switch_to.active_element == target
+
+        page.driver.browser.action.send_keys(:tab).perform
+      end
+      assert_equal target, page.driver.browser.switch_to.active_element
+    end
+
     def create_shop(owner)
       owner.update!(seller: true)
       application = SellerApplication.create!(user: owner, status: "accepted")

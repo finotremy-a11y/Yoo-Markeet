@@ -1,6 +1,19 @@
 require "test_helper"
 
 class PurgeUnverifiedAccountsJobTest < ActiveJob::TestCase
+  test "an outbox intention retains an expired unverified account" do
+    user = User.create!(email_address: "retained-outbox@example.test", password: "password",
+      unverified_account_expires_at: 1.second.ago)
+    delivery = AccountMailDelivery.create!(user:, request_key: SecureRandom.uuid, kind: "email_verification",
+      recipient_role: "primary", recipient: user.email_address, token: "synthetic-token", expires_at: 1.hour.from_now,
+      details: {})
+
+    PurgeUnverifiedAccountsJob.perform_now
+
+    assert User.exists?(user.id)
+    assert AccountMailDelivery.exists?(delivery.id)
+  end
+
   test "expired unverified accounts are deleted with associated sessions and delivery counters" do
     expired_user = User.create!(
       email_address: "expired-account@example.com",

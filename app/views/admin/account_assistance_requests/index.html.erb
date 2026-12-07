@@ -1,0 +1,40 @@
+<% content_for :protect_page_restore, "true" %>
+<section class="mx-auto w-full max-w-4xl space-y-6">
+  <h1 class="font-serif text-3xl font-semibold text-emerald-950"><%= t("admin_assistance.title") %></h1>
+  <p><%= t("admin_assistance.read_only") %></p>
+  <% unless @requests %>
+    <%= form_with url: access_admin_account_assistance_requests_path, class: "space-y-3" do |form| %>
+      <%= form.label :access_reason, t("admin_assistance.access_reason"), class: "block font-medium" %>
+      <%= form.text_area :access_reason, required: true, maxlength: 500, autocomplete: "off", class: "w-full rounded-xl border p-3" %>
+      <p class="text-sm text-slate-600"><%= t("admin_assistance.reason_hint") %></p>
+      <%= form.submit t("admin_assistance.open"), class: "min-h-11 rounded-full bg-emerald-900 px-5 py-2 font-semibold text-white",
+        data: { turbo_submits_with: t("admin_assistance.opening") } %>
+    <% end %>
+  <% else %>
+    <%= form_with url: admin_account_assistance_requests_path, method: :get, class: "space-y-3" do |form| %>
+      <%= form.label :status, t("admin_assistance.filter"), class: "block font-medium" %>
+      <%= form.select :status, %w[received closed all].map { |status| [t("admin_assistance.filters.#{status}"), status] },
+        { selected: @status }, class: "w-full rounded-xl border p-3" %>
+      <%= form.submit t("admin_assistance.apply_filter"), class: "min-h-11 rounded-full bg-emerald-900 px-5 py-2 font-semibold text-white" %>
+    <% end %>
+    <% if @requests.empty? %>
+      <p role="status"><%= t("admin_assistance.empty") %></p>
+    <% end %>
+    <% @requests.each do |request| %>
+      <article class="min-w-0 space-y-2 rounded-2xl bg-white p-5 shadow-sm" data-assistance-request="<%= request.id %>">
+        <h2 class="break-all font-serif text-xl"><%= request.contact_email %></h2>
+        <dl class="space-y-2">
+          <div><dt class="font-medium"><%= t("admin_assistance.status") %></dt><dd><%= t("admin_assistance.filters.#{request.status}") %></dd></div>
+          <div><dt class="font-medium"><%= t("admin_assistance.created_at") %></dt><dd><%= l(request.created_at, format: :short) %></dd></div>
+          <% if request.closed_at %>
+            <div><dt class="font-medium"><%= t("admin_assistance.closed_at") %></dt><dd><%= l(request.closed_at, format: :short) %></dd></div>
+          <% end %>
+        </dl>
+      </article>
+    <% end %>
+    <% if @pagy.pages > 1 %>
+      <nav aria-label="<%= t("pagination.label") %>"><%== @pagy.series_nav %></nav>
+    <% end %>
+  <% end %>
+  <%= link_to t("admin_assistance.back"), admin_dashboard_path, class: "inline-flex min-h-11 items-center underline" %>
+</section>

@@ -55,6 +55,7 @@ class AccessRegistryTest < ActiveSupport::TestCase
       "seller/product_import_previews" => %w[catalog], "seller/product_import_preview_pages" => %w[catalog],
       "seller/product_import_confirmations" => %w[catalog],
       "seller/orders" => %w[orders], "seller/order_exports" => %w[exports],
+      "seller/export_requests" => %w[exports],
       "seller/indicator_exports" => %w[exports],
       "seller/professional_customer_exports" => %w[exports],
       "seller/product_inventories" => %w[stock], "seller/products" => %w[catalog],

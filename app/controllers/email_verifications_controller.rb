@@ -7,7 +7,9 @@ class EmailVerificationsController < ApplicationController
     user = Current.user
     authorize user, :update?
 
-    if !user.email_verified? && user.unverified_account_expires_at&.future? &&
+    if AccountMailOutbox.enabled?
+      AccountMailOutbox.verification(user:)
+    elsif !user.email_verified? && user.unverified_account_expires_at&.future? &&
         AccountEmailDelivery.reserve!(user: user, purpose: "email_verification")
       token = SecureRandom.urlsafe_base64(32)
       user.with_lock do
@@ -19,7 +21,8 @@ class EmailVerificationsController < ApplicationController
       AccountMailer.email_verification(user, token).deliver_later
     end
 
-    redirect_to account_path, notice: t("flash.email_verifications.instructions_sent")
+    key = AccountMailOutbox.enabled? ? "flash.email_verifications.instructions_queued" : "flash.email_verifications.instructions_sent"
+    redirect_to account_path, notice: t(key)
   end
 
   def show

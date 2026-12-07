@@ -15,6 +15,10 @@ module Seller
 
     def create
       authorize @shop, :create?, policy_class: SellerOrderExportPolicy
+      if SellerExportRequestWorkflow.enabled?("orders")
+        request_asynchronous_export!("orders", from: params[:from], to: params[:to])
+        return
+      end
       @export = SellerOrderExportWorkflow.create!(shop: @shop, actor: Current.user,
         from: params[:from], to: params[:to], format: params.fetch(:export_format, "csv"))
       render :created
@@ -22,11 +26,16 @@ module Seller
 
     def show
       authorize @shop, :show?, policy_class: SellerOrderExportPolicy
+      SellerExportRequestWorkflow.guard_download!(id: params[:id], domain: "orders", shop: @shop, actor: Current.user)
       data, format = SellerOrderExportWorkflow.download!(id: params[:id], shop: @shop, actor: Current.user, with_format: true)
       send_private_export(data, basename: "commandes", format: format)
     end
 
     private
+      def seller_export_domain
+        "orders"
+      end
+
       def require_order_export
         response.headers["Cache-Control"] = "private, no-store"
         head :not_found unless Rails.configuration.x.seller_order_export_enabled

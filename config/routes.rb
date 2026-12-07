@@ -97,6 +97,9 @@ Rails.application.routes.draw do
 
   namespace :admin do
     get "/", to: "dashboards#show", as: :dashboard
+    resources :account_assistance_requests, only: :index do
+      post :access, on: :collection
+    end
     resources :product_categories, only: %i[index create update] do
       resource :archival, only: :create, controller: :product_category_archivals
     end
@@ -176,6 +179,7 @@ Rails.application.routes.draw do
       resources :events, only: :create, controller: :order_events
     end
     resources :order_exports, only: %i[new create show]
+    resources :export_requests, only: :show
     resource :indicator_export, only: :create
     resources :professional_customer_exports, only: %i[new create show]
     resources :fulfillment_points, only: %i[index new create show edit update] do

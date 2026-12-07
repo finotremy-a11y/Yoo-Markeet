@@ -4,6 +4,7 @@
 #
 #  id                                  :bigint           not null, primary key
 #  account_closed_at                   :datetime
+#  account_mail_password_reset_generation :bigint           default(0), not null
 #  email_address                       :string           not null
 #  email_change_token_digest           :string
 #  email_change_token_expires_at       :datetime
@@ -52,6 +53,10 @@ class User < ApplicationRecord
   VERIFICATION_REQUIRED_ACTIONS = %i[order apply_as_seller administer_group accept_invitation manage_staff].freeze
 
   has_secure_password reset_token: { expires_in: 24.hours }
+
+  generates_token_for :account_mail_password_reset, expires_in: 24.hours do
+    [ password_salt&.last(10), account_mail_password_reset_generation ]
+  end
 
   has_many :sessions, dependent: :destroy
   has_many :account_email_deliveries, dependent: :delete_all

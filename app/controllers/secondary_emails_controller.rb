@@ -7,6 +7,19 @@ class SecondaryEmailsController < ApplicationController
   def create
     user = Current.user
     authorize user, :update?
+    if AccountMailOutbox.enabled?
+      address = params[:secondary_email_address].to_s.strip.downcase
+      result = AccountMailOutbox.secondary_change(user:, address:, password: params[:current_password])
+      case result
+      when :created then return redirect_to account_path, notice: t("flash.secondary_emails.instructions_queued")
+      when :verification_required then return redirect_to account_path, alert: t("flash.email_changes.verification_required")
+      when :invalid_password then return redirect_to account_path, alert: t("flash.accounts.current_password_invalid")
+      when :blank then return redirect_to account_path, alert: t("flash.secondary_emails.enter_address")
+      when :unchanged then return redirect_to account_path, notice: t("flash.secondary_emails.unchanged")
+      when :rate_limited then return redirect_to account_path, alert: t("flash.rate_limited")
+      else return redirect_to account_path, alert: t("flash.email_changes.unavailable")
+      end
+    end
     unless user.email_verified?
       return redirect_to account_path, alert: t("flash.email_changes.verification_required")
     end
@@ -53,12 +66,20 @@ class SecondaryEmailsController < ApplicationController
           secondary_email_token_digest: nil,
           secondary_email_token_expires_at: nil
         )
+        if AccountMailOutbox.enabled?
+          AccountMailOutbox.add!(user: @user, kind: "secondary_email_added", recipient_role: "primary",
+            recipient: @user.email_address)
+        end
         confirmed = true
       end
     end
 
     if confirmed
-      AccountMailer.secondary_email_added(@user).deliver_later
+      if AccountMailOutbox.enabled?
+        AccountMailOutbox.schedule!
+      else
+        AccountMailer.secondary_email_added(@user).deliver_later
+      end
       redirect_to authenticated? ? account_path : new_session_path, notice: t("flash.secondary_emails.confirmed")
     else
       redirect_to new_session_path, alert: t("flash.secondary_emails.invalid_link")

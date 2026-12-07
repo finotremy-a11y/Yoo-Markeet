@@ -13,8 +13,15 @@ class RegistrationsController < ApplicationController
     @user.email_verification_token_digest = Digest::SHA256.hexdigest(token)
     @user.email_verification_token_expires_at = 24.hours.from_now
 
+    notice_key = AccountMailOutbox.enabled? ? "flash.registrations.instructions_queued" : "flash.registrations.instructions_sent"
     if User.exists?(email_address: @user.email_address)
-      return redirect_to new_session_path, notice: t("flash.registrations.instructions_sent")
+      return redirect_to new_session_path, notice: t(notice_key)
+    end
+
+    if AccountMailOutbox.enabled?
+      return redirect_to new_session_path, notice: t(notice_key) if AccountMailOutbox.register(user: @user, token:)
+
+      return render :new, status: :unprocessable_entity
     end
 
     if @user.save
@@ -25,7 +32,7 @@ class RegistrationsController < ApplicationController
       render :new, status: :unprocessable_entity
     end
   rescue ActiveRecord::RecordNotUnique
-    redirect_to new_session_path, notice: t("flash.registrations.instructions_sent")
+    redirect_to new_session_path, notice: t(notice_key)
   end
 
   private

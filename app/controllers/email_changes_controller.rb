@@ -8,6 +8,16 @@ class EmailChangesController < ApplicationController
     user = Current.user
     authorize user, :update?
     email_address = params[:email_address].to_s.strip.downcase
+    if AccountMailOutbox.enabled?
+      result = AccountMailOutbox.primary_change(user:, address: email_address, password: params[:current_password])
+      case result
+      when :created then return redirect_to account_path, notice: t("flash.email_changes.instructions_queued")
+      when :verification_required then return redirect_to account_path, alert: t("flash.email_changes.verification_required")
+      when :invalid_password then return redirect_to account_path, alert: t("flash.accounts.current_password_invalid")
+      when :rate_limited then return redirect_to account_path, alert: t("flash.rate_limited")
+      else return redirect_to account_path, alert: t("flash.email_changes.unavailable")
+      end
+    end
 
     unless user.email_verified?
       return redirect_to account_path, alert: t("flash.email_changes.verification_required")
@@ -50,21 +60,33 @@ class EmailChangesController < ApplicationController
       if valid_change_token?
         former_address = @user.email_address
         new_address = @user.pending_email_address
-        if @user.update(
+        changes = {
           email_address: new_address,
           email_verified_at: Time.current,
           pending_email_address: nil,
           email_change_token_digest: nil,
           email_change_token_expires_at: nil
-        )
+        }
+        if @user.has_attribute?(:account_mail_password_reset_generation)
+          changes[:account_mail_password_reset_generation] = @user.account_mail_password_reset_generation + 1
+        end
+        if @user.update(changes)
           @user.sessions.where.not(id: session_to_keep_id).destroy_all
+          if AccountMailOutbox.enabled?
+            AccountMailOutbox.add!(user: @user, kind: "email_change_completed", recipient_role: "former_primary",
+              recipient: former_address, details: new_address)
+          end
           updated = true
         end
       end
     end
 
     if updated
-      AccountMailer.email_change_completed(former_address, new_address).deliver_later
+      if AccountMailOutbox.enabled?
+        AccountMailOutbox.schedule!
+      else
+        AccountMailer.email_change_completed(former_address, new_address).deliver_later
+      end
       redirect_to authenticated? ? account_path : new_session_path, notice: t("flash.email_changes.confirmed")
     else
       redirect_to account_path, alert: t("flash.email_changes.invalid_link")

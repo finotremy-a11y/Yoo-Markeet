@@ -44,4 +44,55 @@ class AccountMailer < ApplicationMailer
   def closure_confirmation
     mail to: params[:recipient], subject: I18n.t("mailers.account.closure_confirmation.subject")
   end
+
+  # Outbox variants: rendered only from AccountMailDelivery snapshots, never from the current user state.
+  def outbox_email_verification
+    outbox_link_mail("mailers.account.email_verification", "single_use", email_verification_url(token: params.fetch(:token)))
+  end
+
+  def outbox_email_change_confirmation
+    outbox_link_mail("mailers.account.email_change_confirmation", "email_change", email_change_url(token: params.fetch(:token)))
+  end
+
+  def outbox_secondary_email_confirmation
+    outbox_link_mail("mailers.account.secondary_email_confirmation", "single_use",
+      secondary_email_confirmation_url(token: params.fetch(:token)))
+  end
+
+  def outbox_password_reset
+    outbox_link_mail("mailers.password_reset", "password_reset", edit_password_url(params.fetch(:token)))
+  end
+
+  def outbox_email_change_alert
+    outbox_alert_mail("email_change_alert")
+  end
+
+  def outbox_email_change_completed
+    outbox_alert_mail("email_change_completed")
+  end
+
+  def outbox_secondary_email_alert
+    outbox_alert_mail("secondary_email_alert")
+  end
+
+  def outbox_secondary_email_added
+    outbox_alert_mail("secondary_email_added")
+  end
+
+  private
+    # The URL and deadline are computed once so the text and HTML parts carry the same link.
+    def outbox_link_mail(scope, expiration, url)
+      @introduction = I18n.t("#{scope}.introduction")
+      @link_label = I18n.t("#{scope}.link")
+      @url = url
+      deadline = I18n.l(params.fetch(:expires_at).in_time_zone("Europe/Paris"),
+        format: I18n.t("mailers.account_outbox.deadline_format"))
+      @expiration = I18n.t("mailers.account_outbox.expiration.#{expiration}", deadline:)
+      required_mail to: params.fetch(:recipient), subject: I18n.t("#{scope}.subject"), template_name: "outbox_link"
+    end
+
+    def outbox_alert_mail(kind)
+      @new_address = params[:new_address]
+      required_mail to: params.fetch(:recipient), subject: I18n.t("mailers.account.#{kind}.subject"), template_name: kind
+    end
 end

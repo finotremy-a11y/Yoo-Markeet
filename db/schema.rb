@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_04_160000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_07_150000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
 
@@ -30,6 +30,37 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_04_160000) do
     t.datetime "created_at", null: false
     t.index ["user_id", "purpose", "created_at"], name: "index_account_email_deliveries_for_rate_limit"
     t.index ["user_id"], name: "index_account_email_deliveries_on_user_id"
+  end
+
+  create_table "account_mail_deliveries", force: :cascade do |t|
+    t.bigint "user_id", null: false
+    t.uuid "request_key", null: false
+    t.string "kind", null: false
+    t.string "recipient_role", null: false
+    t.text "recipient", null: false
+    t.text "token"
+    t.string "token_digest"
+    t.text "details", null: false
+    t.datetime "expires_at"
+    t.string "status", default: "pending", null: false
+    t.integer "attempts", default: 0, null: false
+    t.datetime "attempted_at"
+    t.datetime "next_attempt_at"
+    t.string "last_error_code", limit: 100
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["attempted_at"], name: "index_account_mail_deliveries_sending", where: "((status)::text = 'sending'::text)"
+    t.index ["next_attempt_at"], name: "index_account_mail_deliveries_pending", where: "((status)::text = 'pending'::text)"
+    t.index ["request_key", "kind", "recipient_role"], name: "index_account_mail_deliveries_on_request", unique: true
+    t.index ["token_digest"], name: "index_account_mail_deliveries_on_token_digest", unique: true, where: "(token_digest IS NOT NULL)"
+    t.index ["user_id", "kind", "created_at"], name: "idx_on_user_id_kind_created_at_6fa538c49e"
+    t.check_constraint "(kind::text = ANY (ARRAY['email_verification'::character varying, 'email_change_confirmation'::character varying, 'secondary_email_confirmation'::character varying, 'password_reset'::character varying]::text[])) AND token IS NOT NULL AND token_digest IS NOT NULL AND token_digest::text ~ '^[0-9a-f]{64}$'::text AND expires_at IS NOT NULL OR (kind::text <> ALL (ARRAY['email_verification'::character varying, 'email_change_confirmation'::character varying, 'secondary_email_confirmation'::character varying, 'password_reset'::character varying]::text[])) AND token IS NULL AND token_digest IS NULL", name: "account_mail_deliveries_token"
+    t.check_constraint "(status::text = 'pending'::text) = (next_attempt_at IS NOT NULL)", name: "account_mail_deliveries_schedule"
+    t.check_constraint "attempts >= 0", name: "account_mail_deliveries_attempts"
+    t.check_constraint "kind::text = 'email_verification'::text AND recipient_role::text = 'primary'::text OR kind::text = 'email_change_confirmation'::text AND recipient_role::text = 'pending_primary'::text OR kind::text = 'email_change_alert'::text AND (recipient_role::text = ANY (ARRAY['primary'::character varying, 'secondary'::character varying]::text[])) OR kind::text = 'email_change_completed'::text AND (recipient_role::text = ANY (ARRAY['former_primary'::character varying, 'secondary'::character varying]::text[])) OR kind::text = 'secondary_email_confirmation'::text AND recipient_role::text = 'pending_secondary'::text OR kind::text = 'secondary_email_alert'::text AND (recipient_role::text = ANY (ARRAY['former_secondary'::character varying, 'primary'::character varying]::text[])) OR kind::text = 'secondary_email_added'::text AND (recipient_role::text = ANY (ARRAY['primary'::character varying, 'secondary'::character varying]::text[])) OR kind::text = 'password_reset'::text AND recipient_role::text = 'primary'::text", name: "account_mail_deliveries_recipient_role"
+    t.check_constraint "kind::text = ANY (ARRAY['email_verification'::character varying, 'email_change_confirmation'::character varying, 'email_change_alert'::character varying, 'email_change_completed'::character varying, 'secondary_email_confirmation'::character varying, 'secondary_email_alert'::character varying, 'secondary_email_added'::character varying, 'password_reset'::character varying]::text[])", name: "account_mail_deliveries_kind"
+    t.check_constraint "status::text = 'pending'::text OR attempted_at IS NOT NULL AND attempts > 0", name: "account_mail_deliveries_attempted"
+    t.check_constraint "status::text = ANY (ARRAY['pending'::character varying, 'sending'::character varying, 'sent'::character varying, 'suppressed'::character varying, 'failed'::character varying, 'unknown'::character varying]::text[])", name: "account_mail_deliveries_status"
   end
 
   create_table "active_storage_attachments", force: :cascade do |t|
@@ -1629,6 +1660,77 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_04_160000) do
     t.index ["legal_form_id"], name: "index_seller_document_requirements_on_legal_form_id"
   end
 
+  create_table "seller_export_outboxes", force: :cascade do |t|
+    t.bigint "shop_id", null: false
+    t.bigint "seller_export_render_admission_id", null: false
+    t.datetime "dispatch_after", null: false
+    t.datetime "last_enqueued_at"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["dispatch_after"], name: "index_seller_export_outboxes_on_dispatch_after"
+    t.index ["seller_export_render_admission_id"], name: "idx_on_seller_export_render_admission_id_913002d8c8", unique: true
+    t.index ["shop_id"], name: "index_seller_export_outboxes_on_shop_id"
+  end
+
+  create_table "seller_export_render_admissions", force: :cascade do |t|
+    t.bigint "shop_id", null: false
+    t.bigint "user_id", null: false
+    t.bigint "session_id"
+    t.bigint "captured_session_id", null: false
+    t.integer "seller_export_render_slot_id"
+    t.bigint "shop_context_version", null: false
+    t.bigint "membership_id"
+    t.bigint "domain_permission_id"
+    t.bigint "exports_permission_id"
+    t.string "domain", null: false
+    t.string "format", null: false
+    t.date "from_date"
+    t.date "to_date"
+    t.uuid "fencing_token", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.datetime "released_at"
+    t.index ["fencing_token"], name: "index_seller_export_render_admissions_on_fencing_token", unique: true
+    t.index ["id", "shop_id"], name: "index_seller_export_render_admissions_on_id_and_shop_id", unique: true
+    t.index ["seller_export_render_slot_id"], name: "idx_on_seller_export_render_slot_id_bbffed3b5d", unique: true
+    t.index ["session_id"], name: "index_seller_export_render_admissions_on_session_id"
+    t.index ["shop_id"], name: "index_seller_export_render_admissions_on_shop_id", unique: true, where: "(released_at IS NULL)"
+    t.index ["user_id"], name: "index_seller_export_render_admissions_on_user_id"
+    t.check_constraint "captured_session_id > 0", name: "seller_export_render_admissions_session"
+    t.check_constraint "domain::text = 'orders'::text AND from_date IS NOT NULL AND to_date IS NOT NULL AND to_date >= from_date AND (to_date - from_date) < 90 OR domain::text = 'professional_customers'::text AND from_date IS NULL AND to_date IS NULL", name: "seller_export_render_admissions_domain"
+    t.check_constraint "format::text = ANY (ARRAY['csv'::character varying, 'pdf'::character varying]::text[])", name: "seller_export_render_admissions_format"
+    t.check_constraint "membership_id IS NULL AND domain_permission_id IS NULL AND exports_permission_id IS NULL OR membership_id IS NOT NULL AND domain_permission_id IS NOT NULL AND exports_permission_id IS NOT NULL", name: "seller_export_render_admissions_permissions"
+    t.check_constraint "released_at IS NULL AND seller_export_render_slot_id IS NOT NULL OR released_at IS NOT NULL AND seller_export_render_slot_id IS NULL", name: "seller_export_render_admissions_occupancy"
+    t.check_constraint "shop_context_version > 0", name: "seller_export_render_admissions_context"
+  end
+
+  create_table "seller_export_render_claims", force: :cascade do |t|
+    t.bigint "shop_id", null: false
+    t.bigint "seller_export_render_admission_id", null: false
+    t.uuid "owner_token", null: false
+    t.uuid "fencing_token", null: false
+    t.datetime "captured_at"
+    t.datetime "published_at"
+    t.datetime "failed_at"
+    t.string "failure_class"
+    t.bigint "blob_id"
+    t.string "staged_blob_key"
+    t.bigint "published_export_id"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["blob_id"], name: "index_seller_export_render_claims_on_blob_id"
+    t.index ["owner_token"], name: "index_seller_export_render_claims_on_owner_token", unique: true
+    t.index ["shop_id", "published_export_id"], name: "idx_seller_export_claims_on_shop_and_publication", where: "(published_export_id IS NOT NULL)"
+    t.index ["seller_export_render_admission_id"], name: "idx_on_seller_export_render_admission_id_f417ae5ed2", unique: true
+    t.index ["shop_id"], name: "index_seller_export_render_claims_on_shop_id"
+    t.check_constraint "NOT (published_at IS NOT NULL AND failed_at IS NOT NULL)", name: "seller_export_render_claims_terminal"
+    t.check_constraint "published_at IS NULL OR captured_at IS NOT NULL AND published_export_id IS NOT NULL", name: "seller_export_render_claims_publication"
+  end
+
+  create_table "seller_export_render_slots", id: :serial, force: :cascade do |t|
+    t.check_constraint "id = ANY (ARRAY[1, 2])", name: "seller_export_render_slots_fixed_ids"
+  end
+
   create_table "seller_indicator_export_events", force: :cascade do |t|
     t.bigint "shop_id", null: false
     t.bigint "actor_id", null: false
@@ -1676,6 +1778,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_04_160000) do
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
     t.datetime "ready_at"
+    t.datetime "snapshot_at"
     t.index ["expires_at"], name: "index_seller_order_exports_on_expires_at"
     t.index ["id", "shop_id"], name: "index_seller_order_exports_on_id_and_shop_id", unique: true
     t.index ["invalidated_at"], name: "index_seller_order_exports_on_invalidated_at", where: "(invalidated_at IS NOT NULL)"
@@ -1722,6 +1825,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_04_160000) do
     t.datetime "ready_at"
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
+    t.datetime "snapshot_at"
     t.index ["expires_at"], name: "index_seller_pro_customer_exports_expiry"
     t.index ["id", "shop_id"], name: "index_seller_pro_customer_exports_identity", unique: true
     t.index ["invalidated_at"], name: "index_seller_pro_customer_exports_invalidated", where: "(invalidated_at IS NOT NULL)"
@@ -2125,6 +2229,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_04_160000) do
     t.boolean "seller", default: false, null: false
     t.datetime "moderation_suspended_at"
     t.bigint "moderation_decision_id"
+    t.bigint "account_mail_password_reset_generation", default: 0, null: false
     t.index ["email_address"], name: "index_users_on_email_address", unique: true
     t.index ["email_change_token_digest"], name: "index_users_on_email_change_token_digest", unique: true, where: "(email_change_token_digest IS NOT NULL)"
     t.index ["email_verification_token_digest"], name: "index_users_on_email_verification_token_digest", unique: true, where: "(email_verification_token_digest IS NOT NULL)"
@@ -2135,6 +2240,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_04_160000) do
     t.index ["seller"], name: "index_users_on_seller"
     t.index ["unverified_account_expires_at"], name: "index_users_on_unverified_account_expires_at"
     t.index ["webauthn_user_handle"], name: "index_users_on_webauthn_user_handle", unique: true, where: "(webauthn_user_handle IS NOT NULL)"
+    t.check_constraint "account_mail_password_reset_generation >= 0", name: "users_account_mail_password_reset_generation_non_negative"
   end
 
   create_table "webauthn_credentials", force: :cascade do |t|
@@ -2218,6 +2324,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_04_160000) do
   end
 
   add_foreign_key "account_email_deliveries", "users"
+  add_foreign_key "account_mail_deliveries", "users"
   add_foreign_key "active_storage_attachments", "active_storage_blobs", column: "blob_id"
   add_foreign_key "active_storage_variant_records", "active_storage_blobs", column: "blob_id"
   add_foreign_key "cart_items", "carts", column: ["cart_id", "shop_id"], primary_key: ["id", "shop_id"], on_delete: :cascade
@@ -2470,6 +2577,15 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_04_160000) do
   add_foreign_key "seller_applications", "users"
   add_foreign_key "seller_document_requirements", "seller_application_classifications", column: "activity_id"
   add_foreign_key "seller_document_requirements", "seller_application_classifications", column: "legal_form_id"
+  add_foreign_key "seller_export_outboxes", "seller_export_render_admissions", column: ["seller_export_render_admission_id", "shop_id"], primary_key: ["id", "shop_id"]
+  add_foreign_key "seller_export_outboxes", "shops"
+  add_foreign_key "seller_export_render_admissions", "seller_export_render_slots"
+  add_foreign_key "seller_export_render_admissions", "sessions", on_delete: :nullify
+  add_foreign_key "seller_export_render_admissions", "shops"
+  add_foreign_key "seller_export_render_admissions", "users"
+  add_foreign_key "seller_export_render_claims", "active_storage_blobs", column: "blob_id", on_delete: :nullify
+  add_foreign_key "seller_export_render_claims", "seller_export_render_admissions", column: ["seller_export_render_admission_id", "shop_id"], primary_key: ["id", "shop_id"]
+  add_foreign_key "seller_export_render_claims", "shops"
   add_foreign_key "seller_indicator_export_events", "shops"
   add_foreign_key "seller_indicator_export_events", "users", column: "actor_id", on_delete: :restrict
   add_foreign_key "seller_order_export_events", "shops"

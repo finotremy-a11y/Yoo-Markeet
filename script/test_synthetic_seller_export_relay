@@ -1,0 +1,97 @@
+#!/usr/bin/env bash
+set -u -o pipefail
+
+[ "$(pwd -P)" = "$(git rev-parse --show-toplevel)" ] || {
+  echo "Run from the repository root" >&2
+  exit 1
+}
+token=$(ruby -rsecurerandom -e 'print SecureRandom.hex(16)')
+business="yoo_sched_${token}_business_test"
+queue="yoo_sched_${token}_queue_test"
+root="$(pwd -P)/.synthetic-relay-$token"
+mkdir -m 700 "$root" || exit 1
+printf '%s' "$token" > "$root/owner"
+mkdir -m 700 "$root/storage" "$root/work"
+root_inode=$(stat -c '%d:%i' "$root")
+created_business=0
+created_queue=0
+
+check_db() {
+  local proof
+  proof=$(env -i PATH="$PATH" HOME="$HOME" PGHOST=/var/run/postgresql psql -X -A -t -d "$1" \
+    -c "SELECT current_database() || '|' || pg_get_userbyid(datdba) || '|' || coalesce(shobj_description(oid, 'pg_database'), '') FROM pg_database WHERE datname=current_database()" 2>/dev/null || true)
+  [ "$proof" = "$1|$(id -un)|$token" ]
+}
+
+cleanup() {
+  local item flag db
+  for item in "$created_business:$business" "$created_queue:$queue"; do
+    flag=${item%%:*}
+    db=${item#*:}
+    if [ "$flag" = 1 ]; then
+      if check_db "$db"; then
+        env -i PATH="$PATH" HOME="$HOME" PGHOST=/var/run/postgresql dropdb -- "$db" &&
+          echo "Removed owned synthetic database: $db"
+      else
+        echo "Retained database with unverified ownership: $db" >&2
+      fi
+    fi
+  done
+  if [ ! -L "$root" ] && [ "$(stat -c '%d:%i' "$root" 2>/dev/null)" = "$root_inode" ] &&
+      [ ! -L "$root/owner" ] && [ "$(cat "$root/owner" 2>/dev/null)" = "$token" ]; then
+    rm -r --one-file-system -- "$root" && echo "Removed owned synthetic storage"
+  else
+    echo "Retained storage with unverified ownership: $root" >&2
+  fi
+}
+trap cleanup EXIT
+
+for role in business queue; do
+  if [ "$role" = business ]; then db="$business"; else db="$queue"; fi
+  env -i PATH="$PATH" HOME="$HOME" PGHOST=/var/run/postgresql createdb --template=template0 -- "$db" || exit 1
+  if [ "$role" = business ]; then created_business=1; else created_queue=1; fi
+  env -i PATH="$PATH" HOME="$HOME" PGHOST=/var/run/postgresql psql -X -v ON_ERROR_STOP=1 -d "$db" \
+    -c "COMMENT ON DATABASE \"$db\" IS '$token'" >/dev/null || exit 1
+  check_db "$db" || { echo "Database ownership verification failed: $db" >&2; exit 1; }
+done
+echo "Two fresh template0 databases verified."
+
+base_env=(env -i PATH="$PATH" HOME="$HOME" USER="$(id -un)" GEM_HOME="${GEM_HOME-}" GEM_PATH="${GEM_PATH-}"
+  RAILS_ENV=test RAILS_MAX_THREADS=12 DISABLE_BOOTSNAP=1 SECRET_KEY_BASE="$token$token"
+  ACTIVE_STORAGE_TEST_ROOT="$root/storage" TMPDIR="$root/work")
+business_url="postgresql:///$business?host=/var/run/postgresql"
+queue_url="postgresql:///$queue?host=/var/run/postgresql"
+
+"${base_env[@]}" DATABASE_URL="$business_url" bundle exec ruby -e '
+  require "./config/application"
+  Rails.application.config.logger = ActiveSupport::Logger.new($stdout)
+  Rails.application.config.log_level = :fatal
+  Rails.application.config.active_record.dump_schema_after_migration = false
+  require "./config/environment"
+  Rails.logger.level = Logger::FATAL
+  ActiveRecord::Migration.verbose = false
+  ActiveRecord::Base.connection_pool.migration_context.migrate
+  puts "Business migrations OK"
+' | grep -E 'Business migrations OK|Error|error' || exit 1
+
+"${base_env[@]}" DATABASE_URL="$queue_url" bundle exec ruby -e '
+  require "./config/application"
+  Rails.application.config.logger = ActiveSupport::Logger.new($stdout)
+  Rails.application.config.log_level = :fatal
+  require "./config/environment"
+  Rails.logger.level = Logger::FATAL
+  ActiveRecord::Schema.verbose = false
+  load "db/queue_schema.rb"
+  puts "Queue schema OK"
+' | grep -E 'Queue schema OK|Error|error' || exit 1
+
+"${base_env[@]}" SYNTHETIC_RELAY_TOKEN="$token" SYNTHETIC_RELAY_ROOT="$root" \
+  DATABASE_URL="$business_url" SYNTHETIC_RELAY_QUEUE_URL="$queue_url" bundle exec ruby -Itest -e '
+    require "./config/application"
+    Rails.application.config.logger = ActiveSupport::Logger.new($stdout)
+    Rails.application.config.log_level = :fatal
+    Rails.application.config.active_record.maintain_test_schema = false
+    require "./config/environment"
+    Rails.logger.level = Logger::FATAL
+    require "./test/services/synthetic_seller_export_relay_schedule_test"
+  ' | tail -50

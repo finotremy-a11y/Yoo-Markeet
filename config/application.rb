@@ -18,9 +18,12 @@ module YooMarkeet
     config.x.product_code_correction_enabled = false
     config.x.seller_order_export_enabled = false
     config.x.seller_professional_customer_export_enabled = false
+    config.x.seller_export_async_admission_enabled = false
+    config.x.seller_export_async_worker_enabled = false
     config.x.seller_indicator_export_enabled = false
     config.x.private_export_cleanup_enabled = false
     config.x.private_export_diagnostic_enabled = false
+    config.x.account_mail_outbox_enabled = false
     support_email = ENV["ORDER_SUPPORT_EMAIL"].presence
     if support_email && (!URI::MailTo::EMAIL_REGEXP.match?(support_email) || support_email.match?(/[\r\n]/))
       raise "ORDER_SUPPORT_EMAIL must be a valid email address"

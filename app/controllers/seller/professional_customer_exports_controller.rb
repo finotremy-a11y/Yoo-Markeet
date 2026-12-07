@@ -14,6 +14,10 @@ module Seller
 
     def create
       authorize @shop, :create?, policy_class: SellerProfessionalCustomerExportPolicy
+      if SellerExportRequestWorkflow.enabled?("professional_customers")
+        request_asynchronous_export!("professional_customers")
+        return
+      end
       @export = SellerProfessionalCustomerExportWorkflow.create!(shop: @shop, actor: Current.user,
         format: params.fetch(:export_format, "csv"))
       render :created
@@ -21,12 +25,18 @@ module Seller
 
     def show
       authorize @shop, :show?, policy_class: SellerProfessionalCustomerExportPolicy
+      SellerExportRequestWorkflow.guard_download!(id: params[:id], domain: "professional_customers",
+        shop: @shop, actor: Current.user)
       data, format = SellerProfessionalCustomerExportWorkflow.download!(
         id: params[:id], shop: @shop, actor: Current.user, with_format: true)
       send_private_export(data, basename: "clients-professionnels", format: format)
     end
 
     private
+      def seller_export_domain
+        "professional_customers"
+      end
+
       def require_professional_customer_export
         response.headers["Cache-Control"] = "private, no-store"
         head :not_found unless Rails.configuration.x.seller_professional_customer_export_enabled
