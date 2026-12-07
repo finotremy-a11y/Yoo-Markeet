@@ -19,7 +19,7 @@ gem "stimulus-rails"
 gem "jbuilder"
 gem "csv", "~> 3.3"
 gem "prawn", "~> 2.5"
-gem "rubyzip", "3.7.0", require: false
+gem "rubyzip", "3.7.1", require: false
 
 # Use Active Model has_secure_password [https://guides.rubyonrails.org/active_model_basics.html#securepassword]
 gem "bcrypt", "~> 3.1.7"
