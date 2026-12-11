@@ -126,6 +126,32 @@ class ShopStaffInvitationsTest < ActionDispatch::IntegrationTest
     end
   end
 
+  test "withdrawing staff permission after editing blocks changes to members and invitations" do
+    manager = add_member(@manager, %w[staff catalog])
+    target = add_member(@staff, %w[catalog])
+    invitation, = invite(@owner, "pending@example.com", %w[catalog])
+    sign_in_as(@manager)
+    get edit_seller_staff_member_path(target)
+    assert_response :success
+    with_session(@owner) { ShopStaffWorkflow.new(actor: @owner, shop: @shop).update_permissions!(manager.id, %w[catalog]) }
+    before = ActsAsTenant.with_tenant(@shop) do
+      [ target.reload.attributes, target.permission_keys, invitation.reload.attributes, ShopStaffEvent.count,
+        ShopStaffInvitation.count, ActionMailer::Base.deliveries.size ]
+    end
+    patch seller_staff_member_path(target), params: { shop_staff_membership: { permissions: [] } }
+    assert_response :not_found
+    delete seller_staff_member_path(target)
+    assert_response :not_found
+    delete seller_staff_invitation_path(invitation)
+    assert_response :not_found
+    post seller_staff_invitations_path, params: { shop_staff_invitation: { recipient_email: "refused@example.com", permissions: %w[catalog] } }
+    assert_response :not_found
+    ActsAsTenant.with_tenant(@shop) do
+      assert_equal before, [ target.reload.attributes, target.permission_keys, invitation.reload.attributes, ShopStaffEvent.count,
+        ShopStaffInvitation.count, ActionMailer::Base.deliveries.size ]
+    end
+  end
+
   test "only the owner reads the rights history" do
     add_member(@staff, %w[catalog])
     sign_in_as(@owner)

@@ -7,6 +7,7 @@
 #  confirmed_fulfillment             :jsonb
 #  confirmed_fulfillment_at          :datetime
 #  fee_cents                         :bigint           not null
+#  fee_price_basis                   :string
 #  fulfillment_confirmation_required :boolean          default(TRUE), not null
 #  fulfillment_revision              :integer          default(0), not null
 #  payment_status                    :string           default("pending"), not null
@@ -80,6 +81,7 @@ class Order < ApplicationRecord
   validates :summary, presence: true
   validates :status, inclusion: { in: STATUSES }
   validates :payment_status, inclusion: { in: %w[pending paid] }
+  validates :fee_price_basis, inclusion: { in: %w[ht ttc] }, allow_nil: true
   validate :confirmed_fulfillment_consistent
   validate :slot_matches_shop
   validate :group_context_consistent

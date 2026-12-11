@@ -247,6 +247,33 @@ class WeeklyOffersControllerTest < ActionDispatch::IntegrationTest
     assert_includes response.body, @offer.title
   end
 
+  test "withdrawing offer permission after preview prevents editing and publication without side effects" do
+    staff = User.create!(email_address: "withdrawn-offer@example.com", password: "password", email_verified_at: Time.current)
+    membership = ShopStaffMembership.create!(shop: @shop, user: staff, accepted_at: Time.current)
+    %w[group_offers catalog].each do |permission|
+      membership.permissions.create!(shop: @shop, permission: permission, granted_by: @seller, granted_at: Time.current)
+    end
+    sign_in_as(staff)
+    get edit_seller_weekly_offer_path(@offer)
+    assert_response :success
+    get seller_weekly_offer_preview_path(@offer)
+    assert_response :success
+    token = css_select("input[name=token]").first["value"]
+    membership.permissions.where(permission: "group_offers").delete_all
+    before = [ @offer.reload.attributes, @offer.weekly_offer_items.pluck(:id, :product_id),
+      @offer.weekly_offer_targets.pluck(:id, :group_id), @offer.weekly_offer_events.count, ActionMailer::Base.deliveries.size ]
+
+    patch seller_weekly_offer_path(@offer), params: { revision: @offer.revision, weekly_offer: {
+      title: "Refusé", body: "Contenu", week_starts_on: Date.current,
+      orders_close_at: "2030-07-01T10:00", product_ids: [ @product.id ], group_ids: [ @group.id ]
+    } }
+    assert_response :not_found
+    post seller_weekly_offer_publication_path(@offer), params: { token: token }
+    assert_response :not_found
+    assert_equal before, [ @offer.reload.attributes, @offer.weekly_offer_items.pluck(:id, :product_id),
+      @offer.weekly_offer_targets.pluck(:id, :group_id), @offer.weekly_offer_events.count, ActionMailer::Base.deliveries.size ]
+  end
+
   test "a group member without offer permission keeps member access but cannot see seller history" do
     staff = ShopStaffMembership.create!(shop: @shop, user: @member, accepted_at: Time.current)
     staff.permissions.create!(shop: @shop, permission: "catalog", granted_by: @seller, granted_at: Time.current)

@@ -5,7 +5,7 @@ module Seller
     around_action :with_locked_seller_shop
 
     def index
-      @pagy, @products = pagy(:offset, policy_scope(Product).includes(:product_category).order(:name, :id))
+      @pagy, @products = pagy(:offset, policy_scope(Product).includes(:product_category, :price_rules).order(:name, :id))
     end
 
     def new
@@ -93,19 +93,29 @@ module Seller
       end
 
       def load_pricing_values
-        @pricing_values = ProductPricing::PRICE_SCOPES.keys.index_with do |key|
-          customer_type, threshold = ProductPricing::PRICE_SCOPES.fetch(key)
+        @pricing_values = {}
+        ProductPricing::PRICE_SCOPES.each do |key, scope|
+          customer_type, threshold = scope
           rule = if threshold == :quantity
             @product.price_rules.active.where(customer_type: customer_type).where.not(minimum_quantity: nil).order(minimum_quantity: :desc).first
           else
             @product.price_rules.active.find_by(customer_type: customer_type, minimum_quantity: threshold)
           end
-          rule&.price_cents && format("%d.%02d", rule.price_cents / 100, rule.price_cents % 100)
+          @pricing_values[key] = rule&.price_cents && format("%d.%02d", rule.price_cents / 100, rule.price_cents % 100)
+          @pricing_values["#{key}_basis"] = rule&.price_basis
+          @pricing_values["#{key}_gross_ht"] = format_cents(rule&.gross_unit_ht_cents)
+          @pricing_values["#{key}_discount_ht"] = format_cents(rule&.discount_unit_ht_cents)
+          @pricing_values["#{key}_discount_percent"] = rule&.discount_percent&.to_s("F")
         end
         %w[quantity individual_quantity professional_quantity group_quantity].each do |key|
-          rule = @product.price_rules.active.where(customer_type: ProductPricing::PRICE_SCOPES.fetch(key).first).where.not(minimum_quantity: nil).order(minimum_quantity: :desc).first
+          customer_type, = ProductPricing::PRICE_SCOPES.fetch(key)
+          rule = @product.price_rules.active.where(customer_type: customer_type).where.not(minimum_quantity: nil).order(minimum_quantity: :desc).first
           @pricing_values["#{key}_minimum_quantity"] = rule&.minimum_quantity&.to_s("F")
         end
+      end
+
+      def format_cents(cents)
+        cents && format("%d.%02d", cents / 100, cents % 100)
       end
 
       def load_inventory
@@ -117,8 +127,11 @@ module Seller
         Product.transaction(requires_new: true) do
           @product.unit = UnitOfMeasure.label(@product.unit_code) if @product.new_record? && @product.unit_code.present?
           category_id = params[:product].fetch(:product_category_id, @product.product_category_id)
-          ProductCategorySelection.save!(product: @product, actor: Current.user, category_id:)
-          ProductPricing.replace_rules!(product: @product, values: pricing_params.to_h, actor: Current.user) if pricing_submitted
+          save = lambda do
+            ProductCategorySelection.save!(product: @product, actor: Current.user, category_id:)
+            ProductPricing.replace_rules!(product: @product, values: pricing_params.to_h, actor: Current.user) if pricing_submitted
+          end
+          pricing_submitted ? @product.with_explicit_price_rule_replacement(&save) : save.call
         end
         true
       rescue ActiveRecord::RecordInvalid => error
@@ -138,13 +151,17 @@ module Seller
         false
       end
 
-
       def product_params
-        params.require(:product).permit(:name, :description, :origin, :code, :unit_code, :minimum_quantity, :quantity_step, :available)
+        params.require(:product).permit(:name, :description, :origin, :code, :unit_code, :minimum_quantity,
+          :quantity_step, :available, :tax_rate_percent, :tax_treatment, :tax_legal_reference)
       end
 
       def pricing_params
-        params.fetch(:pricing, {}).permit(*ProductPricing::PRICE_SCOPES.keys, *%w[quantity_minimum_quantity individual_quantity_minimum_quantity professional_quantity_minimum_quantity group_quantity_minimum_quantity])
+        fields = ProductPricing::PRICE_SCOPES.keys.flat_map do |key|
+          [ key, "#{key}_basis", "#{key}_gross_ht", "#{key}_discount_ht", "#{key}_discount_percent" ]
+        end
+        thresholds = %w[quantity_minimum_quantity individual_quantity_minimum_quantity professional_quantity_minimum_quantity group_quantity_minimum_quantity]
+        params.fetch(:pricing, {}).permit(*fields, *thresholds)
       end
   end
 end

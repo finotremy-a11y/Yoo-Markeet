@@ -39,6 +39,10 @@ class InvoiceDraftVersion < ApplicationRecord
         delivery["content"] = delivery.fetch("content").slice("items", "subtotal_cents", "fee_cents", "total_cents")
       end
       where(id: version.id, shop_id: note.shop_id).update_all(snapshot: snapshot, redacted_at: at)
+      PlatformExportAuthorizationItem.detach_source!(
+        source_type: "invoice_draft_version", source_id: version.id, shop_id: note.shop_id,
+        at:, reason: "Invoice draft version source redacted"
+      )
     end
     InvoiceDraft.where(shop_id: note.shop_id, id: draft_ids).find_each do |draft|
       next if draft.delivery_notes.where(anonymized_at: nil).exists?

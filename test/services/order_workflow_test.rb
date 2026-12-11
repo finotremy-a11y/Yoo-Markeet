@@ -2,6 +2,7 @@ require "test_helper"
 
 class OrderWorkflowTest < ActiveSupport::TestCase
   setup do
+    @previous_fiscal_flag = Rails.configuration.x.fiscal_confirmation_enabled
     @seller = users(:one)
     @seller.update!(seller: true)
     application = SellerApplication.create!(user: @seller, status: "accepted")
@@ -27,7 +28,103 @@ class OrderWorkflowTest < ActiveSupport::TestCase
     end
   end
 
-  teardown { Current.reset }
+  teardown do
+    Rails.configuration.x.fiscal_confirmation_enabled = @previous_fiscal_flag
+    Current.reset
+  end
+
+  test "fiscal revision acceptance is bound to the displayed document and retained in its event" do
+    Rails.configuration.x.fiscal_confirmation_enabled = true
+    ActsAsTenant.with_tenant(@shop) do
+      product = @products.first
+      product.update!(tax_rate_percent: BigDecimal("5.5"), tax_treatment: "taxable")
+      ProductPricing.replace_rules!(product:, actor: @seller, values: {
+        "base" => "2.00", "base_basis" => "ht", "base_gross_ht" => "2.00"
+      })
+      order = create_order
+      original = order.summary.fetch("fiscal_confirmation").deep_dup
+      proposal = seller_action(order, "propose_price_change", "fiscal-review",
+        order_item_id: order.order_items.sole.id, new_unit_price_cents: 300,
+        new_price_fiscal_attributes: { gross_unit_ht_cents: 300, discount_unit_ht_cents: nil,
+          discount_percent: nil }).order_price_proposal
+      pre_reload_digest = FiscalConfirmationDigest.call(confirmation: proposal.new_price_rule.fetch("fiscal_confirmation"),
+        proposal_id: proposal.id, order_id: order.id)
+      proposal.reload
+      confirmation = proposal.new_price_rule.fetch("fiscal_confirmation")
+      assert_equal 317, confirmation.fetch("total_ttc_cents")
+      digest = FiscalConfirmationDigest.call(confirmation:, proposal_id: proposal.id, order_id: order.id)
+      assert_equal pre_reload_digest, digest
+      legacy_digest = Digest::SHA256.hexdigest(confirmation.to_json)
+      assert_raises(OrderWorkflow::FiscalConfirmationRefreshRequired) do
+        buyer_action(order, "accept_price_change", "old-form", price_proposal_id: proposal.id,
+          fiscal_confirmation_digest: legacy_digest)
+      end
+      assert_equal "pending", proposal.reload.status
+      assert_equal 200, order.reload.total_cents
+      assert_raises(OrderWorkflow::FiscalConfirmationRefreshRequired) do
+        buyer_action(order, "accept_price_change", "wrong-version", price_proposal_id: proposal.id,
+          fiscal_confirmation_digest: digest.sub("v1:", "v2:"))
+      end
+      assert_raises(OrderWorkflow::InvalidOperation) do
+        buyer_action(order, "accept_price_change", "missing-digest", price_proposal_id: proposal.id)
+      end
+      assert_equal original, order.reload.summary.fetch("fiscal_confirmation")
+      event = buyer_action(order, "accept_price_change", "accepted-digest", price_proposal_id: proposal.id,
+        fiscal_confirmation_digest: digest)
+      assert_equal confirmation, order.reload.summary.fetch("fiscal_confirmation")
+      assert_equal confirmation, event.operation.fetch("fiscal_confirmation")
+      assert_equal original, order.order_events.find_by!(action: "submit").operation.fetch("fiscal_confirmation")
+      assert_equal event.id, buyer_action(order, "accept_price_change", "accepted-digest",
+        price_proposal_id: proposal.id, fiscal_confirmation_digest: FiscalConfirmationDigest.call(confirmation:,
+          proposal_id: proposal.id, order_id: order.id)).id
+      historical_operation = event.operation.merge("fiscal_confirmation_digest" => legacy_digest)
+      OrderEvent.where(id: event.id).update_all(operation: historical_operation)
+      assert_equal event.id, buyer_action(order, "accept_price_change", "accepted-digest",
+        price_proposal_id: proposal.id, fiscal_confirmation_digest: legacy_digest).id
+      assert_equal historical_operation, event.reload.operation
+    end
+  end
+
+  test "a changed persisted fiscal proposal cannot reuse an earlier presentation" do
+    Rails.configuration.x.fiscal_confirmation_enabled = true
+    ActsAsTenant.with_tenant(@shop) do
+      product = @products.first
+      product.update!(tax_rate_percent: BigDecimal("5.5"), tax_treatment: "taxable")
+      ProductPricing.replace_rules!(product:, actor: @seller, values: {
+        "base" => "2.00", "base_basis" => "ht", "base_gross_ht" => "2.00"
+      })
+      order = create_order
+      proposal = seller_action(order, "propose_price_change", "changed-proposal",
+        order_item_id: order.order_items.sole.id, new_unit_price_cents: 300,
+        new_price_fiscal_attributes: { gross_unit_ht_cents: 300, discount_unit_ht_cents: nil,
+          discount_percent: nil }).order_price_proposal.reload
+      confirmation = proposal.new_price_rule.fetch("fiscal_confirmation")
+      digest = FiscalConfirmationDigest.call(confirmation:, proposal_id: proposal.id, order_id: order.id)
+      altered = proposal.new_price_rule.deep_dup
+      altered["fiscal_confirmation"]["total_ttc_cents"] += 1
+      OrderPriceProposal.where(id: proposal.id).update_all(new_price_rule: altered)
+      assert_raises(OrderWorkflow::InvalidOperation) do
+        buyer_action(order, "accept_price_change", "stale-form", price_proposal_id: proposal.id,
+          fiscal_confirmation_digest: digest)
+      end
+      assert_equal "pending", proposal.reload.status
+      assert_equal 200, order.reload.total_cents
+      assert_empty order.order_events.where(action: "accept_price_change")
+    end
+  end
+
+  test "canonical fiscal digest is independent of jsonb object order and bound to the proposal" do
+    before = { "z" => [ { "b" => 2, "a" => 1 } ], "a" => "0.5" }
+    after = { "a" => "0.5", "z" => [ { "a" => 1, "b" => 2 } ] }
+    first = FiscalConfirmationDigest.call(confirmation: before, proposal_id: 1, order_id: 2)
+    assert_match(/\Av1:[0-9a-f]{64}\z/, first)
+    assert_equal first, FiscalConfirmationDigest.call(confirmation: after, proposal_id: 1, order_id: 2)
+    assert_not_equal first, FiscalConfirmationDigest.call(confirmation: after, proposal_id: 2, order_id: 2)
+    assert_not_equal first, FiscalConfirmationDigest.call(confirmation: after, proposal_id: 1, order_id: 3)
+    assert_raises(ArgumentError) do
+      FiscalConfirmationDigest.call(confirmation: { "amount" => 1.0 }, proposal_id: 1, order_id: 2)
+    end
+  end
 
   test "an obsolete seller context cannot apply an order event" do
     ActsAsTenant.with_tenant(@shop) do
@@ -144,6 +241,93 @@ class OrderWorkflowTest < ActiveSupport::TestCase
       assert_equal "reserved", item.stock_reservation.reload.status
       seller_action(order, "accept", "seller-accept")
       assert_equal "allocated", item.stock_reservation.reload.status
+    end
+  end
+
+  test "fiscal price revisions require and freeze a complete replacement snapshot" do
+    ActsAsTenant.with_tenant(@shop) do
+      product = @products.first
+      product.update!(tax_rate_percent: BigDecimal("5.5"), tax_treatment: "taxable")
+      ProductPricing.replace_rules!(product:, actor: @seller, values: {
+        "base" => "2.00", "base_basis" => "ht", "base_gross_ht" => "3.00", "base_discount_ht" => "1.00"
+      })
+      order = create_order
+      item = order.order_items.sole
+      assert_raises(OrderWorkflow::InvalidOperation) do
+        seller_action(order, "propose_price_change", "missing-fiscal-input",
+          order_item_id: item.id, new_unit_price_cents: 300)
+      end
+
+      attributes = {
+        gross_unit_ht_cents: 350, discount_unit_ht_cents: 50, discount_percent: nil
+      }
+      event = seller_action(order, "propose_price_change", "fiscal-proposal",
+        order_item_id: item.id, new_unit_price_cents: 300, new_price_fiscal_attributes: attributes)
+      proposal = event.order_price_proposal
+      assert_equal event.id, seller_action(order, "propose_price_change", "fiscal-proposal",
+        order_item_id: item.id, new_unit_price_cents: 300, new_price_fiscal_attributes: attributes).id
+      assert_equal 200, item.reload.unit_price_cents
+      assert_equal 300, proposal.new_price_rule.fetch("price_cents")
+      assert_equal 350, proposal.new_price_rule.dig("fiscal", "gross_unit_ht_cents")
+      assert_equal 50, proposal.new_price_rule.dig("fiscal", "discount_unit_ht_cents")
+
+      buyer_action(order, "accept_price_change", "fiscal-consent", price_proposal_id: proposal.id)
+      assert_equal 300, item.reload.unit_price_cents
+      assert_equal 350, item.price_rule.dig("fiscal", "gross_unit_ht_cents")
+      assert_equal 50, item.price_rule.dig("fiscal", "discount_unit_ht_cents")
+      assert_equal item.price_rule, order.reload.summary.fetch("items").sole.fetch("price_rule")
+    end
+  end
+
+  test "TTC fiscal price revision validates reconstruction and freezes the HT base" do
+    ActsAsTenant.with_tenant(@shop) do
+      product = @products.first
+      product.update!(tax_rate_percent: BigDecimal("5.5"), tax_treatment: "taxable")
+      ProductPricing.replace_rules!(product:, actor: @seller, values: {
+        "base" => "3.17", "base_basis" => "ttc", "base_gross_ht" => "3.00"
+      })
+      order = create_order
+      item = order.order_items.sole
+      assert_raises(OrderWorkflow::InvalidOperation) do
+        seller_action(order, "propose_price_change", "ttc-inexact",
+          order_item_id: item.id, new_unit_price_cents: 421,
+          new_price_fiscal_attributes: { gross_unit_ht_cents: 400, discount_unit_ht_cents: nil,
+            discount_percent: nil })
+      end
+
+      assert_empty order.order_price_proposals
+      proposal = seller_action(order, "propose_price_change", "ttc-proposal",
+        order_item_id: item.id, new_unit_price_cents: 422,
+        new_price_fiscal_attributes: { gross_unit_ht_cents: 400, discount_unit_ht_cents: nil,
+          discount_percent: nil }).order_price_proposal
+
+      assert_equal 300, item.price_rule.dig("fiscal", "gross_unit_ht_cents")
+      assert_equal 400, proposal.new_price_rule.dig("fiscal", "gross_unit_ht_cents")
+      buyer_action(order, "accept_price_change", "ttc-consent", price_proposal_id: proposal.id)
+      assert_equal 422, item.reload.unit_price_cents
+      assert_equal 400, item.price_rule.dig("fiscal", "gross_unit_ht_cents")
+    end
+  end
+
+  test "a price revision cannot introduce a cumulative TTC rounding mismatch" do
+    ActsAsTenant.with_tenant(@shop) do
+      @products.each do |product|
+        product.update!(tax_rate_percent: BigDecimal("20"), tax_treatment: "taxable")
+        ProductPricing.replace_rules!(product:, actor: @seller, values: {
+          "base" => "0.05", "base_basis" => "ttc", "base_gross_ht" => "0.04"
+        })
+      end
+      order = create_order(two_items: true)
+      item = order.order_items.first
+      assert_raises(OrderWorkflow::InvalidOperation) do
+        seller_action(order, "propose_price_change", "cumulative-rounding",
+          order_item_id: item.id, new_unit_price_cents: 4,
+          new_price_fiscal_attributes: { gross_unit_ht_cents: 3, discount_unit_ht_cents: nil,
+            discount_percent: nil })
+      end
+      assert_empty order.order_price_proposals
+      assert_equal 10, order.reload.total_cents
+      assert_equal 5, item.reload.unit_price_cents
     end
   end
 

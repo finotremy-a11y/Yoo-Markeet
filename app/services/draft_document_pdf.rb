@@ -1,11 +1,11 @@
 class DraftDocumentPdf
   class UnsupportedCharacter < StandardError; end
 
-  def self.invoice(version)
+  def self.invoice(version, deliveries:, masked:)
     new(
       title: I18n.t("invoicing.title"),
       reference: I18n.t("invoicing.version_reference", id: version.invoice_draft_id, version: version.number),
-      deliveries: version.snapshot.fetch("deliveries"), totals: version.snapshot, created_at: version.created_at
+      deliveries: deliveries, totals: version.snapshot, created_at: version.created_at, masked: masked
     ).render
   end
 
@@ -18,8 +18,9 @@ class DraftDocumentPdf
     ).render
   end
 
-  def initialize(title:, reference:, deliveries:, totals:, created_at:)
+  def initialize(title:, reference:, deliveries:, totals:, created_at:, masked: false)
     @title, @reference, @deliveries, @totals = title, reference, deliveries, totals
+    @masked = masked
     @pdf = Prawn::Document.new(page_size: "A4", margin: [ 88, 40, 60, 40 ],
       info: { Title: "#{I18n.t("professionals.draft_notice")} - #{title}", CreationDate: created_at })
     @pdf.font_families.update("Document" => {
@@ -39,10 +40,13 @@ class DraftDocumentPdf
     text(@title, style: :bold, size: 16)
     text(I18n.t("invoicing.period", month: @totals.fetch("month")[0, 7])) if @totals["month"]
     text(I18n.t("invoicing.pdf_notice"))
+    text(I18n.t("invoicing.masked_sources")) if @masked
     @deliveries.each { |delivery| render_delivery(delivery) }
     @pdf.move_down(12)
-    %w[subtotal fee total].each do |field|
-      text("#{I18n.t("orders.#{field}")} : #{money(@totals.fetch("#{field}_cents"))}", style: :bold)
+    unless @masked
+      %w[subtotal fee total].each do |field|
+        text("#{I18n.t("orders.#{field}")} : #{money(@totals.fetch("#{field}_cents"))}", style: :bold)
+      end
     end
     @pdf.number_pages(I18n.t("invoicing.pdf_page"), at: [ 0, -25 ], width: @pdf.bounds.width, align: :right)
     @pdf.render

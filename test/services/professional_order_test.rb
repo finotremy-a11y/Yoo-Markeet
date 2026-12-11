@@ -56,6 +56,149 @@ class ProfessionalOrderTest < ActiveSupport::TestCase
     end
   end
 
+  test "delivery note freezes fiscal price and discount metadata from the order" do
+    ActsAsTenant.with_tenant(@shop) do
+      @product.update!(tax_rate_percent: BigDecimal("5.5"), tax_treatment: "taxable")
+      ProductPricing.replace_rules!(product: @product, actor: @seller, values: {
+        "base" => "2.00", "base_basis" => "ht", "base_gross_ht" => "2.00",
+        "professional" => "1.51", "professional_basis" => "ht", "professional_gross_ht" => "2.00",
+        "professional_discount_ht" => "0.49"
+      })
+      @slot.fulfillment_point.update!(fee_price_basis: "ht")
+      order = submit_professional_order
+      line = order.order_items.sole
+      fiscal = line.price_rule.fetch("fiscal")
+      deliver_professional_order(order)
+
+      note_snapshot = order.reload.delivery_note.snapshot
+      item_snapshot = note_snapshot.fetch("items").sole
+      assert_equal "ht", item_snapshot.fetch("price_basis")
+      assert_equal BigDecimal("5.5"), BigDecimal(item_snapshot.fetch("tax_rate_percent"))
+      assert_equal fiscal, item_snapshot.fetch("price_rule").fetch("fiscal")
+      assert_equal 200, fiscal.fetch("gross_unit_ht_cents")
+      assert_equal 49, fiscal.fetch("discount_unit_ht_cents")
+      assert_equal "ht", note_snapshot.fetch("fee_price_basis")
+    end
+  end
+
+  test "fiscal report builds a delivery-note row from frozen values and rejects expurgated sources" do
+    ActsAsTenant.with_tenant(@shop) do
+      @product.update!(tax_rate_percent: BigDecimal("5.5"), tax_treatment: "taxable")
+      ProductPricing.replace_rules!(product: @product, actor: @seller, values: {
+        "base" => "2.00", "base_basis" => "ht", "base_gross_ht" => "2.00",
+        "professional" => "1.51", "professional_basis" => "ht", "professional_gross_ht" => "2.00",
+        "professional_discount_ht" => "0.49"
+      })
+      @slot.fulfillment_point.update!(fee_price_basis: "ht")
+      order = submit_professional_order
+      deliver_professional_order(order)
+      note = order.reload.delivery_note
+
+      @buyer.webauthn_credentials.create!(credential_id: "fiscal-report-admin-credential",
+        public_key: "public-key", name: "Ordinateur")
+      MfaRecoveryCode.generate_for!(user: @buyer)
+      PlatformAdminPromotion.call(user: @buyer)
+      Current.session = @buyer.sessions.create!(mfa_verified_at: Time.current)
+      assert_no_difference "PlatformAdminAccessLog.count" do
+        error = assert_raises(FiscalAccountingReport::Invalid) do
+          FiscalAccountingReport.authorized_call(actor: @buyer, records: [ note ],
+            reason: "Autorisation comptable FORM-2026-12")
+        end
+        assert_equal :formal_authorization_required, error.code
+      end
+      result = FiscalAccountingReport.send(:from_records, records: [ note ])
+      row = CSV.parse(result.documents_csv, col_sep: ";").second
+      assert_equal "bon_livraison", row[2]
+      assert_equal "0,98", row[16]
+      assert_equal "0,50", row[17]
+      assert_equal "3,52", row[18]
+      assert_equal "0,19", row[19]
+      assert_equal "3,71", row[20]
+      assert_equal note.order_id.to_s, CSV.parse(result.sources_csv, col_sep: ";").second[5].delete_prefix("'")
+
+      altered = note.snapshot.deep_dup
+      altered["total_cents"] += 1
+      note.snapshot = altered
+      error = assert_raises(FiscalAccountingReport::Mismatch) do
+        FiscalAccountingReport.send(:from_records, records: [ note ])
+      end
+      assert_equal [ "total_cents", 352, 353, 1 ], [ error.field, error.expected, error.actual, error.difference ]
+      note.reload
+
+      RetentionPurge.new(note.delivered_at + 60.months).orders(nil)
+      error = assert_raises(FiscalAccountingReport::Invalid) do
+        FiscalAccountingReport.send(:from_records, records: [ note.reload ])
+      end
+      assert_equal :expurgated_source, error.code
+    end
+  end
+
+  test "fiscal preparation report reconciles each frozen delivery source and marks replaced versions" do
+    ActsAsTenant.with_tenant(@shop) do
+      @product.update!(tax_rate_percent: BigDecimal("5.5"), tax_treatment: "taxable")
+      ProductPricing.replace_rules!(product: @product, actor: @seller, values: {
+        "base" => "2.00", "base_basis" => "ht", "base_gross_ht" => "2.00",
+        "professional" => "1.51", "professional_basis" => "ht", "professional_gross_ht" => "2.00",
+        "professional_discount_ht" => "0.49"
+      })
+      @slot.fulfillment_point.update!(fee_price_basis: "ht")
+      order = submit_professional_order
+      deliver_professional_order(order)
+      note = order.reload.delivery_note
+      Current.session = @seller_session
+      draft = InvoiceDraftWorkflow.prepare!(actor: @seller, customer_id: @customer.id,
+        month: note.delivered_at.in_time_zone("Paris").strftime("%Y-%m"), note_ids: [ note.id ], key: "fiscal")
+      first = InvoiceDraftWorkflow.generate!(actor: @seller, draft_id: draft.id, key: "first-fiscal")
+      second = InvoiceDraftWorkflow.generate!(actor: @seller, draft_id: draft.id, key: "second-fiscal")
+
+      result = FiscalAccountingReport.send(:from_records, records: [ first, second ])
+      rows = CSV.parse(result.documents_csv, col_sep: ";")
+      assert_equal({ "1" => "replaced", "2" => "generated" },
+        rows.drop(1).to_h { |row| [ row[5], row[6] ] })
+      assert_equal 2, rows.length - 1
+      assert_equal [ "3,52", "3,52" ], rows.drop(1).map { |row| row[18] }
+      assert_equal "bon_livraison", CSV.parse(result.sources_csv, col_sep: ";").second[4]
+
+      InvoiceDraftWorkflow.abandon!(actor: @seller, draft_id: draft.id)
+      error = assert_raises(FiscalAccountingReport::Invalid) do
+        FiscalAccountingReport.send(:from_records, records: [ first ])
+      end
+      assert_equal :abandoned_preparation, error.code
+    end
+  end
+
+  test "fiscal preparation refuses a cumulative tax rounding difference between delivery notes" do
+    ActsAsTenant.with_tenant(@shop) do
+      @product.update!(tax_rate_percent: BigDecimal("5.5"), tax_treatment: "taxable")
+      ProductPricing.replace_rules!(product: @product, actor: @seller, values: {
+        "base" => "0.10", "base_basis" => "ht", "base_gross_ht" => "0.10",
+        "professional" => "0.10", "professional_basis" => "ht", "professional_gross_ht" => "0.10"
+      })
+      @slot.fulfillment_point.update!(fee_cents: 0)
+      @cart.cart_items.sole.update!(quantity: 1)
+      first = submit_professional_order
+      deliver_professional_order(first)
+      @cart.cart_items.create!(product: @product, quantity: 1)
+      second = submit_professional_order
+      deliver_professional_order(second)
+      notes = [ first.reload.delivery_note, second.reload.delivery_note ]
+      Current.session = @seller_session
+      draft = InvoiceDraftWorkflow.prepare!(actor: @seller, customer_id: @customer.id,
+        month: notes.first.delivered_at.in_time_zone("Paris").strftime("%Y-%m"),
+        note_ids: notes.map(&:id), key: "rounding")
+      version = InvoiceDraftWorkflow.generate!(actor: @seller, draft_id: draft.id, key: "rounding-version")
+
+      error = assert_raises(FiscalAccountingReport::Invalid) do
+        FiscalAccountingReport.send(:from_records, records: [ version ])
+      end
+      assert_equal :preparation_reconciliation, error.code
+      assert_instance_of FiscalPreparationReconciliation::Mismatch, error.cause
+      assert_equal [ :tax_cents, 2, 1, -1 ],
+        [ error.cause.field, error.cause.expected, error.cause.actual, error.cause.difference ]
+      assert_equal [ 10, 10 ], notes.map { |note| note.reload.snapshot.fetch("total_cents") }
+    end
+  end
+
   test "revocation archive and contact changes are revalidated before stock or order creation" do
     ActsAsTenant.with_tenant(@shop) do
       choose_professional_context

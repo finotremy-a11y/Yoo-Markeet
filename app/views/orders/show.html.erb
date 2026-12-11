@@ -21,9 +21,16 @@
       old_total: Money.new(@pending_price_proposal.old_line_total_cents, "EUR").format,
       new_total: Money.new(@pending_price_proposal.new_line_total_cents, "EUR").format) %></p>
     <p><%= t("orders.workflow.proposal_total", total: Money.new(@order.total_cents - @pending_price_proposal.old_line_total_cents + @pending_price_proposal.new_line_total_cents, "EUR").format) %></p>
+    <% confirmation = @pending_price_proposal.new_price_rule&.fetch("fiscal_confirmation", nil) %>
+    <% if confirmation %>
+      <%= render "shared/fiscal_confirmation", confirmation: confirmation %>
+      <p><%= t("fiscal_confirmation.consent") %></p>
+    <% end %>
     <% unless @pending_cancellation %>
       <%= button_to t("orders.workflow.accept_price_change"), order_price_proposal_decision_path(@order, @pending_price_proposal),
-        params: { decision: "accept", idempotency_key: SecureRandom.uuid }, class: "min-h-11 rounded-full bg-emerald-900 px-5 py-2 font-semibold text-white" %>
+        params: { decision: "accept", idempotency_key: SecureRandom.uuid,
+          fiscal_confirmation_digest: confirmation && FiscalConfirmationDigest.call(confirmation: confirmation,
+            proposal_id: @pending_price_proposal.id, order_id: @order.id) }, class: "min-h-11 rounded-full bg-emerald-900 px-5 py-2 font-semibold text-white" %>
     <% end %>
     <%= button_to t("orders.workflow.deny_price_change"), order_price_proposal_decision_path(@order, @pending_price_proposal),
       params: { decision: "deny", idempotency_key: SecureRandom.uuid }, class: "min-h-11 rounded-full border border-emerald-900 px-5 py-2" %>

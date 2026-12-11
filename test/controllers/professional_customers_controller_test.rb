@@ -159,6 +159,63 @@ class ProfessionalCustomersControllerTest < ActionDispatch::IntegrationTest
     assert_not ActsAsTenant.with_tenant(@shop) { @customer.professional_contacts.exists?(name: "Interdit") }
   end
 
+  test "withdrawing professional access after opening a customer blocks changes to its records" do
+    staff = User.create!(email_address: "withdrawn-professional@example.com", password: "password", email_verified_at: Time.current)
+    membership, address = ActsAsTenant.with_tenant(@shop) do
+      membership = ShopStaffMembership.create!(user: staff, accepted_at: Time.current)
+      %w[professional_customers catalog].each do |permission|
+        membership.permissions.create!(permission: permission, granted_by: @seller, granted_at: Time.current)
+      end
+      address = @customer.professional_addresses.create!(shop: @shop, purpose: "delivery", address: "Ferme")
+      [ membership, address ]
+    end
+    sign_in_as(staff)
+    get seller_professional_customer_path(@customer)
+    assert_response :success
+    Current.session = @seller_session
+    ShopStaffWorkflow.new(actor: @seller, shop: @shop).update_permissions!(membership.id, %w[catalog])
+    Current.reset
+
+    before = ActsAsTenant.with_tenant(@shop) do
+      [ @contact.reload.attributes, address.reload.attributes, @access.reload.attributes,
+        @customer.professional_customer_events.count, @customer.professional_contacts.count ]
+    end
+    patch seller_professional_customer_professional_contact_path(@customer, @contact)
+    assert_response :not_found
+    patch seller_professional_customer_professional_address_path(@customer, address)
+    assert_response :not_found
+    patch seller_professional_customer_professional_customer_access_path(@customer, @access)
+    assert_response :not_found
+    post seller_professional_customer_professional_contacts_path(@customer), params: {
+      professional_contact: { name: "Refusé", email_address: "refused@example.com", functions: %w[delivery] }
+    }
+    assert_response :not_found
+    ActsAsTenant.with_tenant(@shop) do
+      assert_equal before, [ @contact.reload.attributes, address.reload.attributes, @access.reload.attributes,
+        @customer.professional_customer_events.count, @customer.professional_contacts.count ]
+    end
+  end
+
+  test "nested professional records cannot be changed through another customer" do
+    other, address = ActsAsTenant.with_tenant(@shop) do
+      [ ProfessionalCustomer.create!(name: "Autre client"),
+        @customer.professional_addresses.create!(shop: @shop, purpose: "delivery", address: "Ferme") ]
+    end
+    sign_in_as(@seller)
+    before = ActsAsTenant.with_tenant(@shop) do
+      [ @contact.reload.attributes, address.reload.attributes, @access.reload.attributes, ProfessionalCustomerEvent.count ]
+    end
+    patch seller_professional_customer_professional_contact_path(other, @contact)
+    assert_response :not_found
+    patch seller_professional_customer_professional_address_path(other, address)
+    assert_response :not_found
+    patch seller_professional_customer_professional_customer_access_path(other, @access)
+    assert_response :not_found
+    ActsAsTenant.with_tenant(@shop) do
+      assert_equal before, [ @contact.reload.attributes, address.reload.attributes, @access.reload.attributes, ProfessionalCustomerEvent.count ]
+    end
+  end
+
   test "delivery note permission neither grants ordering nor exposes another contact's documents" do
     order = note = nil
     ActsAsTenant.with_tenant(@shop) do

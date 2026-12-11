@@ -63,6 +63,147 @@ class BlockSixTest < ActiveSupport::TestCase
     end
   end
 
+  test "fiscal price rules keep a single unit discount coherent with net HT and fractional quantity" do
+      ActsAsTenant.with_tenant(@shop) do
+        @product.update!(tax_rate_percent: BigDecimal("20"), tax_treatment: "taxable")
+        ProductPricing.replace_rules!(product: @product, actor: @seller, values: {
+          "base" => "9.00", "base_basis" => "ht", "base_gross_ht" => "10.00",
+          "base_discount_percent" => "10"
+        })
+        rule = @product.price_rules.active.sole
+        assert_equal [ 900, 1000, BigDecimal("10"), nil, "ht" ],
+          rule.attributes.values_at("price_cents", "gross_unit_ht_cents", "discount_percent", "discount_unit_ht_cents", "price_basis")
+        assert_equal 300, ProductPricing.line_total_cents(price_cents: rule.price_cents, quantity: "0.333")
+    end
+  end
+
+  test "TTC net prices must reconstruct exactly and agree with the HT discount" do
+      ActsAsTenant.with_tenant(@shop) do
+        @product.update!(tax_rate_percent: BigDecimal("20"), tax_treatment: "taxable")
+        ProductPricing.replace_rules!(product: @product, actor: @seller, values: {
+          "base" => "10.80", "base_basis" => "ttc", "base_gross_ht" => "10.00",
+          "base_discount_ht" => "1.00"
+        })
+        assert_equal 1080, @product.price_rules.active.sole.price_cents
+
+        assert_raises(ArgumentError) do
+          ProductPricing.replace_rules!(product: @product, actor: @seller, values: {
+            "base" => "0.03", "base_basis" => "ttc", "base_gross_ht" => "0.03"
+          })
+        end
+        assert_equal 1080, @product.price_rules.active.sole.price_cents
+      end
+    end
+
+  test "TTC line totals are rejected when fractional quantity breaks exact reconstruction" do
+    fiscal = ProductPricing.fiscal_snapshot(price_cents: 6, price_basis: "ttc",
+      gross_unit_ht_cents: 5, discount_unit_ht_cents: nil, discount_percent: nil,
+      tax_rate_percent: BigDecimal("20"), tax_treatment: "taxable", tax_legal_reference: nil)
+
+    error = assert_raises(FiscalTtcConversion::Unreconstructible) do
+      ProductPricing.fiscal_line_net_ht_cents(unit_price_cents: 6, line_total_cents: 3, quantity: "0.5",
+        fiscal_snapshot: fiscal, tax_rate_percent: BigDecimal("20"), tax_treatment: "taxable",
+        tax_legal_reference: nil)
+    end
+    assert_equal 3, error.announced_cents
+    assert_equal 4, error.reconstructed_cents
+    assert_equal 1, error.difference_cents
+  end
+
+  test "zero rates require an explicit treatment and reference" do
+    ActsAsTenant.with_tenant(@shop) do
+      @product.update!(tax_rate_percent: BigDecimal("0"), tax_treatment: "exempt")
+      values = { "base" => "0.00", "base_basis" => "ht", "base_gross_ht" => "1.00",
+        "base_discount_percent" => "100" }
+      assert_raises(ArgumentError) do
+        ProductPricing.replace_rules!(product: @product, actor: @seller, values:)
+      end
+
+      @product.update!(tax_legal_reference: "Référence comptable synthétique")
+      ProductPricing.replace_rules!(product: @product, actor: @seller, values:)
+      rule = @product.price_rules.active.sole
+      assert_equal BigDecimal("0"), @product.tax_rate_percent
+      assert_equal "exempt", @product.tax_treatment
+      assert_equal "Référence comptable synthétique", @product.tax_legal_reference
+      assert_equal 100, rule.gross_unit_ht_cents
+      assert_equal BigDecimal("100"), rule.discount_percent
+
+      @product.update!(tax_treatment: "taxable")
+      ProductPricing.replace_rules!(product: @product, actor: @seller, values:)
+      assert_equal "taxable", @product.reload.tax_treatment
+    end
+  end
+
+  test "percentage discount rounds a half cent away from zero and rejects excess precision" do
+    ActsAsTenant.with_tenant(@shop) do
+      @product.update!(tax_rate_percent: BigDecimal("20"), tax_treatment: "taxable")
+      ProductPricing.replace_rules!(product: @product, actor: @seller, values: {
+        "base" => "0.01", "base_basis" => "ht", "base_gross_ht" => "0.02", "base_discount_percent" => "25"
+      })
+      rule = @product.price_rules.active.sole
+      assert_equal BigDecimal("25"), rule.discount_percent
+      assert_equal 1, rule.price_cents
+
+      assert_raises(ArgumentError) do
+        ProductPricing.replace_rules!(product: @product, actor: @seller, values: {
+          "base" => "0.01", "base_basis" => "ht", "base_gross_ht" => "0.02", "base_discount_percent" => "25.00001"
+        })
+      end
+      assert_equal 1, @product.price_rules.active.sole.price_cents
+    end
+  end
+
+    test "rejects ambiguous or inconsistent discounts and preserves a fully discounted rule" do
+      ActsAsTenant.with_tenant(@shop) do
+        @product.update!(tax_rate_percent: BigDecimal("5.5"), tax_treatment: "taxable")
+        invalid = [
+          { "base" => "9.00", "base_basis" => "ht", "base_gross_ht" => "10.00",
+            "base_discount_ht" => "1.00", "base_discount_percent" => "10" },
+          { "base" => "9.01", "base_basis" => "ht", "base_gross_ht" => "10.00",
+            "base_discount_percent" => "10" },
+          { "base" => "0.00", "base_basis" => "ht", "base_gross_ht" => "1.00",
+            "base_discount_ht" => "1.01" }
+        ]
+        invalid.each do |values|
+          assert_raises(ArgumentError) { ProductPricing.replace_rules!(product: @product, actor: @seller, values:) }
+          assert_empty @product.price_rules.active
+        end
+
+        ProductPricing.replace_rules!(product: @product, actor: @seller, values: {
+          "base" => "0.00", "base_basis" => "ht", "base_gross_ht" => "1.00",
+          "base_discount_percent" => "100"
+        })
+        rule = @product.price_rules.active.sole
+        assert_equal [ 0, 100, BigDecimal("100") ],
+          rule.attributes.values_at("price_cents", "gross_unit_ht_cents", "discount_percent")
+      end
+    end
+
+    test "changing tax rate with active TTC rules requires explicit tariff replacement" do
+      ActsAsTenant.with_tenant(@shop) do
+        @product.update!(tax_rate_percent: BigDecimal("20"), tax_treatment: "taxable")
+        ProductPricing.replace_rules!(product: @product, actor: @seller, values: {
+          "base" => "12.00", "base_basis" => "ttc", "base_gross_ht" => "10.00"
+        })
+        old_rule = @product.price_rules.active.sole
+
+        @product.tax_rate_percent = BigDecimal("10")
+        assert_not @product.save
+        assert_equal BigDecimal("20"), @product.reload.tax_rate_percent
+        assert_equal 1200, old_rule.reload.price_cents
+
+        @product.with_explicit_price_rule_replacement do
+          @product.update!(tax_rate_percent: BigDecimal("10"))
+          ProductPricing.replace_rules!(product: @product, actor: @seller, values: {
+            "base" => "11.00", "base_basis" => "ttc", "base_gross_ht" => "10.00"
+          })
+        end
+        assert_equal 1200, old_rule.reload.price_cents
+        assert old_rule.superseded_at
+        assert_equal 1100, @product.price_rules.active.sole.price_cents
+      end
+    end
+
   test "unresolved legacy units remain visible but are not orderable" do
     ActsAsTenant.with_tenant(@shop) do
       legacy = Product.create!(name: "Produit historique", unit: "Unité")

@@ -25,6 +25,7 @@ module Seller
       if values[:action] == "propose_price_change"
         attributes[:order_item_id] = Integer(values[:order_item_id], exception: false)
         attributes[:new_unit_price_cents] = parse_price(values[:new_unit_price])
+        attributes[:new_price_fiscal_attributes] = fiscal_price_attributes(values)
       end
       if values[:action] == "propose_fulfillment_change"
         attributes[:target_slot_id] = Integer(values[:target_slot_id], exception: false)
@@ -53,7 +54,8 @@ module Seller
 
       def event_params
         params.require(:order_event).permit(:action, :idempotency_key, :reason_code, :reason, :cancellation_request_id,
-          :fulfillment_at, :order_item_id, :new_unit_price, :target_slot_id, :fulfillment_proposal_id)
+          :fulfillment_at, :order_item_id, :new_unit_price, :new_gross_unit_ht, :new_discount_unit_ht,
+          :new_discount_percent, :target_slot_id, :fulfillment_proposal_id)
       end
 
       def parse_price(value)
@@ -66,6 +68,21 @@ module Seller
 
       def fulfillment_time(value)
         FulfillmentLocalTime.parse(value).iso8601(6)
+      rescue ArgumentError
+        raise OrderWorkflow::InvalidOperation
+      end
+
+      def fiscal_price_attributes(values)
+        amount = values[:new_gross_unit_ht]
+        discount = values[:new_discount_unit_ht]
+        percent = values[:new_discount_percent]
+        return if [ amount, discount, percent ].all?(&:blank?)
+
+        {
+          gross_unit_ht_cents: parse_price(amount),
+          discount_unit_ht_cents: discount.present? ? parse_price(discount) : nil,
+          discount_percent: percent.present? ? ProductPricing.parse_discount_percent(percent) : nil
+        }
       rescue ArgumentError
         raise OrderWorkflow::InvalidOperation
       end

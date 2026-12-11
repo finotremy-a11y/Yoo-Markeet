@@ -2,6 +2,17 @@ class OrderSubmission
   class Changed < StandardError; end
   class Unavailable < StandardError; end
   class InvalidConfirmation < StandardError; end
+  class FiscalDataUnavailable < Unavailable; end
+  class FiscalPriceUnreconstructible < Unavailable
+    attr_reader :announced_cents, :reconstructed_cents, :difference_cents
+
+    def initialize(error)
+      @announced_cents = error.announced_cents
+      @reconstructed_cents = error.reconstructed_cents
+      @difference_cents = error.difference_cents
+      super("TTC line amount cannot be reconstructed")
+    end
+  end
 
   PURPOSE = "individual-order-summary-v1".freeze
 
@@ -65,6 +76,7 @@ class OrderSubmission
       order = Order.create!(
         user: @actor, fulfillment_slot: slot, submission_key: payload.fetch("key"),
         summary_digest: digest, summary: summary, subtotal_cents: summary.fetch("subtotal_cents"),
+        fee_price_basis: summary["fee_price_basis"],
         professional_customer_id: cart.professional_customer_id,
         group_id: summary.dig("group_context", "group_id"),
         weekly_offer_id: summary.dig("group_context", "weekly_offer_id"),
@@ -79,13 +91,16 @@ class OrderSubmission
           product_name: data.fetch("name"), unit_code: data.fetch("unit_code"),
           minimum_quantity: data.fetch("minimum_quantity"), quantity_step: data.fetch("quantity_step"),
           unit_price_cents: data.fetch("unit_price_cents"), line_total_cents: data.fetch("line_total_cents"),
-          price_rule: data.fetch("price_rule")
+          price_rule: data.fetch("price_rule"), price_basis: data["price_basis"],
+          tax_rate_percent: data["tax_rate_percent"], tax_treatment: data["tax_treatment"],
+          tax_legal_reference: data["tax_legal_reference"]
         )
         item.update!(stock_reservation: reserve_line!(item, inventories.fetch(item.product_id)))
       end
       order.order_events.create!(
         shop: order.shop, actor: @actor, session_id: Current.session.id, actor_role: "buyer",
-        action: "submit", from_status: nil, to_status: "submitted", operation: {}
+        action: "submit", from_status: nil, to_status: "submitted",
+        operation: summary.key?("fiscal_confirmation") ? { "fiscal_confirmation" => summary.fetch("fiscal_confirmation") } : {}
       )
       cart.cart_items.delete_all
       GroupDeliveryWorkflow.cohort_changed!(order.group_delivery, actor: @actor) if order.group_delivery_id
@@ -159,15 +174,36 @@ class OrderSubmission
         rule = product.price_for(customer_type:, quantity: cart_item.quantity)
         raise Unavailable unless rule
 
+        price_rule = {
+          "id" => rule.id, "customer_type" => rule.customer_type,
+          "minimum_quantity" => rule.minimum_quantity&.to_s("F"), "price_cents" => rule.price_cents
+        }
+        fiscal = if rule.price_basis.present?
+          ProductPricing.fiscal_snapshot(price_cents: rule.price_cents, price_basis: rule.price_basis,
+            gross_unit_ht_cents: rule.gross_unit_ht_cents, discount_unit_ht_cents: rule.discount_unit_ht_cents,
+            discount_percent: rule.discount_percent, tax_rate_percent: product.tax_rate_percent,
+            tax_treatment: product.tax_treatment, tax_legal_reference: product.tax_legal_reference)
+        end
+        price_rule["fiscal"] = fiscal if fiscal
+        line_total = ProductPricing.line_total_cents(price_cents: rule.price_cents, quantity: cart_item.quantity)
+        if fiscal
+          begin
+            ProductPricing.fiscal_line_net_ht_cents(unit_price_cents: rule.price_cents,
+              line_total_cents: line_total, quantity: cart_item.quantity, fiscal_snapshot: fiscal,
+              tax_rate_percent: product.tax_rate_percent, tax_treatment: product.tax_treatment,
+              tax_legal_reference: product.tax_legal_reference)
+          rescue FiscalTtcConversion::Unreconstructible => error
+            raise FiscalPriceUnreconstructible, error
+          end
+        end
         {
           "product_id" => product.id, "name" => product.name, "quantity" => cart_item.quantity.to_s("F"),
           "unit_code" => product.unit_code, "minimum_quantity" => product.minimum_quantity.to_s("F"),
           "quantity_step" => product.quantity_step.to_s("F"), "unit_price_cents" => rule.price_cents,
-          "line_total_cents" => ProductPricing.line_total_cents(price_cents: rule.price_cents, quantity: cart_item.quantity),
-          "price_rule" => {
-            "id" => rule.id, "customer_type" => rule.customer_type,
-            "minimum_quantity" => rule.minimum_quantity&.to_s("F"), "price_cents" => rule.price_cents
-          }
+          "line_total_cents" => line_total,
+          "price_basis" => rule.price_basis, "tax_rate_percent" => product.tax_rate_percent&.to_s("F"),
+          "tax_treatment" => product.tax_treatment, "tax_legal_reference" => product.tax_legal_reference,
+          "price_rule" => price_rule
         }
       end
       subtotal = items.sum { |item| item.fetch("line_total_cents") }
@@ -180,12 +216,26 @@ class OrderSubmission
           "closes_at" => slot.closes_at.iso8601(6), "capacity" => slot.capacity
         },
         "items" => items, "subtotal_cents" => subtotal, "fee_cents" => point.fee_cents,
+        "fee_price_basis" => point.fee_price_basis,
         "total_cents" => subtotal + point.fee_cents
       }
       summary["professional"] = professional if professional
       if group_context
         summary.merge!(version.fulfillment)
         summary["group_context"] = group_context
+      end
+      begin
+        FiscalAccountingReport.validate_commercial_summary!(summary:)
+        if Rails.configuration.x.fiscal_confirmation_enabled
+          summary["fiscal_confirmation"] = FiscalAccountingReport.confirmation(summary:)
+        end
+      rescue FiscalAccountingReport::Mismatch => error
+        if error.field == :fiscal_total_cents
+          raise FiscalPriceUnreconstructible, FiscalTtcConversion::Unreconstructible.new(error.expected, error.actual)
+        end
+        raise FiscalDataUnavailable, error.message
+      rescue FiscalAccountingReport::Invalid => error
+        raise FiscalDataUnavailable, error.message
       end
       [ summary, slot, cart, products ]
     end

@@ -1,0 +1,11 @@
+<% if fiscal.present? %>
+  <p class="text-sm text-slate-600">
+    <%= t("products.price_basis_#{fiscal.fetch("price_basis")}") %> ·
+    <%= t("fiscal_pricing.gross_unit_ht", amount: Money.new(fiscal.fetch("gross_unit_ht_cents"), "EUR").format) %>
+    <% if fiscal["discount_unit_ht_cents"] %>
+      · <%= t("fiscal_pricing.discount_unit_ht", amount: Money.new(fiscal.fetch("discount_unit_ht_cents"), "EUR").format) %>
+    <% elsif fiscal["discount_percent"] %>
+      · <%= t("fiscal_pricing.discount_percent", percent: fiscal.fetch("discount_percent")) %>
+    <% end %>
+  </p>
+<% end %>

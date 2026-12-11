@@ -106,6 +106,38 @@ class RetentionPurge
     delete_before(PlatformAdminAccessLog, :created_at, cutoff)
   end
 
+  def platform_export_authorizations(cutoff)
+    purged = 0
+    held = 0
+    ActsAsTenant.without_tenant do
+      PlatformExportAuthorization.where.not(closed_at: nil).where(closed_at: ..cutoff).find_each do |authorization|
+        PlatformExportAuthorization.transaction(requires_new: true) do
+          authorization.lock!
+          next unless authorization.closed_at && authorization.closed_at <= cutoff
+
+          if held?(authorization)
+            held += 1
+            next
+          end
+
+          PlatformExportAuthorizationEvent.where(
+            platform_export_authorization_id: authorization.id, shop_id: authorization.shop_id
+          ).delete_all
+          PlatformExportAttempt.where(
+            platform_export_authorization_id: authorization.id, shop_id: authorization.shop_id
+          ).delete_all
+          PlatformExportAuthorizationItem.where(
+            platform_export_authorization_id: authorization.id, shop_id: authorization.shop_id
+          ).delete_all
+          RetentionHold.where(record_type: "PlatformExportAuthorization", record_id: authorization.id).delete_all
+          authorization.destroy!
+          purged += 1
+        end
+      end
+    end
+    [ purged, held ]
+  end
+
   def account_assistance_requests(cutoff)
     delete_before(AccountAssistanceRequest, :closed_at, cutoff)
   end
@@ -295,6 +327,10 @@ class RetentionPurge
 
   private
     def anonymize_order(order)
+      PlatformExportAuthorizationItem.detach_source!(
+        source_type: "order", source_id: order.id, shop_id: order.shop_id,
+        at: @at, reason: "Order source anonymized"
+      )
       GroupDeliveryResponse.where(shop_id: order.shop_id, order_id: order.id).update_all(order_id: nil, buyer_id: nil)
       order.order_events.where(action: %w[mark_paid correct_payment]).find_each do |event|
         OrderPaymentRecord.capture!(event)
@@ -322,6 +358,10 @@ class RetentionPurge
       notifications.where(email_delivered_at: nil, email_suppressed_at: nil).update_all(email_suppressed_at: @at, next_email_attempt_at: nil)
       notifications.update_all(recipient_id: nil)
       order.delivery_note&.then do |note|
+        PlatformExportAuthorizationItem.detach_source!(
+          source_type: "delivery_note", source_id: note.id, shop_id: note.shop_id,
+          at: @at, reason: "Delivery note source anonymized"
+        )
         snapshot = note.snapshot.slice("items", "subtotal_cents", "fee_cents", "total_cents")
         DeliveryNote.where(id: note.id, shop_id: order.shop_id).update_all(
           snapshot: snapshot, professional_customer_id: nil, anonymized_at: @at)

@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_07_150000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_10_120000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
 
@@ -54,13 +54,13 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_07_150000) do
     t.index ["request_key", "kind", "recipient_role"], name: "index_account_mail_deliveries_on_request", unique: true
     t.index ["token_digest"], name: "index_account_mail_deliveries_on_token_digest", unique: true, where: "(token_digest IS NOT NULL)"
     t.index ["user_id", "kind", "created_at"], name: "idx_on_user_id_kind_created_at_6fa538c49e"
-    t.check_constraint "(kind::text = ANY (ARRAY['email_verification'::character varying, 'email_change_confirmation'::character varying, 'secondary_email_confirmation'::character varying, 'password_reset'::character varying]::text[])) AND token IS NOT NULL AND token_digest IS NOT NULL AND token_digest::text ~ '^[0-9a-f]{64}$'::text AND expires_at IS NOT NULL OR (kind::text <> ALL (ARRAY['email_verification'::character varying, 'email_change_confirmation'::character varying, 'secondary_email_confirmation'::character varying, 'password_reset'::character varying]::text[])) AND token IS NULL AND token_digest IS NULL", name: "account_mail_deliveries_token"
+    t.check_constraint "(kind::text = ANY (ARRAY['email_verification'::character varying::text, 'email_change_confirmation'::character varying::text, 'secondary_email_confirmation'::character varying::text, 'password_reset'::character varying::text])) AND token IS NOT NULL AND token_digest IS NOT NULL AND token_digest::text ~ '^[0-9a-f]{64}$'::text AND expires_at IS NOT NULL OR (kind::text <> ALL (ARRAY['email_verification'::character varying::text, 'email_change_confirmation'::character varying::text, 'secondary_email_confirmation'::character varying::text, 'password_reset'::character varying::text])) AND token IS NULL AND token_digest IS NULL", name: "account_mail_deliveries_token"
     t.check_constraint "(status::text = 'pending'::text) = (next_attempt_at IS NOT NULL)", name: "account_mail_deliveries_schedule"
     t.check_constraint "attempts >= 0", name: "account_mail_deliveries_attempts"
-    t.check_constraint "kind::text = 'email_verification'::text AND recipient_role::text = 'primary'::text OR kind::text = 'email_change_confirmation'::text AND recipient_role::text = 'pending_primary'::text OR kind::text = 'email_change_alert'::text AND (recipient_role::text = ANY (ARRAY['primary'::character varying, 'secondary'::character varying]::text[])) OR kind::text = 'email_change_completed'::text AND (recipient_role::text = ANY (ARRAY['former_primary'::character varying, 'secondary'::character varying]::text[])) OR kind::text = 'secondary_email_confirmation'::text AND recipient_role::text = 'pending_secondary'::text OR kind::text = 'secondary_email_alert'::text AND (recipient_role::text = ANY (ARRAY['former_secondary'::character varying, 'primary'::character varying]::text[])) OR kind::text = 'secondary_email_added'::text AND (recipient_role::text = ANY (ARRAY['primary'::character varying, 'secondary'::character varying]::text[])) OR kind::text = 'password_reset'::text AND recipient_role::text = 'primary'::text", name: "account_mail_deliveries_recipient_role"
-    t.check_constraint "kind::text = ANY (ARRAY['email_verification'::character varying, 'email_change_confirmation'::character varying, 'email_change_alert'::character varying, 'email_change_completed'::character varying, 'secondary_email_confirmation'::character varying, 'secondary_email_alert'::character varying, 'secondary_email_added'::character varying, 'password_reset'::character varying]::text[])", name: "account_mail_deliveries_kind"
+    t.check_constraint "kind::text = 'email_verification'::text AND recipient_role::text = 'primary'::text OR kind::text = 'email_change_confirmation'::text AND recipient_role::text = 'pending_primary'::text OR kind::text = 'email_change_alert'::text AND (recipient_role::text = ANY (ARRAY['primary'::character varying::text, 'secondary'::character varying::text])) OR kind::text = 'email_change_completed'::text AND (recipient_role::text = ANY (ARRAY['former_primary'::character varying::text, 'secondary'::character varying::text])) OR kind::text = 'secondary_email_confirmation'::text AND recipient_role::text = 'pending_secondary'::text OR kind::text = 'secondary_email_alert'::text AND (recipient_role::text = ANY (ARRAY['former_secondary'::character varying::text, 'primary'::character varying::text])) OR kind::text = 'secondary_email_added'::text AND (recipient_role::text = ANY (ARRAY['primary'::character varying::text, 'secondary'::character varying::text])) OR kind::text = 'password_reset'::text AND recipient_role::text = 'primary'::text", name: "account_mail_deliveries_recipient_role"
+    t.check_constraint "kind::text = ANY (ARRAY['email_verification'::character varying::text, 'email_change_confirmation'::character varying::text, 'email_change_alert'::character varying::text, 'email_change_completed'::character varying::text, 'secondary_email_confirmation'::character varying::text, 'secondary_email_alert'::character varying::text, 'secondary_email_added'::character varying::text, 'password_reset'::character varying::text])", name: "account_mail_deliveries_kind"
     t.check_constraint "status::text = 'pending'::text OR attempted_at IS NOT NULL AND attempts > 0", name: "account_mail_deliveries_attempted"
-    t.check_constraint "status::text = ANY (ARRAY['pending'::character varying, 'sending'::character varying, 'sent'::character varying, 'suppressed'::character varying, 'failed'::character varying, 'unknown'::character varying]::text[])", name: "account_mail_deliveries_status"
+    t.check_constraint "status::text = ANY (ARRAY['pending'::character varying::text, 'sending'::character varying::text, 'sent'::character varying::text, 'suppressed'::character varying::text, 'failed'::character varying::text, 'unknown'::character varying::text])", name: "account_mail_deliveries_status"
   end
 
   create_table "active_storage_attachments", force: :cascade do |t|
@@ -150,7 +150,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_07_150000) do
     t.index ["paused_by_id"], name: "index_communication_delivery_pauses_on_paused_by_id"
     t.index ["resumed_by_id"], name: "index_communication_delivery_pauses_on_resumed_by_id"
     t.index ["shop_id"], name: "index_communication_delivery_pauses_on_shop_id"
-    t.check_constraint "reason::text = ANY (ARRAY['permission_withdrawn'::character varying, 'account_suspended'::character varying, 'account_closed'::character varying, 'access_unavailable'::character varying]::text[])", name: "communication_delivery_pauses_reason_check"
+    t.check_constraint "reason::text = ANY (ARRAY['permission_withdrawn'::character varying::text, 'account_suspended'::character varying::text, 'account_closed'::character varying::text, 'access_unavailable'::character varying::text])", name: "communication_delivery_pauses_reason_check"
     t.check_constraint "resumed_at IS NULL AND resumed_by_id IS NULL OR resumed_at IS NOT NULL AND resumed_by_id IS NOT NULL AND resumed_at >= paused_at", name: "communication_delivery_pauses_resumption_check"
   end
 
@@ -194,7 +194,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_07_150000) do
     t.index ["review_conversation_id"], name: "communication_moderation_events_review", unique: true, where: "(review_conversation_id IS NOT NULL)"
     t.index ["review_conversation_id"], name: "idx_on_review_conversation_id_cb50974866"
     t.index ["subject_user_id"], name: "index_communication_moderation_events_on_subject_user_id"
-    t.check_constraint "action::text = ANY (ARRAY['hide_message'::character varying, 'suspend_account'::character varying, 'reactivate_account'::character varying, 'suspend_group'::character varying, 'reactivate_group'::character varying, 'dismiss_report'::character varying, 'resolve_report'::character varying, 'uphold_review'::character varying, 'grant_review'::character varying]::text[])", name: "communication_moderation_events_action_check"
+    t.check_constraint "action::text = ANY (ARRAY['hide_message'::character varying::text, 'suspend_account'::character varying::text, 'reactivate_account'::character varying::text, 'suspend_group'::character varying::text, 'reactivate_group'::character varying::text, 'dismiss_report'::character varying::text, 'resolve_report'::character varying::text, 'uphold_review'::character varying::text, 'grant_review'::character varying::text])", name: "communication_moderation_events_action_check"
     t.check_constraint "anonymized_at IS NOT NULL AND actor_id IS NULL AND subject_user_id IS NULL AND group_id IS NULL AND message_id IS NULL AND message_report_id IS NULL OR anonymized_at IS NULL AND actor_id IS NOT NULL AND num_nonnulls(subject_user_id, group_id, message_id, message_report_id) = 1", name: "communication_moderation_events_target_check"
     t.check_constraint "length(TRIM(BOTH FROM reason)) > 0", name: "communication_moderation_events_reason_check"
   end
@@ -233,7 +233,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_07_150000) do
     t.index ["status", "id"], name: "index_communication_recipients_for_dispatch"
     t.index ["user_id", "created_at", "id"], name: "idx_on_user_id_created_at_id_f21eeaa515"
     t.index ["user_id"], name: "index_communication_recipients_on_user_id"
-    t.check_constraint "(channel::text = ANY (ARRAY['app'::character varying, 'email'::character varying]::text[])) AND (status::text = ANY (ARRAY['pending'::character varying, 'sending'::character varying, 'sent'::character varying, 'failed'::character varying, 'suppressed'::character varying, 'unknown'::character varying]::text[])) AND confirmed_revision > 0 AND attempts >= 0 AND (status::text = 'sent'::text) = (delivered_at IS NOT NULL) AND (status::text = 'suppressed'::text) = (suppression_reason IS NOT NULL)", name: "communication_recipients_delivery_check"
+    t.check_constraint "(channel::text = ANY (ARRAY['app'::character varying::text, 'email'::character varying::text])) AND (status::text = ANY (ARRAY['pending'::character varying::text, 'sending'::character varying::text, 'sent'::character varying::text, 'failed'::character varying::text, 'suppressed'::character varying::text, 'unknown'::character varying::text])) AND confirmed_revision > 0 AND attempts >= 0 AND (status::text = 'sent'::text) = (delivered_at IS NOT NULL) AND (status::text = 'suppressed'::text) = (suppression_reason IS NOT NULL)", name: "communication_recipients_delivery_check"
     t.check_constraint "confirmed_preference_revision >= 0", name: "communication_recipients_preference_revision_check"
   end
 
@@ -279,13 +279,13 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_07_150000) do
     t.index ["shop_id"], name: "index_communications_on_shop_id"
     t.index ["target_shop_id"], name: "index_communications_on_target_shop_id"
     t.index ["weekly_offer_id"], name: "index_communications_on_weekly_offer_id"
-    t.check_constraint "(status::text = ANY (ARRAY['draft'::character varying, 'confirmed'::character varying]::text[])) AND revision > 0 AND length(subject::text) >= 1 AND length(subject::text) <= 200 AND length(body) >= 1 AND length(body) <= 10000 AND length(idempotency_key::text) >= 1 AND length(idempotency_key::text) <= 128 AND (status::text = 'draft'::text AND confirmed_at IS NULL AND confirmed_revision IS NULL AND confirmed_recipients_digest IS NULL OR status::text = 'confirmed'::text AND confirmed_at IS NOT NULL AND confirmed_revision = revision AND confirmed_recipients_digest::text ~ '^[0-9a-f]{64}$'::text)", name: "communications_content_status_check"
+    t.check_constraint "(status::text = ANY (ARRAY['draft'::character varying::text, 'confirmed'::character varying::text])) AND revision > 0 AND length(subject::text) >= 1 AND length(subject::text) <= 200 AND length(body) >= 1 AND length(body) <= 10000 AND length(idempotency_key::text) >= 1 AND length(idempotency_key::text) <= 128 AND (status::text = 'draft'::text AND confirmed_at IS NULL AND confirmed_revision IS NULL AND confirmed_recipients_digest IS NULL OR status::text = 'confirmed'::text AND confirmed_at IS NOT NULL AND confirmed_revision = revision AND confirmed_recipients_digest::text ~ '^[0-9a-f]{64}$'::text)", name: "communications_content_status_check"
     t.check_constraint "(target_kind::text = 'platform_shop_accounts'::text) = (target_shop_id IS NOT NULL)", name: "communications_target_shop_check"
-    t.check_constraint "category::text = ANY (ARRAY['group_announcements'::character varying, 'shop_news'::character varying, 'promotions'::character varying]::text[])", name: "communications_category_check"
-    t.check_constraint "scope_kind::text = 'shop'::text AND (target_kind::text = ANY (ARRAY['groups'::character varying, 'shop_followers'::character varying]::text[])) OR scope_kind::text = 'platform'::text AND (target_kind::text = ANY (ARRAY['platform_users'::character varying, 'platform_shop_responsibles'::character varying, 'platform_sellers'::character varying, 'platform_customers'::character varying, 'platform_shop_accounts'::character varying, 'platform_all_users'::character varying]::text[]))", name: "communications_target_kind_check"
+    t.check_constraint "category::text = ANY (ARRAY['group_announcements'::character varying::text, 'shop_news'::character varying::text, 'promotions'::character varying::text])", name: "communications_category_check"
+    t.check_constraint "scope_kind::text = 'shop'::text AND (target_kind::text = ANY (ARRAY['groups'::character varying::text, 'shop_followers'::character varying::text])) OR scope_kind::text = 'platform'::text AND (target_kind::text = ANY (ARRAY['platform_users'::character varying::text, 'platform_shop_responsibles'::character varying::text, 'platform_sellers'::character varying::text, 'platform_customers'::character varying::text, 'platform_shop_accounts'::character varying::text, 'platform_all_users'::character varying::text]))", name: "communications_target_kind_check"
     t.check_constraint "scope_kind::text = 'shop'::text AND shop_id IS NOT NULL OR scope_kind::text = 'platform'::text AND shop_id IS NULL", name: "communications_scope_check"
     t.check_constraint "status::text <> 'confirmed'::text OR confirmed_revision IS NOT NULL AND confirmed_recipients_digest IS NOT NULL", name: "communications_confirmed_values_not_null"
-    t.check_constraint "target_kind::text = 'groups'::text AND (category::text = ANY (ARRAY['group_announcements'::character varying, 'promotions'::character varying]::text[])) OR target_kind::text = 'shop_followers'::text AND (category::text = ANY (ARRAY['shop_news'::character varying, 'promotions'::character varying]::text[])) OR (target_kind::text = ANY (ARRAY['platform_users'::character varying, 'platform_shop_responsibles'::character varying, 'platform_sellers'::character varying, 'platform_customers'::character varying, 'platform_shop_accounts'::character varying, 'platform_all_users'::character varying]::text[])) AND (category::text = ANY (ARRAY['shop_news'::character varying, 'promotions'::character varying]::text[]))", name: "communications_target_category_check"
+    t.check_constraint "target_kind::text = 'groups'::text AND (category::text = ANY (ARRAY['group_announcements'::character varying::text, 'promotions'::character varying::text])) OR target_kind::text = 'shop_followers'::text AND (category::text = ANY (ARRAY['shop_news'::character varying::text, 'promotions'::character varying::text])) OR (target_kind::text = ANY (ARRAY['platform_users'::character varying::text, 'platform_shop_responsibles'::character varying::text, 'platform_sellers'::character varying::text, 'platform_customers'::character varying::text, 'platform_shop_accounts'::character varying::text, 'platform_all_users'::character varying::text])) AND (category::text = ANY (ARRAY['shop_news'::character varying::text, 'promotions'::character varying::text]))", name: "communications_target_category_check"
     t.check_constraint "weekly_offer_id IS NULL OR scope_kind::text = 'shop'::text AND target_kind::text = 'groups'::text AND category::text = 'promotions'::text", name: "communications_weekly_offer_promotion_check"
   end
 
@@ -320,8 +320,8 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_07_150000) do
     t.index ["order_id"], name: "index_conversations_on_order_id"
     t.index ["shop_id", "created_at", "id"], name: "index_conversations_on_shop_id_and_created_at_and_id"
     t.index ["shop_id"], name: "index_conversations_on_shop_id"
-    t.check_constraint "(scope_kind::text = ANY (ARRAY['direct'::character varying, 'support'::character varying]::text[])) AND shop_id IS NULL AND group_id IS NULL AND order_id IS NULL OR scope_kind::text = 'shop'::text AND shop_id IS NOT NULL AND group_id IS NULL OR scope_kind::text = 'group'::text AND shop_id IS NOT NULL AND group_id IS NOT NULL AND order_id IS NULL", name: "conversations_scope_check"
-    t.check_constraint "(status::text = ANY (ARRAY['open'::character varying, 'closed'::character varying]::text[])) AND (status::text = 'closed'::text) = (closed_at IS NOT NULL)", name: "conversations_status_check"
+    t.check_constraint "(scope_kind::text = ANY (ARRAY['direct'::character varying::text, 'support'::character varying::text])) AND shop_id IS NULL AND group_id IS NULL AND order_id IS NULL OR scope_kind::text = 'shop'::text AND shop_id IS NOT NULL AND group_id IS NULL OR scope_kind::text = 'group'::text AND shop_id IS NOT NULL AND group_id IS NOT NULL AND order_id IS NULL", name: "conversations_scope_check"
+    t.check_constraint "(status::text = ANY (ARRAY['open'::character varying::text, 'closed'::character varying::text])) AND (status::text = 'closed'::text) = (closed_at IS NOT NULL)", name: "conversations_status_check"
     t.check_constraint "length(subject::text) >= 1 AND length(subject::text) <= 200 AND revision >= 0", name: "conversations_subject_check"
   end
 
@@ -364,11 +364,13 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_07_150000) do
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
     t.text "instructions", default: "", null: false
+    t.string "fee_price_basis"
     t.index ["id", "shop_id"], name: "index_fulfillment_points_on_id_and_shop_id", unique: true
     t.index ["shop_id", "active"], name: "index_fulfillment_points_on_shop_id_and_active"
     t.index ["shop_id"], name: "index_fulfillment_points_on_shop_id"
     t.check_constraint "fee_cents >= 0", name: "fulfillment_points_fee_nonnegative"
-    t.check_constraint "mode::text = ANY (ARRAY['pickup'::character varying, 'delivery'::character varying]::text[])", name: "fulfillment_points_mode_check"
+    t.check_constraint "fee_price_basis IS NULL OR (fee_price_basis::text = ANY (ARRAY['ht'::character varying::text, 'ttc'::character varying::text]))", name: "fulfillment_points_fee_price_basis_check"
+    t.check_constraint "mode::text = ANY (ARRAY['pickup'::character varying::text, 'delivery'::character varying::text])", name: "fulfillment_points_mode_check"
   end
 
   create_table "fulfillment_slots", force: :cascade do |t|
@@ -425,7 +427,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_07_150000) do
     t.index ["weekly_offer_id", "group_id", "shop_id"], name: "idx_on_weekly_offer_id_group_id_shop_id_e467e3fb06"
     t.check_constraint "cohort_revision >= 0", name: "group_deliveries_cohort_revision"
     t.check_constraint "status::text = 'draft'::text OR current_version_id IS NOT NULL", name: "group_deliveries_confirmed_version"
-    t.check_constraint "status::text = ANY (ARRAY['draft'::character varying, 'confirmed'::character varying, 'closed'::character varying]::text[])", name: "group_deliveries_status"
+    t.check_constraint "status::text = ANY (ARRAY['draft'::character varying::text, 'confirmed'::character varying::text, 'closed'::character varying::text])", name: "group_deliveries_status"
   end
 
   create_table "group_delivery_proposals", force: :cascade do |t|
@@ -453,7 +455,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_07_150000) do
     t.index ["source_version_id"], name: "index_group_delivery_proposals_on_source_version_id"
     t.index ["target_slot_id"], name: "index_group_delivery_proposals_on_target_slot_id"
     t.check_constraint "(status::text = 'pending'::text) = (resolved_at IS NULL)", name: "group_delivery_proposals_resolution"
-    t.check_constraint "status::text = ANY (ARRAY['pending'::character varying, 'applied'::character varying, 'denied'::character varying, 'withdrawn'::character varying, 'voided'::character varying]::text[])", name: "group_delivery_proposals_status"
+    t.check_constraint "status::text = ANY (ARRAY['pending'::character varying::text, 'applied'::character varying::text, 'denied'::character varying::text, 'withdrawn'::character varying::text, 'voided'::character varying::text])", name: "group_delivery_proposals_status"
   end
 
   create_table "group_delivery_responses", force: :cascade do |t|
@@ -473,7 +475,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_07_150000) do
     t.index ["order_id"], name: "index_group_delivery_responses_on_order_id"
     t.index ["shop_id"], name: "index_group_delivery_responses_on_shop_id"
     t.check_constraint "(decision::text = 'pending'::text) = (responded_at IS NULL)", name: "group_delivery_responses_date"
-    t.check_constraint "decision::text = ANY (ARRAY['pending'::character varying, 'accepted'::character varying, 'denied'::character varying]::text[])", name: "group_delivery_responses_decision"
+    t.check_constraint "decision::text = ANY (ARRAY['pending'::character varying::text, 'accepted'::character varying::text, 'denied'::character varying::text])", name: "group_delivery_responses_decision"
   end
 
   create_table "group_delivery_versions", force: :cascade do |t|
@@ -536,7 +538,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_07_150000) do
     t.index ["token_digest"], name: "index_group_invitations_on_token_digest", unique: true
     t.check_constraint "NOT (accepted_at IS NOT NULL AND revoked_at IS NOT NULL)", name: "group_invitations_terminal_state_check"
     t.check_constraint "expires_at > created_at", name: "group_invitations_expiration_check"
-    t.check_constraint "role::text = ANY (ARRAY['member'::character varying, 'primary'::character varying, 'deputy'::character varying]::text[])", name: "group_invitations_role_check"
+    t.check_constraint "role::text = ANY (ARRAY['member'::character varying::text, 'primary'::character varying::text, 'deputy'::character varying::text])", name: "group_invitations_role_check"
   end
 
   create_table "group_memberships", force: :cascade do |t|
@@ -558,9 +560,9 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_07_150000) do
     t.index ["id", "shop_id"], name: "index_group_memberships_on_id_and_shop_id", unique: true
     t.index ["shop_id", "user_id", "status"], name: "index_group_memberships_on_shop_id_and_user_id_and_status"
     t.check_constraint "(status::text = 'suspended'::text) = (suspended_at IS NOT NULL)", name: "group_memberships_suspension_check"
-    t.check_constraint "(status::text = ANY (ARRAY['left'::character varying, 'removed'::character varying]::text[])) = (left_at IS NOT NULL)", name: "group_memberships_departure_check"
-    t.check_constraint "role::text = ANY (ARRAY['member'::character varying, 'primary'::character varying, 'deputy'::character varying]::text[])", name: "group_memberships_role_check"
-    t.check_constraint "status::text = ANY (ARRAY['active'::character varying, 'suspended'::character varying, 'left'::character varying, 'removed'::character varying]::text[])", name: "group_memberships_status_check"
+    t.check_constraint "(status::text = ANY (ARRAY['left'::character varying::text, 'removed'::character varying::text])) = (left_at IS NOT NULL)", name: "group_memberships_departure_check"
+    t.check_constraint "role::text = ANY (ARRAY['member'::character varying::text, 'primary'::character varying::text, 'deputy'::character varying::text])", name: "group_memberships_role_check"
+    t.check_constraint "status::text = ANY (ARRAY['active'::character varying::text, 'suspended'::character varying::text, 'left'::character varying::text, 'removed'::character varying::text])", name: "group_memberships_status_check"
   end
 
   create_table "group_notifications", force: :cascade do |t|
@@ -586,7 +588,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_07_150000) do
     t.index ["recipient_id"], name: "index_group_notifications_on_recipient_id"
     t.index ["shop_id"], name: "index_group_notifications_on_shop_id"
     t.check_constraint "email_attempts >= 0", name: "group_notifications_attempts_check"
-    t.check_constraint "email_status::text = ANY (ARRAY['pending'::character varying, 'sending'::character varying, 'sent'::character varying, 'failed'::character varying, 'suppressed'::character varying, 'unknown'::character varying]::text[])", name: "group_notifications_email_status_check"
+    t.check_constraint "email_status::text = ANY (ARRAY['pending'::character varying::text, 'sending'::character varying::text, 'sent'::character varying::text, 'failed'::character varying::text, 'suppressed'::character varying::text, 'unknown'::character varying::text])", name: "group_notifications_email_status_check"
   end
 
   create_table "group_requests", force: :cascade do |t|
@@ -608,7 +610,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_07_150000) do
     t.index ["requested_by_id"], name: "index_group_requests_on_requested_by_id"
     t.index ["shop_id", "status", "created_at"], name: "index_group_requests_on_shop_id_and_status_and_created_at"
     t.check_constraint "(status::text = 'pending'::text) = (decided_at IS NULL AND decided_by_id IS NULL)", name: "group_requests_decision_check"
-    t.check_constraint "status::text = ANY (ARRAY['pending'::character varying, 'accepted'::character varying, 'refused'::character varying]::text[])", name: "group_requests_status_check"
+    t.check_constraint "status::text = ANY (ARRAY['pending'::character varying::text, 'accepted'::character varying::text, 'refused'::character varying::text])", name: "group_requests_status_check"
   end
 
   create_table "groups", force: :cascade do |t|
@@ -626,9 +628,9 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_07_150000) do
     t.index ["id", "shop_id"], name: "index_groups_on_id_and_shop_id", unique: true
     t.index ["shop_id", "status", "id"], name: "index_groups_on_shop_id_and_status_and_id"
     t.check_constraint "(status::text = 'suspended'::text) = (suspended_at IS NOT NULL)", name: "groups_suspension_check"
-    t.check_constraint "moderation_previous_status IS NULL OR (moderation_previous_status::text = ANY (ARRAY['forming'::character varying, 'active'::character varying]::text[]))", name: "groups_moderation_previous_status_check"
+    t.check_constraint "moderation_previous_status IS NULL OR (moderation_previous_status::text = ANY (ARRAY['forming'::character varying::text, 'active'::character varying::text]))", name: "groups_moderation_previous_status_check"
     t.check_constraint "revision >= 0", name: "groups_revision_check"
-    t.check_constraint "status::text = ANY (ARRAY['forming'::character varying, 'active'::character varying, 'suspended'::character varying, 'closed'::character varying]::text[])", name: "groups_status_check"
+    t.check_constraint "status::text = ANY (ARRAY['forming'::character varying::text, 'active'::character varying::text, 'suspended'::character varying::text, 'closed'::character varying::text])", name: "groups_status_check"
   end
 
   create_table "invoice_draft_deliveries", force: :cascade do |t|
@@ -656,7 +658,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_07_150000) do
     t.index ["invoice_draft_id", "id"], name: "index_invoice_draft_events_on_invoice_draft_id_and_id"
     t.index ["invoice_draft_version_id"], name: "index_invoice_draft_events_on_invoice_draft_version_id"
     t.index ["shop_id"], name: "index_invoice_draft_events_on_shop_id"
-    t.check_constraint "action::text = 'generate'::text AND invoice_draft_version_id IS NOT NULL OR (action::text = ANY (ARRAY['prepare'::character varying, 'abandon'::character varying]::text[])) AND invoice_draft_version_id IS NULL", name: "invoice_draft_events_action_check"
+    t.check_constraint "action::text = 'generate'::text AND invoice_draft_version_id IS NOT NULL OR (action::text = ANY (ARRAY['prepare'::character varying::text, 'abandon'::character varying::text])) AND invoice_draft_version_id IS NULL", name: "invoice_draft_events_action_check"
   end
 
   create_table "invoice_draft_versions", force: :cascade do |t|
@@ -692,7 +694,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_07_150000) do
     t.index ["shop_id", "preparation_key"], name: "index_invoice_drafts_on_shop_id_and_preparation_key", unique: true
     t.index ["shop_id"], name: "index_invoice_drafts_on_shop_id"
     t.check_constraint "EXTRACT(day FROM month) = 1::numeric", name: "invoice_drafts_month_check"
-    t.check_constraint "selection_mode::text = ANY (ARRAY['selected'::character varying, 'month'::character varying]::text[])", name: "invoice_drafts_selection_mode_check"
+    t.check_constraint "selection_mode::text = ANY (ARRAY['selected'::character varying::text, 'month'::character varying::text])", name: "invoice_drafts_selection_mode_check"
     t.check_constraint "status::text = 'preparing'::text AND version_count = 0 AND abandoned_at IS NULL OR status::text = 'generated'::text AND version_count > 0 AND abandoned_at IS NULL OR status::text = 'abandoned'::text AND abandoned_at IS NOT NULL AND version_count >= 0", name: "invoice_drafts_state_check"
   end
 
@@ -710,7 +712,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_07_150000) do
     t.check_constraint "(scan_status::text = 'pending'::text) = (scanned_at IS NULL)", name: "message_attachments_scan_timestamp_check"
     t.check_constraint "(scan_status::text = 'rejected'::text) = (blob_id IS NULL)", name: "message_attachments_blob_status_check"
     t.check_constraint "\"position\" >= 1 AND \"position\" <= 3", name: "message_attachments_position_check"
-    t.check_constraint "scan_status::text = ANY (ARRAY['pending'::character varying, 'clean'::character varying, 'rejected'::character varying]::text[])", name: "message_attachments_scan_status_check"
+    t.check_constraint "scan_status::text = ANY (ARRAY['pending'::character varying::text, 'clean'::character varying::text, 'rejected'::character varying::text])", name: "message_attachments_scan_status_check"
   end
 
   create_table "message_notifications", force: :cascade do |t|
@@ -732,9 +734,9 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_07_150000) do
     t.index ["message_id"], name: "index_message_notifications_on_message_id"
     t.index ["recipient_id"], name: "index_message_notifications_on_recipient_id"
     t.index ["status", "next_attempt_at", "id"], name: "idx_on_status_next_attempt_at_id_19d01d472c"
-    t.check_constraint "(app_status::text = ANY (ARRAY['pending'::character varying, 'delivered'::character varying, 'suppressed'::character varying]::text[])) AND (app_status::text = 'pending'::text) = (app_decided_at IS NULL)", name: "message_notifications_app_decision"
-    t.check_constraint "(status::text = ANY (ARRAY['pending'::character varying, 'sending'::character varying, 'sent'::character varying, 'failed'::character varying, 'suppressed'::character varying, 'unknown'::character varying]::text[])) AND attempts >= 0", name: "message_notifications_status_check"
-    t.check_constraint "kind::text = ANY (ARRAY['message'::character varying, 'attachment_failure'::character varying]::text[])", name: "message_notifications_kind_check"
+    t.check_constraint "(app_status::text = ANY (ARRAY['pending'::character varying::text, 'delivered'::character varying::text, 'suppressed'::character varying::text])) AND (app_status::text = 'pending'::text) = (app_decided_at IS NULL)", name: "message_notifications_app_decision"
+    t.check_constraint "(status::text = ANY (ARRAY['pending'::character varying::text, 'sending'::character varying::text, 'sent'::character varying::text, 'failed'::character varying::text, 'suppressed'::character varying::text, 'unknown'::character varying::text])) AND attempts >= 0", name: "message_notifications_status_check"
+    t.check_constraint "kind::text = ANY (ARRAY['message'::character varying::text, 'attachment_failure'::character varying::text])", name: "message_notifications_kind_check"
   end
 
   create_table "message_reports", force: :cascade do |t|
@@ -751,7 +753,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_07_150000) do
     t.index ["status", "created_at"], name: "index_message_reports_on_status_and_created_at"
     t.check_constraint "(status::text = 'open'::text) = (closed_at IS NULL)", name: "message_reports_closed_check"
     t.check_constraint "length(TRIM(BOTH FROM reason)) > 0", name: "message_reports_reason_check"
-    t.check_constraint "status::text = ANY (ARRAY['open'::character varying, 'dismissed'::character varying, 'actioned'::character varying]::text[])", name: "message_reports_status_check"
+    t.check_constraint "status::text = ANY (ARRAY['open'::character varying::text, 'dismissed'::character varying::text, 'actioned'::character varying::text])", name: "message_reports_status_check"
   end
 
   create_table "messages", force: :cascade do |t|
@@ -777,7 +779,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_07_150000) do
     t.check_constraint "length(body) >= 1 AND length(body) <= 10000", name: "messages_body_check"
     t.check_constraint "length(idempotency_key::text) >= 1 AND length(idempotency_key::text) <= 128", name: "messages_key_check"
     t.check_constraint "status::text = 'hidden'::text OR (status::text = 'published'::text) = (published_at IS NOT NULL)", name: "messages_publication_check"
-    t.check_constraint "status::text = ANY (ARRAY['pending_scan'::character varying, 'attachment_failed'::character varying, 'awaiting_text_confirmation'::character varying, 'published'::character varying, 'hidden'::character varying]::text[])", name: "messages_status_check"
+    t.check_constraint "status::text = ANY (ARRAY['pending_scan'::character varying::text, 'attachment_failed'::character varying::text, 'awaiting_text_confirmation'::character varying::text, 'published'::character varying::text, 'hidden'::character varying::text])", name: "messages_status_check"
   end
 
   create_table "mfa_recovery_codes", force: :cascade do |t|
@@ -806,7 +808,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_07_150000) do
     t.index ["recipient_id"], name: "index_moderation_notices_on_recipient_id"
     t.index ["status", "id"], name: "index_moderation_notices_on_status_and_id"
     t.check_constraint "attempts >= 0", name: "moderation_notices_attempts_check"
-    t.check_constraint "status::text = ANY (ARRAY['pending'::character varying, 'sending'::character varying, 'sent'::character varying, 'failed'::character varying, 'suppressed'::character varying, 'unknown'::character varying]::text[])", name: "moderation_notices_status_check"
+    t.check_constraint "status::text = ANY (ARRAY['pending'::character varying::text, 'sending'::character varying::text, 'sent'::character varying::text, 'failed'::character varying::text, 'suppressed'::character varying::text, 'unknown'::character varying::text])", name: "moderation_notices_status_check"
   end
 
   create_table "moderation_review_requests", force: :cascade do |t|
@@ -881,7 +883,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_07_150000) do
     t.index ["user_id", "occurred_at", "id"], name: "index_notification_preference_events_on_user_and_time"
     t.index ["user_id"], name: "index_notification_preference_events_on_user_id"
     t.check_constraint "actor_id = user_id", name: "notification_preference_events_actor_check"
-    t.check_constraint "origin::text = ANY (ARRAY['user'::character varying, 'legacy_email'::character varying]::text[])", name: "notification_preference_events_origin_check"
+    t.check_constraint "origin::text = ANY (ARRAY['user'::character varying::text, 'legacy_email'::character varying::text])", name: "notification_preference_events_origin_check"
     t.check_constraint "revision > 0", name: "notification_preference_events_revision_check"
   end
 
@@ -896,7 +898,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_07_150000) do
     t.index ["id", "user_id"], name: "index_notification_preferences_on_id_and_user_id", unique: true
     t.index ["user_id", "category", "channel"], name: "index_notification_preferences_on_user_category_channel", unique: true
     t.index ["user_id"], name: "index_notification_preferences_on_user_id"
-    t.check_constraint "category::text = 'direct_messages'::text AND channel::text = 'email'::text OR (category::text = ANY (ARRAY['group_announcements'::character varying, 'shop_news'::character varying, 'promotions'::character varying]::text[])) AND (channel::text = ANY (ARRAY['app'::character varying, 'email'::character varying]::text[])) OR category::text = 'urgent_delivery_sms'::text AND channel::text = 'sms'::text", name: "notification_preferences_category_channel_check"
+    t.check_constraint "category::text = 'direct_messages'::text AND channel::text = 'email'::text OR (category::text = ANY (ARRAY['group_announcements'::character varying::text, 'shop_news'::character varying::text, 'promotions'::character varying::text])) AND (channel::text = ANY (ARRAY['app'::character varying::text, 'email'::character varying::text])) OR category::text = 'urgent_delivery_sms'::text AND channel::text = 'sms'::text", name: "notification_preferences_category_channel_check"
     t.check_constraint "revision >= 0", name: "notification_preferences_revision_check"
   end
 
@@ -913,7 +915,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_07_150000) do
     t.index ["order_id"], name: "index_order_cancellation_requests_on_order_id"
     t.index ["requested_by_id"], name: "index_order_cancellation_requests_on_requested_by_id"
     t.index ["shop_id"], name: "index_order_cancellation_requests_on_shop_id"
-    t.check_constraint "status::text = ANY (ARRAY['pending'::character varying, 'accepted'::character varying, 'denied'::character varying, 'closed_by_refusal'::character varying]::text[])", name: "order_cancellation_requests_status_check"
+    t.check_constraint "status::text = ANY (ARRAY['pending'::character varying::text, 'accepted'::character varying::text, 'denied'::character varying::text, 'closed_by_refusal'::character varying::text])", name: "order_cancellation_requests_status_check"
   end
 
   create_table "order_events", force: :cascade do |t|
@@ -944,7 +946,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_07_150000) do
     t.index ["order_id"], name: "index_order_events_on_order_id"
     t.index ["order_price_proposal_id"], name: "index_order_events_on_order_price_proposal_id"
     t.index ["shop_id"], name: "index_order_events_on_shop_id"
-    t.check_constraint "actor_role::text = ANY (ARRAY['buyer'::character varying, 'seller'::character varying]::text[])", name: "order_events_actor_role_check"
+    t.check_constraint "actor_role::text = ANY (ARRAY['buyer'::character varying::text, 'seller'::character varying::text])", name: "order_events_actor_role_check"
   end
 
   create_table "order_fulfillment_proposals", force: :cascade do |t|
@@ -968,7 +970,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_07_150000) do
     t.index ["source_slot_id"], name: "index_order_fulfillment_proposals_on_source_slot_id"
     t.index ["target_slot_id"], name: "index_order_fulfillment_proposals_on_target_slot_id"
     t.check_constraint "status::text = 'pending'::text AND resolved_at IS NULL OR status::text <> 'pending'::text AND resolved_at IS NOT NULL", name: "fulfillment_proposals_resolution"
-    t.check_constraint "status::text = ANY (ARRAY['pending'::character varying, 'accepted'::character varying, 'denied'::character varying, 'withdrawn'::character varying, 'voided'::character varying]::text[])", name: "fulfillment_proposals_status"
+    t.check_constraint "status::text = ANY (ARRAY['pending'::character varying::text, 'accepted'::character varying::text, 'denied'::character varying::text, 'withdrawn'::character varying::text, 'voided'::character varying::text])", name: "fulfillment_proposals_status"
   end
 
   create_table "order_items", force: :cascade do |t|
@@ -986,6 +988,10 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_07_150000) do
     t.jsonb "price_rule", null: false
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
+    t.decimal "tax_rate_percent", precision: 7, scale: 4
+    t.string "tax_treatment"
+    t.text "tax_legal_reference"
+    t.string "price_basis"
     t.index ["id", "shop_id", "order_id"], name: "index_order_items_on_identity", unique: true
     t.index ["order_id", "product_id"], name: "index_order_items_on_order_id_and_product_id", unique: true
     t.index ["order_id"], name: "index_order_items_on_order_id"
@@ -993,7 +999,11 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_07_150000) do
     t.index ["shop_id"], name: "index_order_items_on_shop_id"
     t.index ["stock_reservation_id"], name: "index_order_items_on_stock_reservation_id"
     t.index ["stock_reservation_id"], name: "index_order_items_on_unique_reservation", unique: true, where: "(stock_reservation_id IS NOT NULL)"
+    t.check_constraint "price_basis IS NULL OR (price_basis::text = ANY (ARRAY['ht'::character varying::text, 'ttc'::character varying::text]))", name: "order_items_price_basis_check"
     t.check_constraint "quantity > 0::numeric AND minimum_quantity > 0::numeric AND quantity_step > 0::numeric AND unit_price_cents >= 0 AND line_total_cents >= 0", name: "order_items_values_check"
+    t.check_constraint "tax_rate_percent IS NULL OR tax_rate_percent >= 0::numeric AND tax_rate_percent <= 100::numeric", name: "order_items_tax_rate_percent_check"
+    t.check_constraint "tax_treatment IS NULL OR (tax_treatment::text = ANY (ARRAY['taxable'::character varying::text, 'exempt'::character varying::text]))", name: "order_items_tax_treatment_check"
+    t.check_constraint "tax_treatment::text IS DISTINCT FROM 'exempt'::text OR tax_rate_percent IS NULL OR tax_rate_percent = 0::numeric", name: "order_items_exempt_tax_rate_check"
   end
 
   create_table "order_notifications", force: :cascade do |t|
@@ -1020,7 +1030,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_07_150000) do
     t.index ["recipient_id"], name: "index_order_notifications_on_recipient_id"
     t.index ["shop_id"], name: "index_order_notifications_on_shop_id"
     t.check_constraint "email_attempts >= 0 AND NOT (email_delivered_at IS NOT NULL AND email_suppressed_at IS NOT NULL)", name: "order_notifications_delivery_check"
-    t.check_constraint "email_status::text = ANY (ARRAY['pending'::character varying, 'sending'::character varying, 'sent'::character varying, 'failed'::character varying, 'suppressed'::character varying, 'unknown'::character varying]::text[])", name: "order_notifications_email_status_check"
+    t.check_constraint "email_status::text = ANY (ARRAY['pending'::character varying::text, 'sending'::character varying::text, 'sent'::character varying::text, 'failed'::character varying::text, 'suppressed'::character varying::text, 'unknown'::character varying::text])", name: "order_notifications_email_status_check"
   end
 
   create_table "order_payment_records", force: :cascade do |t|
@@ -1056,13 +1066,14 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_07_150000) do
     t.jsonb "old_price_rule", null: false
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
+    t.jsonb "new_price_rule"
     t.index ["id", "shop_id", "order_id"], name: "index_order_price_proposals_on_identity", unique: true
     t.index ["order_id"], name: "index_one_pending_price_proposal_per_order", unique: true, where: "((status)::text = 'pending'::text)"
     t.index ["order_item_id"], name: "index_order_price_proposals_on_order_item_id"
     t.index ["shop_id", "order_id"], name: "index_order_price_proposals_on_shop_id_and_order_id"
     t.index ["shop_id"], name: "index_order_price_proposals_on_shop_id"
     t.check_constraint "old_unit_price_cents >= 0 AND new_unit_price_cents >= 0 AND old_line_total_cents >= 0 AND new_line_total_cents >= 0 AND old_unit_price_cents <> new_unit_price_cents", name: "order_price_proposals_values_check"
-    t.check_constraint "status::text = ANY (ARRAY['pending'::character varying, 'accepted'::character varying, 'denied'::character varying, 'voided'::character varying]::text[])", name: "order_price_proposals_status_check"
+    t.check_constraint "status::text = ANY (ARRAY['pending'::character varying::text, 'accepted'::character varying::text, 'denied'::character varying::text, 'voided'::character varying::text])", name: "order_price_proposals_status_check"
   end
 
   create_table "orders", force: :cascade do |t|
@@ -1089,6 +1100,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_07_150000) do
     t.bigint "weekly_offer_id"
     t.bigint "group_delivery_id"
     t.bigint "group_delivery_version_id"
+    t.string "fee_price_basis"
     t.index ["created_at", "id"], name: "index_submitted_orders_for_reminders", where: "((status)::text = 'submitted'::text)"
     t.index ["fulfillment_slot_id"], name: "index_orders_on_fulfillment_slot_id"
     t.index ["group_delivery_id"], name: "index_orders_on_group_delivery_id"
@@ -1101,12 +1113,13 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_07_150000) do
     t.index ["shop_id", "fulfillment_slot_id", "status"], name: "index_orders_on_slot_status"
     t.index ["shop_id", "user_id", "submission_key"], name: "index_orders_on_submission", unique: true
     t.index ["shop_id"], name: "index_orders_on_shop_id"
-    t.index ["status", "id"], name: "index_orders_for_retention", where: "((anonymized_at IS NULL) AND ((status)::text = ANY ((ARRAY['delivered'::character varying, 'cancelled'::character varying])::text[])))"
+    t.index ["status", "id"], name: "index_orders_for_retention", where: "((anonymized_at IS NULL) AND ((status)::text = ANY (ARRAY[('delivered'::character varying)::text, ('cancelled'::character varying)::text])))"
     t.index ["user_id"], name: "index_orders_on_user_id"
     t.index ["weekly_offer_id"], name: "index_orders_on_weekly_offer_id"
-    t.check_constraint "(confirmed_fulfillment_at IS NULL) = (confirmed_fulfillment IS NULL) AND (confirmed_fulfillment IS NULL OR jsonb_typeof(confirmed_fulfillment) = 'object'::text) AND ((status::text <> ALL (ARRAY['submitted'::character varying, 'refused'::character varying]::text[])) OR confirmed_fulfillment_at IS NULL) AND (NOT fulfillment_confirmation_required OR (status::text <> ALL (ARRAY['accepted'::character varying, 'preparing'::character varying, 'ready'::character varying, 'in_delivery'::character varying, 'delivered'::character varying]::text[])) OR confirmed_fulfillment_at IS NOT NULL)", name: "orders_confirmed_fulfillment_check"
-    t.check_constraint "(status::text = ANY (ARRAY['submitted'::character varying, 'accepted'::character varying, 'preparing'::character varying, 'ready'::character varying, 'in_delivery'::character varying, 'delivered'::character varying, 'refused'::character varying, 'cancelled'::character varying]::text[])) AND (payment_status::text = ANY (ARRAY['pending'::character varying, 'paid'::character varying]::text[]))", name: "orders_workflow_and_payment_states_check"
+    t.check_constraint "(confirmed_fulfillment_at IS NULL) = (confirmed_fulfillment IS NULL) AND (confirmed_fulfillment IS NULL OR jsonb_typeof(confirmed_fulfillment) = 'object'::text) AND ((status::text <> ALL (ARRAY['submitted'::character varying::text, 'refused'::character varying::text])) OR confirmed_fulfillment_at IS NULL) AND (NOT fulfillment_confirmation_required OR (status::text <> ALL (ARRAY['accepted'::character varying::text, 'preparing'::character varying::text, 'ready'::character varying::text, 'in_delivery'::character varying::text, 'delivered'::character varying::text])) OR confirmed_fulfillment_at IS NOT NULL)", name: "orders_confirmed_fulfillment_check"
+    t.check_constraint "(status::text = ANY (ARRAY['submitted'::character varying::text, 'accepted'::character varying::text, 'preparing'::character varying::text, 'ready'::character varying::text, 'in_delivery'::character varying::text, 'delivered'::character varying::text, 'refused'::character varying::text, 'cancelled'::character varying::text])) AND (payment_status::text = ANY (ARRAY['pending'::character varying::text, 'paid'::character varying::text]))", name: "orders_workflow_and_payment_states_check"
     t.check_constraint "anonymized_at IS NULL AND user_id IS NOT NULL AND fulfillment_slot_id IS NOT NULL AND submission_key IS NOT NULL AND summary_digest IS NOT NULL OR anonymized_at IS NOT NULL AND user_id IS NULL AND fulfillment_slot_id IS NULL AND submission_key IS NULL AND summary_digest IS NULL", name: "orders_anonymization_identity_check"
+    t.check_constraint "fee_price_basis IS NULL OR (fee_price_basis::text = ANY (ARRAY['ht'::character varying::text, 'ttc'::character varying::text]))", name: "orders_fee_price_basis_check"
     t.check_constraint "fulfillment_revision >= 0", name: "orders_fulfillment_revision_nonnegative"
     t.check_constraint "group_id IS NULL AND weekly_offer_id IS NULL AND group_delivery_id IS NULL AND group_delivery_version_id IS NULL OR group_id IS NOT NULL AND weekly_offer_id IS NOT NULL AND group_delivery_id IS NOT NULL AND group_delivery_version_id IS NOT NULL", name: "orders_complete_group_context"
     t.check_constraint "subtotal_cents >= 0 AND fee_cents >= 0 AND total_cents = (subtotal_cents + fee_cents)", name: "orders_totals_check"
@@ -1138,7 +1151,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_07_150000) do
     t.index ["user_id", "source_key"], name: "index_personal_notifications_on_user_id_and_source_key", unique: true
     t.index ["user_id"], name: "index_personal_notifications_on_user_id"
     t.check_constraint "num_nonnulls(order_notification_id, group_notification_id, message_notification_id, service_notification_event_id, security_event_id, moderation_event_id, communication_recipient_id) = 1", name: "personal_notifications_one_source"
-    t.check_constraint "order_notification_id IS NOT NULL AND source_key::text = ('order_notification:'::text || order_notification_id::text) AND (kind::text = ANY (ARRAY['order'::character varying, 'delivery'::character varying, 'billing'::character varying]::text[])) OR group_notification_id IS NOT NULL AND source_key::text = ('group_notification:'::text || group_notification_id::text) AND kind::text = 'group'::text OR message_notification_id IS NOT NULL AND source_key::text = ('message_notification:'::text || message_notification_id::text) AND (kind::text = ANY (ARRAY['message'::character varying, 'attachment_failure'::character varying]::text[])) OR service_notification_event_id IS NOT NULL AND source_key::text = ('service_notification_event:'::text || service_notification_event_id::text) AND (kind::text = ANY (ARRAY['account'::character varying, 'security'::character varying, 'stock'::character varying]::text[])) OR security_event_id IS NOT NULL AND source_key::text = ('security_event:'::text || security_event_id::text) AND kind::text = 'security'::text OR moderation_event_id IS NOT NULL AND source_key::text = ('moderation_event:'::text || moderation_event_id::text) AND kind::text = 'moderation_decision'::text OR communication_recipient_id IS NOT NULL AND source_key::text = ('communication_recipient:'::text || communication_recipient_id::text) AND kind::text = 'communication'::text", name: "personal_notifications_source_identity"
+    t.check_constraint "order_notification_id IS NOT NULL AND source_key::text = ('order_notification:'::text || order_notification_id::text) AND (kind::text = ANY (ARRAY['order'::character varying::text, 'delivery'::character varying::text, 'billing'::character varying::text])) OR group_notification_id IS NOT NULL AND source_key::text = ('group_notification:'::text || group_notification_id::text) AND kind::text = 'group'::text OR message_notification_id IS NOT NULL AND source_key::text = ('message_notification:'::text || message_notification_id::text) AND (kind::text = ANY (ARRAY['message'::character varying::text, 'attachment_failure'::character varying::text])) OR service_notification_event_id IS NOT NULL AND source_key::text = ('service_notification_event:'::text || service_notification_event_id::text) AND (kind::text = ANY (ARRAY['account'::character varying::text, 'security'::character varying::text, 'stock'::character varying::text])) OR security_event_id IS NOT NULL AND source_key::text = ('security_event:'::text || security_event_id::text) AND kind::text = 'security'::text OR moderation_event_id IS NOT NULL AND source_key::text = ('moderation_event:'::text || moderation_event_id::text) AND kind::text = 'moderation_decision'::text OR communication_recipient_id IS NOT NULL AND source_key::text = ('communication_recipient:'::text || communication_recipient_id::text) AND kind::text = 'communication'::text", name: "personal_notifications_source_identity"
   end
 
   create_table "platform_admin_access_logs", force: :cascade do |t|
@@ -1149,6 +1162,133 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_07_150000) do
     t.datetime "created_at", null: false
     t.index ["actor_id"], name: "index_platform_admin_access_logs_on_actor_id"
     t.index ["subject_type", "subject_id", "created_at"], name: "index_platform_admin_access_logs_on_subject"
+  end
+
+  create_table "platform_export_attempts", force: :cascade do |t|
+    t.bigint "shop_id", null: false
+    t.bigint "platform_export_authorization_id", null: false
+    t.uuid "attempt_key", null: false
+    t.string "status", null: false
+    t.datetime "reserved_at", null: false
+    t.datetime "finished_at"
+    t.datetime "reviewed_at"
+    t.datetime "resolved_at"
+    t.bigint "resolved_by_id"
+    t.string "content_digest", limit: 64
+    t.string "resolution_outcome"
+    t.text "resolution_reason"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["attempt_key"], name: "index_platform_export_attempts_on_attempt_key", unique: true
+    t.index ["id", "platform_export_authorization_id", "shop_id"], name: "index_platform_export_attempts_identity", unique: true
+    t.index ["platform_export_authorization_id", "shop_id"], name: "index_platform_export_attempts_one_per_authorization", unique: true
+    t.index ["resolved_by_id"], name: "index_platform_export_attempts_on_resolved_by_id"
+    t.index ["shop_id"], name: "index_platform_export_attempts_on_shop_id"
+    t.check_constraint "content_digest IS NULL OR content_digest::text ~ '^[0-9a-f]{64}$'::text", name: "platform_export_attempts_content_digest_check"
+    t.check_constraint "resolution_outcome IS NULL OR (resolution_outcome::text = ANY (ARRAY['not_restituted'::character varying, 'server_completed'::character varying, 'indeterminate'::character varying]::text[]))", name: "platform_export_attempts_resolution_outcome_check"
+    t.check_constraint "status::text = 'reserved'::text AND finished_at IS NULL AND resolved_at IS NULL AND reviewed_at IS NULL AND resolution_outcome IS NULL AND resolution_reason IS NULL OR (status::text = ANY (ARRAY['completed'::character varying, 'failed'::character varying, 'uncertain'::character varying]::text[])) AND finished_at IS NOT NULL AND resolved_at IS NULL AND reviewed_at IS NULL AND resolution_outcome IS NULL AND resolution_reason IS NULL OR status::text = 'resolved'::text AND finished_at IS NOT NULL AND resolved_at IS NOT NULL AND reviewed_at IS NOT NULL AND resolution_outcome IS NOT NULL AND length(btrim(resolution_reason)) > 0", name: "platform_export_attempts_resolution_check"
+    t.check_constraint "status::text = ANY (ARRAY['reserved'::character varying, 'completed'::character varying, 'failed'::character varying, 'uncertain'::character varying, 'resolved'::character varying]::text[])", name: "platform_export_attempts_status_check"
+  end
+
+  create_table "platform_export_authorization_events", force: :cascade do |t|
+    t.bigint "shop_id", null: false
+    t.bigint "platform_export_authorization_id", null: false
+    t.bigint "platform_export_attempt_id"
+    t.bigint "attempt_authorization_id"
+    t.bigint "attempt_shop_id"
+    t.bigint "actor_id"
+    t.string "actor_type", null: false
+    t.string "actor_reference", limit: 64
+    t.string "actor_role"
+    t.string "action", null: false
+    t.datetime "occurred_at", null: false
+    t.string "scope_digest", limit: 64, null: false
+    t.integer "evidence_version", null: false
+    t.jsonb "evidence", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["actor_id"], name: "index_platform_export_authorization_events_on_actor_id"
+    t.index ["platform_export_attempt_id", "attempt_authorization_id", "attempt_shop_id"], name: "index_platform_export_authorization_events_attempt"
+    t.index ["platform_export_authorization_id", "occurred_at", "id"], name: "index_platform_export_authorization_events_timeline"
+    t.index ["shop_id"], name: "index_platform_export_authorization_events_on_shop_id"
+    t.check_constraint "action::text = ANY (ARRAY['submission'::character varying, 'decision'::character varying, 'expiration'::character varying, 'revocation'::character varying, 'reservation'::character varying, 'result'::character varying, 'review'::character varying, 'resolution'::character varying, 'closure'::character varying]::text[])", name: "platform_export_authorization_events_action_check"
+    t.check_constraint "actor_type::text = 'user'::text AND actor_reference::text ~ '^[0-9a-f]{64}$'::text AND actor_role IS NOT NULL OR actor_type::text = 'system'::text AND actor_reference IS NULL AND actor_role IS NULL AND actor_id IS NULL", name: "platform_export_authorization_events_actor_check"
+    t.check_constraint "actor_type::text = ANY (ARRAY['user'::character varying, 'system'::character varying]::text[])", name: "platform_export_authorization_events_actor_type_check"
+    t.check_constraint "platform_export_attempt_id IS NULL AND attempt_authorization_id IS NULL AND attempt_shop_id IS NULL OR platform_export_attempt_id IS NOT NULL AND attempt_authorization_id = platform_export_authorization_id AND attempt_shop_id = shop_id", name: "platform_export_authorization_events_attempt_identity_check"
+    t.check_constraint "scope_digest::text ~ '^[0-9a-f]{64}$'::text AND evidence_version > 0 AND jsonb_typeof(evidence) = 'object'::text", name: "platform_export_authorization_events_evidence_check"
+  end
+
+  create_table "platform_export_authorization_items", force: :cascade do |t|
+    t.bigint "shop_id", null: false
+    t.bigint "platform_export_authorization_id", null: false
+    t.string "source_type", null: false
+    t.bigint "source_shop_id"
+    t.bigint "order_id"
+    t.bigint "delivery_note_id"
+    t.bigint "invoice_draft_id"
+    t.bigint "invoice_draft_version_id"
+    t.uuid "source_reference", null: false
+    t.string "snapshot_digest", limit: 64, null: false
+    t.datetime "source_unavailable_at"
+    t.string "source_unavailable_reason"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["delivery_note_id", "source_shop_id"], name: "index_platform_export_authorization_items_on_note_source"
+    t.index ["delivery_note_id"], name: "index_platform_export_authorization_items_on_delivery_note_id"
+    t.index ["invoice_draft_version_id", "source_shop_id", "invoice_draft_id"], name: "index_platform_export_authorization_items_on_version_source"
+    t.index ["invoice_draft_version_id"], name: "idx_on_invoice_draft_version_id_6b09d78d0c"
+    t.index ["order_id", "source_shop_id"], name: "index_platform_export_authorization_items_on_order_source"
+    t.index ["order_id"], name: "index_platform_export_authorization_items_on_order_id"
+    t.index ["platform_export_authorization_id", "source_reference"], name: "index_platform_export_authorization_items_identity", unique: true
+    t.index ["platform_export_authorization_id"], name: "idx_on_platform_export_authorization_id_ca906a04e3"
+    t.index ["shop_id"], name: "index_platform_export_authorization_items_on_shop_id"
+    t.check_constraint "(invoice_draft_version_id IS NULL) = (invoice_draft_id IS NULL)", name: "platform_export_authorization_items_invoice_identity_check"
+    t.check_constraint "num_nonnulls(order_id, delivery_note_id, invoice_draft_version_id) = 0 AND source_shop_id IS NULL OR source_type::text = 'order'::text AND order_id IS NOT NULL AND delivery_note_id IS NULL AND invoice_draft_version_id IS NULL AND source_shop_id = shop_id OR source_type::text = 'delivery_note'::text AND order_id IS NULL AND delivery_note_id IS NOT NULL AND invoice_draft_version_id IS NULL AND source_shop_id = shop_id OR source_type::text = 'invoice_draft_version'::text AND order_id IS NULL AND delivery_note_id IS NULL AND invoice_draft_version_id IS NOT NULL AND source_shop_id = shop_id", name: "platform_export_authorization_items_source_identity_check"
+    t.check_constraint "snapshot_digest::text ~ '^[0-9a-f]{64}$'::text", name: "platform_export_authorization_items_snapshot_digest_check"
+    t.check_constraint "source_type::text = ANY (ARRAY['order'::character varying, 'delivery_note'::character varying, 'invoice_draft_version'::character varying]::text[])", name: "platform_export_authorization_items_source_type_check"
+    t.check_constraint "source_unavailable_at IS NULL AND source_unavailable_reason IS NULL OR source_unavailable_at IS NOT NULL AND length(btrim(source_unavailable_reason::text)) > 0", name: "platform_export_authorization_items_unavailable_check"
+  end
+
+  create_table "platform_export_authorizations", force: :cascade do |t|
+    t.bigint "shop_id", null: false
+    t.bigint "requested_by_id"
+    t.bigint "decided_by_id"
+    t.bigint "revoked_by_id"
+    t.bigint "previous_authorization_id"
+    t.bigint "previous_shop_id"
+    t.text "purpose", null: false
+    t.text "recipient", null: false
+    t.string "status", default: "pending", null: false
+    t.integer "scope_version", null: false
+    t.string "scope_digest", limit: 64, null: false
+    t.datetime "submitted_at", null: false
+    t.datetime "pending_expires_at", null: false
+    t.datetime "decided_at"
+    t.datetime "authorization_expires_at"
+    t.datetime "revoked_at"
+    t.datetime "consumed_at"
+    t.datetime "closed_at"
+    t.text "decision_reason"
+    t.text "revocation_reason"
+    t.text "closure_reason"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["decided_by_id"], name: "index_platform_export_authorizations_on_decided_by_id"
+    t.index ["id", "shop_id"], name: "index_platform_export_authorizations_on_id_and_shop", unique: true
+    t.index ["previous_authorization_id", "previous_shop_id"], name: "index_platform_export_authorizations_on_previous"
+    t.index ["requested_by_id"], name: "index_platform_export_authorizations_on_requested_by_id"
+    t.index ["revoked_by_id"], name: "index_platform_export_authorizations_on_revoked_by_id"
+    t.index ["shop_id", "closed_at"], name: "index_platform_export_authorizations_for_retention"
+    t.index ["shop_id", "status", "authorization_expires_at"], name: "index_platform_export_authorizations_for_approved"
+    t.index ["shop_id", "status", "pending_expires_at"], name: "index_platform_export_authorizations_for_pending"
+    t.index ["shop_id"], name: "index_platform_export_authorizations_on_shop_id"
+    t.check_constraint "authorization_expires_at IS NULL OR decided_at IS NOT NULL AND authorization_expires_at = (decided_at + 'PT24H'::interval)", name: "platform_export_authorizations_approved_expiry_check"
+    t.check_constraint "length(btrim(purpose)) > 0 AND length(btrim(recipient)) > 0", name: "platform_export_authorizations_request_details_check"
+    t.check_constraint "pending_expires_at = (submitted_at + 'PT168H'::interval)", name: "platform_export_authorizations_pending_expiry_check"
+    t.check_constraint "previous_authorization_id IS NULL AND previous_shop_id IS NULL OR previous_authorization_id IS NOT NULL AND previous_shop_id = shop_id", name: "platform_export_authorizations_previous_identity_check"
+    t.check_constraint "scope_version > 0 AND scope_digest::text ~ '^[0-9a-f]{64}$'::text", name: "platform_export_authorizations_scope_check"
+    t.check_constraint "status::text = 'pending'::text AND decided_at IS NULL AND authorization_expires_at IS NULL AND revoked_at IS NULL AND consumed_at IS NULL AND closed_at IS NULL OR status::text = 'approved'::text AND decided_at IS NOT NULL AND authorization_expires_at = (decided_at + 'PT24H'::interval) AND revoked_at IS NULL AND consumed_at IS NULL AND closed_at IS NULL OR status::text = 'refused'::text AND decided_at IS NOT NULL AND authorization_expires_at IS NULL AND revoked_at IS NULL AND consumed_at IS NULL AND closed_at IS NOT NULL OR status::text = 'expired'::text AND revoked_at IS NULL AND consumed_at IS NULL AND closed_at IS NOT NULL OR status::text = 'revoked'::text AND decided_at IS NOT NULL AND authorization_expires_at = (decided_at + 'PT24H'::interval) AND revoked_at IS NOT NULL AND length(btrim(revocation_reason)) > 0 AND consumed_at IS NULL AND closed_at IS NOT NULL OR status::text = 'consumed'::text AND decided_at IS NOT NULL AND authorization_expires_at = (decided_at + 'PT24H'::interval) AND consumed_at IS NOT NULL AND revoked_at IS NULL", name: "platform_export_authorizations_state_check"
+    t.check_constraint "status::text = ANY (ARRAY['pending'::character varying, 'approved'::character varying, 'refused'::character varying, 'expired'::character varying, 'revoked'::character varying, 'consumed'::character varying]::text[])", name: "platform_export_authorizations_status_check"
   end
 
   create_table "private_export_cleanup_states", force: :cascade do |t|
@@ -1168,7 +1308,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_07_150000) do
     t.datetime "updated_at", null: false
     t.index ["domain"], name: "index_private_export_cleanup_states_on_domain", unique: true
     t.check_constraint "cursor_id >= 0 AND deleted_count >= 0 AND failed_count >= 0 AND retry_runs >= 0 AND duration_ms >= 0 AND pending_count >= 0", name: "private_export_cleanup_states_counts_check"
-    t.check_constraint "domain::text = ANY (ARRAY['orders'::character varying, 'professional_customers'::character varying]::text[])", name: "private_export_cleanup_states_domain_check"
+    t.check_constraint "domain::text = ANY (ARRAY['orders'::character varying::text, 'professional_customers'::character varying::text])", name: "private_export_cleanup_states_domain_check"
   end
 
   create_table "product_categories", force: :cascade do |t|
@@ -1335,7 +1475,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_07_150000) do
     t.datetime "updated_at", null: false
     t.datetime "notification_delivered_at"
     t.index ["actor_id"], name: "index_product_moderation_review_events_on_actor_id"
-    t.index ["notification_delivered_at"], name: "index_review_events_pending_notifications", where: "((notification_delivered_at IS NULL) AND ((event_type)::text = ANY ((ARRAY['information_requested'::character varying, 'decided'::character varying])::text[])))"
+    t.index ["notification_delivered_at"], name: "index_review_events_pending_notifications", where: "((notification_delivered_at IS NULL) AND ((event_type)::text = ANY (ARRAY[('information_requested'::character varying)::text, ('decided'::character varying)::text])))"
     t.index ["product_moderation_review_id", "id"], name: "index_review_events_history"
     t.index ["product_moderation_review_id"], name: "index_review_events_on_review_id"
     t.index ["shop_id"], name: "index_product_moderation_review_events_on_shop_id"
@@ -1359,14 +1499,14 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_07_150000) do
     t.datetime "updated_at", null: false
     t.datetime "closed_at"
     t.index ["closed_at"], name: "index_product_moderation_reviews_on_closed_at"
-    t.index ["product_id"], name: "index_open_product_moderation_reviews_on_product", unique: true, where: "((status)::text <> ALL ((ARRAY['decided'::character varying, 'superseded'::character varying])::text[]))"
+    t.index ["product_id"], name: "index_open_product_moderation_reviews_on_product", unique: true, where: "((status)::text <> ALL (ARRAY[('decided'::character varying)::text, ('superseded'::character varying)::text]))"
     t.index ["product_id"], name: "index_product_moderation_reviews_on_product_id"
     t.index ["product_moderation_event_id"], name: "idx_on_product_moderation_event_id_ce06ddea07"
     t.index ["reference"], name: "index_product_moderation_reviews_on_reference", unique: true
     t.index ["seller_id"], name: "index_product_moderation_reviews_on_seller_id"
     t.index ["shop_id", "status", "urgent", "decision_due_on"], name: "index_product_moderation_reviews_queue"
     t.index ["shop_id"], name: "index_product_moderation_reviews_on_shop_id"
-    t.check_constraint "status::text = ANY (ARRAY['received'::character varying, 'waiting_for_information'::character varying, 'in_review'::character varying, 'decided'::character varying, 'superseded'::character varying]::text[])", name: "product_moderation_reviews_status_check"
+    t.check_constraint "status::text = ANY (ARRAY['received'::character varying::text, 'waiting_for_information'::character varying::text, 'in_review'::character varying::text, 'decided'::character varying::text, 'superseded'::character varying::text])", name: "product_moderation_reviews_status_check"
   end
 
   create_table "product_price_rules", force: :cascade do |t|
@@ -1379,6 +1519,10 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_07_150000) do
     t.datetime "superseded_at"
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
+    t.string "price_basis"
+    t.bigint "gross_unit_ht_cents"
+    t.bigint "discount_unit_ht_cents"
+    t.decimal "discount_percent", precision: 7, scale: 4
     t.index ["created_by_id"], name: "index_product_price_rules_on_created_by_id"
     t.index ["product_id", "customer_type", "minimum_quantity"], name: "index_active_combined_price_rule", unique: true, where: "((customer_type IS NOT NULL) AND (minimum_quantity IS NOT NULL) AND (superseded_at IS NULL))"
     t.index ["product_id", "customer_type"], name: "index_active_customer_price_rule", unique: true, where: "((customer_type IS NOT NULL) AND (minimum_quantity IS NULL) AND (superseded_at IS NULL))"
@@ -1386,8 +1530,14 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_07_150000) do
     t.index ["product_id"], name: "index_active_base_price_rule", unique: true, where: "((customer_type IS NULL) AND (minimum_quantity IS NULL) AND (superseded_at IS NULL))"
     t.index ["product_id"], name: "index_product_price_rules_on_product_id"
     t.index ["shop_id"], name: "index_product_price_rules_on_shop_id"
-    t.check_constraint "customer_type IS NULL OR (customer_type::text = ANY (ARRAY['individual'::character varying, 'professional'::character varying, 'group'::character varying]::text[]))", name: "product_price_rules_customer_type_check"
+    t.check_constraint "customer_type IS NULL OR (customer_type::text = ANY (ARRAY['individual'::character varying::text, 'professional'::character varying::text, 'group'::character varying::text]))", name: "product_price_rules_customer_type_check"
+    t.check_constraint "discount_percent IS NULL OR discount_percent >= 0::numeric AND discount_percent <= 100::numeric", name: "product_price_rules_discount_percent_check"
+    t.check_constraint "discount_unit_ht_cents IS NULL AND discount_percent IS NULL OR gross_unit_ht_cents IS NOT NULL AND (discount_unit_ht_cents IS NULL OR discount_unit_ht_cents <= gross_unit_ht_cents)", name: "product_price_rules_discount_requires_gross_check"
+    t.check_constraint "discount_unit_ht_cents IS NULL OR discount_percent IS NULL", name: "product_price_rules_single_discount_check"
+    t.check_constraint "discount_unit_ht_cents IS NULL OR discount_unit_ht_cents >= 0 AND discount_unit_ht_cents <= 2147483647", name: "product_price_rules_discount_unit_ht_cents_check"
+    t.check_constraint "gross_unit_ht_cents IS NULL OR gross_unit_ht_cents >= 0 AND gross_unit_ht_cents <= 2147483647", name: "product_price_rules_gross_unit_ht_cents_check"
     t.check_constraint "minimum_quantity IS NULL OR minimum_quantity > 0::numeric", name: "product_price_rules_minimum_quantity_check"
+    t.check_constraint "price_basis IS NULL OR (price_basis::text = ANY (ARRAY['ht'::character varying::text, 'ttc'::character varying::text]))", name: "product_price_rules_price_basis_check"
     t.check_constraint "price_cents >= 0", name: "product_price_rules_price_nonnegative"
   end
 
@@ -1419,7 +1569,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_07_150000) do
     t.index ["product_moderation_review_id"], name: "index_review_attachments_on_review"
     t.index ["shop_id"], name: "index_product_review_attachments_on_shop_id"
     t.check_constraint "(scan_status::text = 'rejected'::text) = (blob_id IS NULL)", name: "review_attachments_blob_status_check"
-    t.check_constraint "scan_status::text = ANY (ARRAY['pending'::character varying, 'clean'::character varying, 'rejected'::character varying]::text[])", name: "review_attachments_scan_status_check"
+    t.check_constraint "scan_status::text = ANY (ARRAY['pending'::character varying::text, 'clean'::character varying::text, 'rejected'::character varying::text])", name: "review_attachments_scan_status_check"
   end
 
   create_table "products", force: :cascade do |t|
@@ -1439,6 +1589,9 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_07_150000) do
     t.decimal "quantity_step", precision: 12, scale: 3
     t.bigint "product_category_id"
     t.string "code", limit: 100, collation: "C"
+    t.decimal "tax_rate_percent", precision: 7, scale: 4
+    t.string "tax_treatment"
+    t.text "tax_legal_reference"
     t.index ["id", "shop_id"], name: "index_products_on_id_and_shop_id", unique: true
     t.index ["product_category_id"], name: "index_products_on_product_category_id"
     t.index ["shop_id", "code"], name: "index_products_on_shop_id_and_code", unique: true, where: "(code IS NOT NULL)"
@@ -1446,9 +1599,12 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_07_150000) do
     t.index ["shop_id"], name: "index_products_on_shop_id"
     t.check_constraint "(minimum_quantity IS NULL OR minimum_quantity > 0::numeric) AND (quantity_step IS NULL OR quantity_step > 0::numeric)", name: "products_quantity_rules_positive"
     t.check_constraint "code IS NULL OR code::text ~ '^[A-Za-z0-9]'::text AND code::text !~ '[^A-Za-z0-9._/-]'::text", name: "products_code_format_check"
-    t.check_constraint "moderation_status::text = ANY (ARRAY['none'::character varying, 'correction_requested'::character varying, 'suspended'::character varying]::text[])", name: "products_moderation_status_check"
-    t.check_constraint "unit_code IS NULL AND minimum_quantity IS NULL AND quantity_step IS NULL OR unit_code IS NOT NULL AND minimum_quantity > 0::numeric AND quantity_step > 0::numeric AND ((unit_code::text = ANY (ARRAY['piece'::character varying, 'bunch'::character varying, 'basket'::character varying, 'bottle'::character varying, 'jar'::character varying, 'bag'::character varying, 'box'::character varying, 'dozen'::character varying]::text[])) AND minimum_quantity = trunc(minimum_quantity) AND quantity_step = trunc(quantity_step) OR (unit_code::text = ANY (ARRAY['kg'::character varying, 'g'::character varying, 'L'::character varying, 'mL'::character varying]::text[])))", name: "products_quantity_configuration_consistency"
-    t.check_constraint "unit_code IS NULL OR (unit_code::text = ANY (ARRAY['piece'::character varying, 'bunch'::character varying, 'basket'::character varying, 'bottle'::character varying, 'jar'::character varying, 'bag'::character varying, 'box'::character varying, 'dozen'::character varying, 'kg'::character varying, 'g'::character varying, 'L'::character varying, 'mL'::character varying]::text[]))", name: "products_unit_code_check"
+    t.check_constraint "moderation_status::text = ANY (ARRAY['none'::character varying::text, 'correction_requested'::character varying::text, 'suspended'::character varying::text])", name: "products_moderation_status_check"
+    t.check_constraint "tax_rate_percent IS NULL OR tax_rate_percent >= 0::numeric AND tax_rate_percent <= 100::numeric", name: "products_tax_rate_percent_check"
+    t.check_constraint "tax_treatment IS NULL OR (tax_treatment::text = ANY (ARRAY['taxable'::character varying::text, 'exempt'::character varying::text]))", name: "products_tax_treatment_check"
+    t.check_constraint "tax_treatment::text IS DISTINCT FROM 'exempt'::text OR tax_rate_percent IS NULL OR tax_rate_percent = 0::numeric", name: "products_exempt_tax_rate_check"
+    t.check_constraint "unit_code IS NULL AND minimum_quantity IS NULL AND quantity_step IS NULL OR unit_code IS NOT NULL AND minimum_quantity > 0::numeric AND quantity_step > 0::numeric AND ((unit_code::text = ANY (ARRAY['piece'::character varying::text, 'bunch'::character varying::text, 'basket'::character varying::text, 'bottle'::character varying::text, 'jar'::character varying::text, 'bag'::character varying::text, 'box'::character varying::text, 'dozen'::character varying::text])) AND minimum_quantity = trunc(minimum_quantity) AND quantity_step = trunc(quantity_step) OR (unit_code::text = ANY (ARRAY['kg'::character varying::text, 'g'::character varying::text, 'L'::character varying::text, 'mL'::character varying::text])))", name: "products_quantity_configuration_consistency"
+    t.check_constraint "unit_code IS NULL OR (unit_code::text = ANY (ARRAY['piece'::character varying::text, 'bunch'::character varying::text, 'basket'::character varying::text, 'bottle'::character varying::text, 'jar'::character varying::text, 'bag'::character varying::text, 'box'::character varying::text, 'dozen'::character varying::text, 'kg'::character varying::text, 'g'::character varying::text, 'L'::character varying::text, 'mL'::character varying::text]))", name: "products_unit_code_check"
   end
 
   create_table "professional_addresses", force: :cascade do |t|
@@ -1464,7 +1620,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_07_150000) do
     t.index ["professional_customer_id", "archived_at"], name: "idx_on_professional_customer_id_archived_at_50db7b05d5"
     t.index ["professional_customer_id"], name: "index_professional_addresses_on_professional_customer_id"
     t.index ["shop_id"], name: "index_professional_addresses_on_shop_id"
-    t.check_constraint "purpose::text = ANY (ARRAY['delivery'::character varying, 'billing'::character varying]::text[])", name: "professional_addresses_purpose_check"
+    t.check_constraint "purpose::text = ANY (ARRAY['delivery'::character varying::text, 'billing'::character varying::text])", name: "professional_addresses_purpose_check"
   end
 
   create_table "professional_contacts", force: :cascade do |t|
@@ -1590,7 +1746,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_07_150000) do
     t.index ["replaces_document_id"], name: "index_seller_documents_on_replacement", unique: true, where: "(replaces_document_id IS NOT NULL)"
     t.index ["seller_application_version_id"], name: "index_seller_documents_on_version"
     t.index ["seller_document_requirement_id"], name: "idx_on_seller_document_requirement_id_badd096c06"
-    t.check_constraint "scan_status::text = ANY (ARRAY['pending'::character varying, 'clean'::character varying, 'rejected'::character varying]::text[])", name: "seller_application_documents_scan_status_check"
+    t.check_constraint "scan_status::text = ANY (ARRAY['pending'::character varying::text, 'clean'::character varying::text, 'rejected'::character varying::text])", name: "seller_application_documents_scan_status_check"
   end
 
   create_table "seller_application_events", force: :cascade do |t|
@@ -1643,7 +1799,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_07_150000) do
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
     t.index ["user_id"], name: "index_seller_applications_on_user_id", unique: true
-    t.check_constraint "status::text = ANY (ARRAY['draft'::character varying, 'under_review'::character varying, 'changes_requested'::character varying, 'accepted'::character varying, 'rejected'::character varying]::text[])", name: "seller_applications_status_check"
+    t.check_constraint "status::text = ANY (ARRAY['draft'::character varying::text, 'under_review'::character varying::text, 'changes_requested'::character varying::text, 'accepted'::character varying::text, 'rejected'::character varying::text])", name: "seller_applications_status_check"
   end
 
   create_table "seller_document_requirements", force: :cascade do |t|
@@ -1698,7 +1854,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_07_150000) do
     t.index ["user_id"], name: "index_seller_export_render_admissions_on_user_id"
     t.check_constraint "captured_session_id > 0", name: "seller_export_render_admissions_session"
     t.check_constraint "domain::text = 'orders'::text AND from_date IS NOT NULL AND to_date IS NOT NULL AND to_date >= from_date AND (to_date - from_date) < 90 OR domain::text = 'professional_customers'::text AND from_date IS NULL AND to_date IS NULL", name: "seller_export_render_admissions_domain"
-    t.check_constraint "format::text = ANY (ARRAY['csv'::character varying, 'pdf'::character varying]::text[])", name: "seller_export_render_admissions_format"
+    t.check_constraint "format::text = ANY (ARRAY['csv'::character varying::text, 'pdf'::character varying::text])", name: "seller_export_render_admissions_format"
     t.check_constraint "membership_id IS NULL AND domain_permission_id IS NULL AND exports_permission_id IS NULL OR membership_id IS NOT NULL AND domain_permission_id IS NOT NULL AND exports_permission_id IS NOT NULL", name: "seller_export_render_admissions_permissions"
     t.check_constraint "released_at IS NULL AND seller_export_render_slot_id IS NOT NULL OR released_at IS NOT NULL AND seller_export_render_slot_id IS NULL", name: "seller_export_render_admissions_occupancy"
     t.check_constraint "shop_context_version > 0", name: "seller_export_render_admissions_context"
@@ -1720,8 +1876,8 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_07_150000) do
     t.datetime "updated_at", null: false
     t.index ["blob_id"], name: "index_seller_export_render_claims_on_blob_id"
     t.index ["owner_token"], name: "index_seller_export_render_claims_on_owner_token", unique: true
-    t.index ["shop_id", "published_export_id"], name: "idx_seller_export_claims_on_shop_and_publication", where: "(published_export_id IS NOT NULL)"
     t.index ["seller_export_render_admission_id"], name: "idx_on_seller_export_render_admission_id_f417ae5ed2", unique: true
+    t.index ["shop_id", "published_export_id"], name: "idx_seller_export_claims_on_shop_and_publication", where: "(published_export_id IS NOT NULL)"
     t.index ["shop_id"], name: "index_seller_export_render_claims_on_shop_id"
     t.check_constraint "NOT (published_at IS NOT NULL AND failed_at IS NOT NULL)", name: "seller_export_render_claims_terminal"
     t.check_constraint "published_at IS NULL OR captured_at IS NOT NULL AND published_export_id IS NOT NULL", name: "seller_export_render_claims_publication"
@@ -1750,7 +1906,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_07_150000) do
     t.index ["actor_id"], name: "index_seller_order_export_events_on_actor_id"
     t.index ["shop_id", "created_at", "id"], name: "index_seller_order_export_events_for_history"
     t.index ["shop_id"], name: "index_seller_order_export_events_on_shop_id"
-    t.check_constraint "kind::text = ANY (ARRAY['orders_csv'::character varying, 'orders_pdf'::character varying]::text[])", name: "seller_order_export_events_kind_check"
+    t.check_constraint "kind::text = ANY (ARRAY['orders_csv'::character varying::text, 'orders_pdf'::character varying::text])", name: "seller_order_export_events_kind_check"
   end
 
   create_table "seller_order_export_items", force: :cascade do |t|
@@ -1796,7 +1952,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_07_150000) do
     t.index ["actor_id"], name: "index_seller_professional_customer_export_events_on_actor_id"
     t.index ["shop_id", "created_at", "id"], name: "index_seller_pro_customer_export_events_history"
     t.index ["shop_id"], name: "index_seller_professional_customer_export_events_on_shop_id"
-    t.check_constraint "kind::text = ANY (ARRAY['professional_customers_csv'::character varying, 'professional_customers_pdf'::character varying]::text[])", name: "seller_pro_customer_export_events_kind_check"
+    t.check_constraint "kind::text = ANY (ARRAY['professional_customers_csv'::character varying::text, 'professional_customers_pdf'::character varying::text])", name: "seller_pro_customer_export_events_kind_check"
   end
 
   create_table "seller_professional_customer_export_items", force: :cascade do |t|
@@ -1850,9 +2006,9 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_07_150000) do
     t.index ["event_key"], name: "index_service_notification_events_on_event_key", unique: true
     t.index ["product_inventory_id"], name: "index_service_notification_events_on_product_inventory_id"
     t.index ["user_id"], name: "index_service_notification_events_on_user_id"
-    t.check_constraint "(email_status::text = ANY (ARRAY['not_applicable'::character varying, 'pending'::character varying, 'sending'::character varying, 'sent'::character varying, 'failed'::character varying, 'suppressed'::character varying, 'unknown'::character varying]::text[])) AND email_attempts >= 0", name: "service_notification_events_delivery"
-    t.check_constraint "kind::text = 'stock_low'::text AND product_inventory_id IS NOT NULL AND email_status::text <> 'not_applicable'::text OR kind::text = 'password_changed'::text AND product_inventory_id IS NULL AND email_status::text <> 'not_applicable'::text OR (kind::text <> ALL (ARRAY['stock_low'::character varying, 'password_changed'::character varying]::text[])) AND product_inventory_id IS NULL AND email_status::text = 'not_applicable'::text", name: "service_notification_events_source"
-    t.check_constraint "kind::text = ANY (ARRAY['email_verification_requested'::character varying, 'email_change_requested'::character varying, 'secondary_email_requested'::character varying, 'password_reset_requested'::character varying, 'password_changed'::character varying, 'stock_low'::character varying]::text[])", name: "service_notification_events_kind"
+    t.check_constraint "(email_status::text = ANY (ARRAY['not_applicable'::character varying::text, 'pending'::character varying::text, 'sending'::character varying::text, 'sent'::character varying::text, 'failed'::character varying::text, 'suppressed'::character varying::text, 'unknown'::character varying::text])) AND email_attempts >= 0", name: "service_notification_events_delivery"
+    t.check_constraint "kind::text = 'stock_low'::text AND product_inventory_id IS NOT NULL AND email_status::text <> 'not_applicable'::text OR kind::text = 'password_changed'::text AND product_inventory_id IS NULL AND email_status::text <> 'not_applicable'::text OR (kind::text <> ALL (ARRAY['stock_low'::character varying::text, 'password_changed'::character varying::text])) AND product_inventory_id IS NULL AND email_status::text = 'not_applicable'::text", name: "service_notification_events_source"
+    t.check_constraint "kind::text = ANY (ARRAY['email_verification_requested'::character varying::text, 'email_change_requested'::character varying::text, 'secondary_email_requested'::character varying::text, 'password_reset_requested'::character varying::text, 'password_changed'::character varying::text, 'stock_low'::character varying::text])", name: "service_notification_events_kind"
   end
 
   create_table "sessions", force: :cascade do |t|
@@ -1898,8 +2054,8 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_07_150000) do
     t.index ["shop_id"], name: "index_shop_media_on_shop_id"
     t.check_constraint "(kind::text = 'product_image'::text) = (product_id IS NOT NULL)", name: "shop_media_product_kind"
     t.check_constraint "(scan_status::text = 'rejected'::text) = (blob_id IS NULL)", name: "shop_media_blob_status"
-    t.check_constraint "kind::text = ANY (ARRAY['logo'::character varying, 'shop_photo'::character varying, 'product_image'::character varying]::text[])", name: "shop_media_kind"
-    t.check_constraint "scan_status::text = ANY (ARRAY['pending'::character varying, 'clean'::character varying, 'rejected'::character varying]::text[])", name: "shop_media_scan_status"
+    t.check_constraint "kind::text = ANY (ARRAY['logo'::character varying::text, 'shop_photo'::character varying::text, 'product_image'::character varying::text])", name: "shop_media_kind"
+    t.check_constraint "scan_status::text = ANY (ARRAY['pending'::character varying::text, 'clean'::character varying::text, 'rejected'::character varying::text])", name: "shop_media_scan_status"
   end
 
   create_table "shop_posts", force: :cascade do |t|
@@ -1927,10 +2083,10 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_07_150000) do
     t.index ["shop_id", "occurred_at"], name: "index_shop_staff_events_on_shop_id_and_occurred_at"
     t.index ["shop_staff_membership_id"], name: "index_shop_staff_events_on_shop_staff_membership_id"
     t.index ["subject_user_id"], name: "index_shop_staff_events_on_subject_user_id"
-    t.check_constraint "(action::text = ANY (ARRAY['granted'::character varying, 'withdrawn'::character varying]::text[])) = (permission IS NOT NULL) OR action::text = 'invited'::text", name: "shop_staff_events_permission_check"
-    t.check_constraint "action::text = ANY (ARRAY['invited'::character varying, 'invitation_revoked'::character varying, 'invitation_expired'::character varying, 'accepted'::character varying, 'granted'::character varying, 'withdrawn'::character varying, 'revoked'::character varying]::text[])", name: "shop_staff_events_action_check"
+    t.check_constraint "(action::text = ANY (ARRAY['granted'::character varying::text, 'withdrawn'::character varying::text])) = (permission IS NOT NULL) OR action::text = 'invited'::text", name: "shop_staff_events_permission_check"
+    t.check_constraint "action::text = ANY (ARRAY['invited'::character varying::text, 'invitation_revoked'::character varying::text, 'invitation_expired'::character varying::text, 'accepted'::character varying::text, 'granted'::character varying::text, 'withdrawn'::character varying::text, 'revoked'::character varying::text])", name: "shop_staff_events_action_check"
     t.check_constraint "actor_id IS NOT NULL OR action::text = 'invitation_expired'::text", name: "shop_staff_events_actor_check"
-    t.check_constraint "permission IS NULL OR (permission::text = ANY (ARRAY['catalog'::character varying, 'stock'::character varying, 'orders'::character varying, 'deliveries'::character varying, 'payments'::character varying, 'messaging'::character varying, 'communications'::character varying, 'group_offers'::character varying, 'professional_customers'::character varying, 'invoice_drafts'::character varying, 'exports'::character varying, 'staff'::character varying]::text[]))", name: "shop_staff_events_permission_value_check"
+    t.check_constraint "permission IS NULL OR (permission::text = ANY (ARRAY['catalog'::character varying::text, 'stock'::character varying::text, 'orders'::character varying::text, 'deliveries'::character varying::text, 'payments'::character varying::text, 'messaging'::character varying::text, 'communications'::character varying::text, 'group_offers'::character varying::text, 'professional_customers'::character varying::text, 'invoice_drafts'::character varying::text, 'exports'::character varying::text, 'staff'::character varying::text]))", name: "shop_staff_events_permission_value_check"
   end
 
   create_table "shop_staff_invitations", force: :cascade do |t|
@@ -1986,7 +2142,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_07_150000) do
     t.index ["granted_by_id"], name: "index_shop_staff_permissions_on_granted_by_id"
     t.index ["shop_id"], name: "index_shop_staff_permissions_on_shop_id"
     t.index ["shop_staff_membership_id", "permission"], name: "index_shop_staff_permissions_on_membership_and_permission", unique: true
-    t.check_constraint "permission::text = ANY (ARRAY['catalog'::character varying, 'stock'::character varying, 'orders'::character varying, 'deliveries'::character varying, 'payments'::character varying, 'messaging'::character varying, 'communications'::character varying, 'group_offers'::character varying, 'professional_customers'::character varying, 'invoice_drafts'::character varying, 'exports'::character varying, 'staff'::character varying]::text[])", name: "shop_staff_permissions_permission_check"
+    t.check_constraint "permission::text = ANY (ARRAY['catalog'::character varying::text, 'stock'::character varying::text, 'orders'::character varying::text, 'deliveries'::character varying::text, 'payments'::character varying::text, 'messaging'::character varying::text, 'communications'::character varying::text, 'group_offers'::character varying::text, 'professional_customers'::character varying::text, 'invoice_drafts'::character varying::text, 'exports'::character varying::text, 'staff'::character varying::text])", name: "shop_staff_permissions_permission_check"
   end
 
   create_table "shops", force: :cascade do |t|
@@ -2041,8 +2197,8 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_07_150000) do
     t.index ["user_phone_contact_id"], name: "index_sms_attempts_on_user_phone_contact_id"
     t.check_constraint "contact_revision > 0", name: "sms_attempts_contact_revision_check"
     t.check_constraint "operation::text = 'delivery'::text AND callback_token_digest IS NOT NULL OR operation::text <> 'delivery'::text AND callback_token_digest IS NULL", name: "sms_attempts_callback_token_check"
-    t.check_constraint "operation::text = ANY (ARRAY['verification_start'::character varying, 'verification_check'::character varying, 'delivery'::character varying]::text[])", name: "sms_attempts_operation_check"
-    t.check_constraint "status::text = ANY (ARRAY['reserved'::character varying, 'claimed'::character varying, 'uncertain'::character varying, 'pending'::character varying, 'approved'::character varying, 'accepted'::character varying, 'queued'::character varying, 'sending'::character varying, 'sent'::character varying, 'delivered'::character varying, 'undelivered'::character varying, 'failed'::character varying, 'canceled'::character varying, 'rejected'::character varying, 'cancelled'::character varying, 'reconciled'::character varying, 'contradiction'::character varying]::text[])", name: "sms_attempts_status_check"
+    t.check_constraint "operation::text = ANY (ARRAY['verification_start'::character varying::text, 'verification_check'::character varying::text, 'delivery'::character varying::text])", name: "sms_attempts_operation_check"
+    t.check_constraint "status::text = ANY (ARRAY['reserved'::character varying::text, 'claimed'::character varying::text, 'uncertain'::character varying::text, 'pending'::character varying::text, 'approved'::character varying::text, 'accepted'::character varying::text, 'queued'::character varying::text, 'sending'::character varying::text, 'sent'::character varying::text, 'delivered'::character varying::text, 'undelivered'::character varying::text, 'failed'::character varying::text, 'canceled'::character varying::text, 'rejected'::character varying::text, 'cancelled'::character varying::text, 'reconciled'::character varying::text, 'contradiction'::character varying::text])", name: "sms_attempts_status_check"
   end
 
   create_table "sms_budget_buckets", force: :cascade do |t|
@@ -2057,7 +2213,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_07_150000) do
     t.index ["sms_budget_period_id", "scope_kind", "scope_key"], name: "index_sms_budget_buckets_on_period_scope", unique: true
     t.index ["sms_budget_period_id"], name: "index_sms_budget_buckets_on_sms_budget_period_id"
     t.check_constraint "limit_units > 0 AND reserved_units >= 0 AND committed_units >= 0 AND (reserved_units + committed_units) <= limit_units", name: "sms_budget_buckets_amounts_check"
-    t.check_constraint "scope_kind::text = ANY (ARRAY['global'::character varying, 'user'::character varying, 'number'::character varying]::text[])", name: "sms_budget_buckets_scope_check"
+    t.check_constraint "scope_kind::text = ANY (ARRAY['global'::character varying::text, 'user'::character varying::text, 'number'::character varying::text])", name: "sms_budget_buckets_scope_check"
   end
 
   create_table "sms_budget_periods", force: :cascade do |t|
@@ -2077,7 +2233,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_07_150000) do
     t.check_constraint "currency::text ~ '^[A-Z]{3}$'::text", name: "sms_budget_periods_currency_check"
     t.check_constraint "global_limit_units > 0 AND user_limit_units > 0 AND number_limit_units > 0", name: "sms_budget_periods_limits_check"
     t.check_constraint "mode::text = 'test'::text OR approval_reference IS NOT NULL AND length(btrim(approval_reference::text)) > 0", name: "sms_budget_periods_approval_check"
-    t.check_constraint "mode::text = ANY (ARRAY['test'::character varying, 'approved'::character varying]::text[])", name: "sms_budget_periods_mode_check"
+    t.check_constraint "mode::text = ANY (ARRAY['test'::character varying::text, 'approved'::character varying::text])", name: "sms_budget_periods_mode_check"
     t.check_constraint "starts_at < ends_at", name: "sms_budget_periods_range_check"
     t.check_constraint "unit_exponent >= 0 AND unit_exponent <= 3", name: "sms_budget_periods_unit_exponent_check"
   end
@@ -2096,7 +2252,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_07_150000) do
     t.index ["sms_budget_period_id"], name: "index_sms_budget_reservations_on_sms_budget_period_id"
     t.index ["user_id"], name: "index_sms_budget_reservations_on_user_id"
     t.check_constraint "amount_units > 0", name: "sms_budget_reservations_amount_check"
-    t.check_constraint "status::text = ANY (ARRAY['reserved'::character varying, 'uncertain'::character varying, 'committed'::character varying, 'released'::character varying]::text[])", name: "sms_budget_reservations_status_check"
+    t.check_constraint "status::text = ANY (ARRAY['reserved'::character varying::text, 'uncertain'::character varying::text, 'committed'::character varying::text, 'released'::character varying::text])", name: "sms_budget_reservations_status_check"
   end
 
   create_table "sms_callback_inboxes", force: :cascade do |t|
@@ -2115,10 +2271,10 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_07_150000) do
     t.index ["origin_digest"], name: "index_sms_callback_inboxes_on_origin_digest"
     t.index ["sms_attempt_id", "received_at"], name: "index_sms_callback_inboxes_on_sms_attempt_id_and_received_at"
     t.index ["sms_attempt_id"], name: "index_sms_callback_inboxes_on_sms_attempt_id"
-    t.check_constraint "disposition::text = ANY (ARRAY['received'::character varying, 'applied'::character varying, 'stale'::character varying, 'unmatched'::character varying, 'contradiction'::character varying]::text[])", name: "sms_callback_inboxes_disposition_check"
+    t.check_constraint "disposition::text = ANY (ARRAY['received'::character varying::text, 'applied'::character varying::text, 'stale'::character varying::text, 'unmatched'::character varying::text, 'contradiction'::character varying::text])", name: "sms_callback_inboxes_disposition_check"
     t.check_constraint "error_code IS NULL OR error_code::text ~ '^[0-9]{1,10}$'::text", name: "sms_callback_inboxes_error_code_check"
     t.check_constraint "origin_digest::text ~ '^[0-9a-f]{64}$'::text", name: "sms_callback_inboxes_origin_digest_check"
-    t.check_constraint "provider_status::text = ANY (ARRAY['accepted'::character varying, 'queued'::character varying, 'sending'::character varying, 'sent'::character varying, 'delivered'::character varying, 'undelivered'::character varying, 'failed'::character varying, 'canceled'::character varying]::text[])", name: "sms_callback_inboxes_provider_status_check"
+    t.check_constraint "provider_status::text = ANY (ARRAY['accepted'::character varying::text, 'queued'::character varying::text, 'sending'::character varying::text, 'sent'::character varying::text, 'delivered'::character varying::text, 'undelivered'::character varying::text, 'failed'::character varying::text, 'canceled'::character varying::text])", name: "sms_callback_inboxes_provider_status_check"
   end
 
   create_table "sms_delivery_reconciliation_events", force: :cascade do |t|
@@ -2135,7 +2291,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_07_150000) do
     t.index ["actor_id"], name: "index_sms_delivery_reconciliation_events_on_actor_id"
     t.index ["sms_attempt_id", "created_at", "id"], name: "index_sms_delivery_reconciliation_events_history"
     t.index ["sms_attempt_id"], name: "index_sms_delivery_reconciliation_events_on_sms_attempt_id"
-    t.check_constraint "action::text = ANY (ARRAY['confirm_delivered'::character varying, 'confirm_not_charged'::character varying]::text[])", name: "sms_delivery_reconciliation_events_action_check"
+    t.check_constraint "action::text = ANY (ARRAY['confirm_delivered'::character varying::text, 'confirm_not_charged'::character varying::text])", name: "sms_delivery_reconciliation_events_action_check"
     t.check_constraint "length(btrim(attestation::text)) > 0 AND length(btrim(reason::text)) > 0 AND length(btrim(evidence_reference::text)) > 0", name: "sms_delivery_reconciliation_events_text_check"
   end
 
@@ -2157,12 +2313,12 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_07_150000) do
     t.index ["shop_id", "product_id", "created_at"], name: "index_stock_movements_on_shop_product_created"
     t.index ["shop_id"], name: "index_stock_movements_on_shop_id"
     t.index ["stock_reservation_id"], name: "index_stock_movements_on_stock_reservation_id"
-    t.check_constraint "(movement_type::text <> ALL (ARRAY['reservation'::character varying, 'allocation'::character varying, 'release'::character varying]::text[])) OR on_hand_delta = 0::numeric", name: "stock_movements_commitment_delta"
-    t.check_constraint "actor_id IS NOT NULL OR stock_reservation_id IS NOT NULL AND (movement_type::text = ANY (ARRAY['reservation'::character varying, 'allocation'::character varying, 'release'::character varying, 'fulfillment'::character varying]::text[]))", name: "stock_movements_anonymous_only_for_reservation"
+    t.check_constraint "(movement_type::text <> ALL (ARRAY['reservation'::character varying::text, 'allocation'::character varying::text, 'release'::character varying::text])) OR on_hand_delta = 0::numeric", name: "stock_movements_commitment_delta"
+    t.check_constraint "actor_id IS NOT NULL OR stock_reservation_id IS NOT NULL AND (movement_type::text = ANY (ARRAY['reservation'::character varying::text, 'allocation'::character varying::text, 'release'::character varying::text, 'fulfillment'::character varying::text]))", name: "stock_movements_anonymous_only_for_reservation"
     t.check_constraint "movement_type::text <> 'correction'::text OR on_hand_delta <> 0::numeric AND abs(on_hand_delta) = quantity", name: "stock_movements_correction_delta"
     t.check_constraint "movement_type::text <> 'fulfillment'::text OR on_hand_delta = (- quantity)", name: "stock_movements_fulfillment_delta"
     t.check_constraint "movement_type::text <> 'receipt'::text OR on_hand_delta = quantity", name: "stock_movements_receipt_delta"
-    t.check_constraint "movement_type::text = ANY (ARRAY['receipt'::character varying, 'correction'::character varying, 'reservation'::character varying, 'allocation'::character varying, 'release'::character varying, 'fulfillment'::character varying]::text[])", name: "stock_movements_type_check"
+    t.check_constraint "movement_type::text = ANY (ARRAY['receipt'::character varying::text, 'correction'::character varying::text, 'reservation'::character varying::text, 'allocation'::character varying::text, 'release'::character varying::text, 'fulfillment'::character varying::text])", name: "stock_movements_type_check"
     t.check_constraint "quantity > 0::numeric", name: "stock_movements_quantity_positive"
   end
 
@@ -2184,9 +2340,9 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_07_150000) do
     t.index ["product_inventory_id"], name: "index_stock_reservations_on_product_inventory_id"
     t.index ["shop_id", "product_id", "status"], name: "index_stock_reservations_on_shop_product_status"
     t.index ["shop_id"], name: "index_stock_reservations_on_shop_id"
-    t.check_constraint "actor_id IS NOT NULL OR (status::text = ANY (ARRAY['released'::character varying, 'fulfilled'::character varying]::text[]))", name: "stock_reservations_anonymous_only_when_terminal"
+    t.check_constraint "actor_id IS NOT NULL OR (status::text = ANY (ARRAY['released'::character varying::text, 'fulfilled'::character varying::text]))", name: "stock_reservations_anonymous_only_when_terminal"
     t.check_constraint "quantity > 0::numeric", name: "stock_reservations_quantity_positive"
-    t.check_constraint "status::text = ANY (ARRAY['reserved'::character varying, 'allocated'::character varying, 'released'::character varying, 'fulfilled'::character varying]::text[])", name: "stock_reservations_status_check"
+    t.check_constraint "status::text = ANY (ARRAY['reserved'::character varying::text, 'allocated'::character varying::text, 'released'::character varying::text, 'fulfilled'::character varying::text])", name: "stock_reservations_status_check"
   end
 
   create_table "user_phone_contacts", force: :cascade do |t|
@@ -2320,7 +2476,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_07_150000) do
     t.index ["shop_id"], name: "index_weekly_offers_on_shop_id"
     t.check_constraint "(status::text = 'draft'::text) = (published_at IS NULL)", name: "weekly_offers_publication_check"
     t.check_constraint "revision >= 0", name: "weekly_offers_revision_check"
-    t.check_constraint "status::text = ANY (ARRAY['draft'::character varying, 'published'::character varying, 'closed'::character varying]::text[])", name: "weekly_offers_status_check"
+    t.check_constraint "status::text = ANY (ARRAY['draft'::character varying::text, 'published'::character varying::text, 'closed'::character varying::text])", name: "weekly_offers_status_check"
   end
 
   add_foreign_key "account_email_deliveries", "users"
@@ -2509,6 +2665,23 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_07_150000) do
   add_foreign_key "personal_notifications", "service_notification_events", on_delete: :cascade
   add_foreign_key "personal_notifications", "users", on_delete: :cascade
   add_foreign_key "platform_admin_access_logs", "users", column: "actor_id"
+  add_foreign_key "platform_export_attempts", "platform_export_authorizations", column: ["platform_export_authorization_id", "shop_id"], primary_key: ["id", "shop_id"]
+  add_foreign_key "platform_export_attempts", "shops"
+  add_foreign_key "platform_export_attempts", "users", column: "resolved_by_id", on_delete: :nullify
+  add_foreign_key "platform_export_authorization_events", "platform_export_attempts", column: ["platform_export_attempt_id", "attempt_authorization_id", "attempt_shop_id"], primary_key: ["id", "platform_export_authorization_id", "shop_id"], on_delete: :nullify
+  add_foreign_key "platform_export_authorization_events", "platform_export_authorizations", column: ["platform_export_authorization_id", "shop_id"], primary_key: ["id", "shop_id"]
+  add_foreign_key "platform_export_authorization_events", "shops"
+  add_foreign_key "platform_export_authorization_events", "users", column: "actor_id", on_delete: :nullify
+  add_foreign_key "platform_export_authorization_items", "delivery_notes", column: ["delivery_note_id", "source_shop_id"], primary_key: ["id", "shop_id"], on_delete: :nullify
+  add_foreign_key "platform_export_authorization_items", "invoice_draft_versions", column: ["invoice_draft_version_id", "source_shop_id", "invoice_draft_id"], primary_key: ["id", "shop_id", "invoice_draft_id"], on_delete: :nullify
+  add_foreign_key "platform_export_authorization_items", "orders", column: ["order_id", "source_shop_id"], primary_key: ["id", "shop_id"], on_delete: :nullify
+  add_foreign_key "platform_export_authorization_items", "platform_export_authorizations", column: ["platform_export_authorization_id", "shop_id"], primary_key: ["id", "shop_id"]
+  add_foreign_key "platform_export_authorization_items", "shops"
+  add_foreign_key "platform_export_authorizations", "platform_export_authorizations", column: ["previous_authorization_id", "previous_shop_id"], primary_key: ["id", "shop_id"], on_delete: :nullify
+  add_foreign_key "platform_export_authorizations", "shops"
+  add_foreign_key "platform_export_authorizations", "users", column: "decided_by_id", on_delete: :nullify
+  add_foreign_key "platform_export_authorizations", "users", column: "requested_by_id", on_delete: :nullify
+  add_foreign_key "platform_export_authorizations", "users", column: "revoked_by_id", on_delete: :nullify
   add_foreign_key "product_category_events", "product_categories", on_delete: :restrict
   add_foreign_key "product_category_events", "users", column: "actor_id", on_delete: :restrict
   add_foreign_key "product_code_corrections", "product_code_reservations", column: ["shop_id", "product_id", "new_code"], primary_key: ["shop_id", "product_id", "code"], name: "fk_code_corrections_new_reservation", on_delete: :restrict

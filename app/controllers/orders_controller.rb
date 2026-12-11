@@ -18,6 +18,14 @@ class OrdersController < ApplicationController
     redirect_to order_path(order), notice: t("checkout.submitted")
   rescue OrderSubmission::Changed
     redirect_to new_cart_checkout_path(cart), alert: t("checkout.changed")
+  rescue OrderSubmission::FiscalPriceUnreconstructible => error
+    alert = t("checkout.fiscal_price_unreconstructible",
+      announced: Money.new(error.announced_cents, "EUR").format,
+      reconstructed: Money.new(error.reconstructed_cents, "EUR").format,
+      difference: Money.new(error.difference_cents, "EUR").format)
+    redirect_to new_cart_checkout_path(cart), alert:
+  rescue OrderSubmission::FiscalDataUnavailable
+    redirect_to new_cart_checkout_path(cart), alert: t("checkout.fiscal_data_unavailable")
   rescue OrderSubmission::Unavailable
     redirect_to new_cart_checkout_path(cart), alert: t("checkout.unavailable")
   rescue OrderSubmission::InvalidConfirmation

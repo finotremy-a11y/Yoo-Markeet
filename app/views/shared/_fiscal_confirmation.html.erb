@@ -1,0 +1,13 @@
+<section class="mt-4 rounded-2xl border border-slate-200 p-4" aria-label="<%= t("fiscal_confirmation.title") %>">
+  <h2 class="font-semibold"><%= t("fiscal_confirmation.title") %></h2>
+  <dl class="mt-2 space-y-2">
+    <div><dt class="inline"><%= t("fiscal_confirmation.total_ht") %> :</dt> <dd class="inline"><%= Money.new(confirmation.fetch("total_ht_cents"), "EUR").format %></dd></div>
+    <% confirmation.fetch("rates").each do |rate| %>
+      <div>
+        <dt class="inline"><%= t("fiscal_confirmation.rate", rate: rate.fetch("tax_rate_percent").tr(".", ","), base: Money.new(rate.fetch("total_ht_cents"), "EUR").format) %> :</dt>
+        <dd class="inline"><%= Money.new(rate.fetch("tax_cents"), "EUR").format %></dd>
+      </div>
+    <% end %>
+    <div class="font-semibold"><dt class="inline"><%= t("fiscal_confirmation.total_ttc") %> :</dt> <dd class="inline"><%= Money.new(confirmation.fetch("total_ttc_cents"), "EUR").format %></dd></div>
+  </dl>
+</section>

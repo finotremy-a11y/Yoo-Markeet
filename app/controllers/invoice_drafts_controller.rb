@@ -7,16 +7,27 @@ class InvoiceDraftsController < ApplicationController
   end
 
   def show
-    @draft = policy_scope(InvoiceDraft).includes(:shop, :professional_customer).find(params[:id])
-    authorize @draft
-    @versions_pagy, @versions = pagy(:offset, @draft.invoice_draft_versions.order(number: :desc), page_key: "versions_page")
-    @notes_pagy, @notes = pagy(:offset, @draft.delivery_notes.order(:id), page_key: "notes_page")
-    @readable_note_ids = policy_scope(DeliveryNote).where(id: @notes.map(&:id)).pluck(:id)
-    @events_pagy, @events = pagy(:offset, @draft.invoice_draft_events.order(:id), page_key: "events_page")
-    response.headers["Cache-Control"] = "no-store"
+    load_draft
+    InvoiceDraftAccessLock.read(draft: @draft) do
+      pundit_reset!
+      load_draft
+      @versions_pagy, @versions = pagy(:offset, @draft.invoice_draft_versions.order(number: :desc), page_key: "versions_page")
+      sources = @draft.delivery_notes
+      readable = InvoiceDraftReadableNotes.restrict(policy_scope(DeliveryNote), user: Current.user).where(id: sources.select(:id))
+      @masked_sources = sources.where.not(id: readable.select(:id)).exists?
+      @notes_pagy, @notes = pagy(:offset, readable.order(:id), page_key: "notes_page")
+      @events_pagy, @events = pagy(:offset, @draft.invoice_draft_events.order(:id), page_key: "events_page")
+      response.headers["Cache-Control"] = "no-store"
+      render :show
+    end
   end
 
   private
+    def load_draft
+      @draft = policy_scope(InvoiceDraft).includes(:shop, :professional_customer).find(params[:id])
+      authorize @draft
+    end
+
     def without_tenant(&block)
       ActsAsTenant.without_tenant(&block)
     end

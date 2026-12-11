@@ -5,6 +5,7 @@
 #  id                   :bigint           not null, primary key
 #  new_line_total_cents :bigint           not null
 #  new_unit_price_cents :integer          not null
+#  new_price_rule       :jsonb
 #  old_line_total_cents :bigint           not null
 #  old_price_rule       :jsonb            not null
 #  old_unit_price_cents :integer          not null

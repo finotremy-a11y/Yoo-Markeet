@@ -1,4 +1,106 @@
 fr:
+  fiscal_confirmation:
+    title: "Récapitulatif fiscal"
+    total_ht: "Total HT, frais inclus"
+    total_ttc: "Total TTC à payer"
+    rate: "TVA à %{rate} % sur %{base} HT"
+    consent: "En confirmant, vous acceptez ce récapitulatif et son montant TTC à payer."
+    incomplete_product: "Préparation fiscale : renseignez les taux, qualifications, bases HT/TTC et prix bruts de tous les tarifs actifs avant activation."
+    incomplete_rules: "Tarifs à compléter : %{ids}."
+    incomplete_fee: "Préparation fiscale : renseignez la base HT/TTC de ces frais avant activation."
+  admin_fulfillment_points:
+    title: Consultation des points de remise
+    read_only: Consultation uniquement. Aucune modification des points de remise depuis cette page.
+    access_reason: Motif de consultation des points de remise
+    reason_hint: Indiquez la finalité de la consultation, sans mot de passe, jeton ni justificatif personnel.
+    reason_required: Un motif de consultation de 1 à 500 caractères est obligatoire.
+    open: Consulter les points de remise
+    opening: Ouverture…
+    filter: État des points de remise
+    filters:
+      all: Tous
+      active: Actifs
+      inactive: Inactifs
+    apply_filter: Filtrer
+    empty: Aucun point de remise pour ce filtre.
+    invalid_filter: Le filtre demandé est invalide.
+    unavailable: La consultation n’a pas pu être journalisée. Aucun point de remise n’est affiché.
+    details: Consulter le point de remise
+    fee: Frais de remise
+    back: Retour au tableau de bord plateforme
+    back_to_list: Retour aux points de remise
+  admin_orders:
+    title: Consultation des commandes
+    read_only: Consultation uniquement. Aucune modification commerciale depuis cette page.
+    access_reason: Motif de consultation des commandes
+    reason_hint: Indiquez la finalité de la consultation, sans mot de passe, jeton ni justificatif personnel.
+    reason_required: Un motif de consultation de 1 à 500 caractères est obligatoire.
+    open: Consulter les commandes
+    opening: Ouverture…
+    filter: État des commandes
+    all: Toutes
+    apply_filter: Filtrer
+    empty: Aucune commande pour ce filtre.
+    invalid_filter: Le filtre demandé est invalide.
+    unavailable: La consultation n’a pas pu être journalisée. Aucune commande n’est affichée.
+    order_number: "Commande n° %{id}"
+    details: Consulter la commande
+    anonymized: Cette commande a été anonymisée.
+    subtotal: Sous-total
+    fee: Frais
+    total: Total
+    quantity: "%{quantity} %{unit}"
+    unit_price: Prix unitaire
+    line_total: Total de la ligne
+    back: Retour au tableau de bord plateforme
+    back_to_list: Retour aux commandes
+  admin_accounts:
+    title: Consultation des comptes
+    read_only: Consultation uniquement. Aucune modification ou récupération de compte depuis cette page.
+    access_reason: Motif de consultation des comptes
+    reason_hint: Indiquez la finalité de la consultation, sans mot de passe, jeton ni justificatif personnel.
+    reason_required: Un motif de consultation de 1 à 500 caractères est obligatoire.
+    open: Consulter les comptes
+    opening: Ouverture…
+    filter: État des comptes
+    apply_filter: Filtrer
+    filters:
+      active: Actifs
+      suspended: Suspendus
+      closed: Clôturés
+      all: Tous
+    identifier: Identifiant
+    status: État
+    verified: Adresse e-mail vérifiée
+    verification:
+      "yes": Oui
+      "no": Non
+    created_at: Compte créé le
+    empty: Aucun compte pour ce filtre.
+    invalid_filter: Le filtre demandé est invalide.
+    unavailable: La consultation n’a pas pu être journalisée. Aucun compte n’est affiché.
+    back: Retour au tableau de bord plateforme
+  admin_shops:
+    title: Consultation des boutiques
+    read_only: Consultation uniquement. Aucune modification, fermeture ou suspension depuis cette page.
+    access_reason: Motif de consultation des boutiques
+    reason_hint: Indiquez la finalité de la consultation, sans mot de passe, jeton ni justificatif personnel.
+    reason_required: Un motif de consultation de 1 à 500 caractères est obligatoire.
+    open: Consulter les boutiques
+    opening: Ouverture…
+    filter: État des boutiques
+    apply_filter: Filtrer
+    filters:
+      open: Ouvertes
+      closed: Fermées
+      all: Toutes
+    status: État
+    created_at: Boutique créée le
+    closed_at: Boutique fermée le
+    empty: Aucune boutique pour ce filtre.
+    invalid_filter: Le filtre demandé est invalide.
+    unavailable: La consultation n’a pas pu être journalisée. Aucune boutique n’est affichée.
+    back: Retour au tableau de bord plateforme
   admin_assistance:
     title: Demandes d’assistance de compte
     read_only: Consultation uniquement. Aucune clôture, vérification d’identité ou récupération de compte depuis cette page.
@@ -70,6 +172,7 @@ fr:
       delivery: Livraison
     location: Adresse ou description du lieu
     fee_cents: Frais de remise en centimes
+    fee_price_basis: Base des frais
     fee_display: "Frais de remise : %{amount}"
     active: Actif
     inactive: Inactif
@@ -136,6 +239,7 @@ fr:
     workflow:
       saved: Votre action a été enregistrée.
       invalid: Cette action est impossible ou les informations sont invalides. Vérifiez l’état de la commande et réessayez.
+      fiscal_confirmation_refresh: "Le récapitulatif doit être présenté à nouveau. Vérifiez les montants affichés puis confirmez explicitement."
       request_cancellation: Demander l’annulation
       cancellation_pending: La demande d’annulation est en attente de réponse.
       acceptance_time: Heure finale de remise (heure de Paris)
@@ -155,6 +259,9 @@ fr:
       correction_reason: Motif de la correction
       propose_price_change: Proposer un nouveau prix unitaire
       proposed_price: Nouveau prix unitaire en euros
+      new_gross_unit_ht: Nouveau prix unitaire brut HT en euros
+      new_discount_unit_ht: Remise unitaire HT en euros (facultative)
+      new_discount_percent: Remise en pourcentage (facultative)
       proposal_pending: Une proposition de prix attend la décision de l’acheteur.
       proposal_details: "Pour %{product} : prix unitaire %{old} → %{new} ; montant de la ligne %{old_total} → %{new_total}."
       proposal_total: "Total proposé : %{total}"
@@ -181,6 +288,10 @@ fr:
       propose_price_change: Modification de prix proposée
       accept_price_change: Modification de prix acceptée
       deny_price_change: Modification de prix refusée
+  fiscal_pricing:
+    gross_unit_ht: "Prix unitaire brut HT : %{amount}"
+    discount_unit_ht: "Remise unitaire HT : %{amount}"
+    discount_percent: "Remise : %{percent} %"
   checkout:
     choose: Choisir une remise
     choose_notice: Choisissez un point et un créneau disponibles. Les heures indiquées sont celles de Paris ; les modalités finales seront confirmées par la boutique.
@@ -197,6 +308,8 @@ fr:
     submitted: Votre commande a été transmise à la boutique.
     changed: Les informations de votre commande ont changé. Vérifiez-les et confirmez à nouveau.
     unavailable: Un article ou le créneau choisi n’est plus disponible. Vérifiez votre panier ou choisissez une autre option.
+    fiscal_price_unreconstructible: "Le prix TTC annoncé (%{announced}) ne correspond pas au montant reconstitué (%{reconstructed}), soit un écart de %{difference}. La commande n’a pas été créée. Contactez la boutique avant de confirmer."
+    fiscal_data_unavailable: "Les informations fiscales sont incomplètes ou incohérentes. La commande n’a pas été créée. Contactez la boutique avant de confirmer."
     invalid_confirmation: La confirmation est invalide. Vérifiez votre commande et confirmez à nouveau.
   sessions:
     title: Connexion
@@ -536,6 +649,24 @@ fr:
     available: Produit disponible
     pricing_title: Tarifs (en euros)
     pricing_priority: Une seule règle s’applique, dans l’ordre indiqué par la priorité produit ; les prix ne se cumulent pas.
+    tax_title: Informations de TVA
+    tax_rate_percent: Taux de TVA (pourcentage)
+    tax_rate_unknown: Laisser vide si inconnu
+    tax_treatment: Qualification fiscale
+    tax_treatment_unknown: Inconnue
+    taxable: Taxable
+    exempt: Exonération
+    tax_legal_reference: Référence justificative (obligatoire à 0 %)
+    tax_notice: Aucun taux ni régime n’est déduit automatiquement. Une référence à 0 % ne constitue pas une validation juridique.
+    tax_rate_change_notice: Si vous modifiez le taux avec des tarifs TTC actifs, remplacez explicitement les tarifs concernés dans ce formulaire. Les commandes déjà créées restent inchangées.
+    price_basis: Base du prix affiché
+    price_basis_unknown: Inconnue / historique
+    price_basis_ht: Hors taxes (HT)
+    price_basis_ttc: Toutes taxes comprises (TTC)
+    gross_unit_ht: Prix unitaire brut HT
+    discount_unit_ht: Remise HT par unité (montant)
+    discount_percent: Remise en pourcentage
+    discount_notice: Le prix saisi est le prix net convenu. Renseignez au plus une remise ; son montant s’entend par unité. Les règles historiques restent inconnues si elles ne sont pas renseignées.
     quantity_threshold: À partir de cette quantité
     prices:
       base: Tarif de base

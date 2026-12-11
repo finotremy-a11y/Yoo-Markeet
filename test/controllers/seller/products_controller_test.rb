@@ -10,6 +10,31 @@ class Seller::ProductsControllerTest < ActionDispatch::IntegrationTest
     sign_in_as(@seller)
   end
 
+  test "seller identifies and completes incomplete fiscal tariffs without guessing historical values" do
+    post seller_products_path, params: {
+      product: { name: "Farine fiscale", unit_code: "kg", minimum_quantity: "0.5", quantity_step: "0.5" },
+      pricing: { base: "2.00" }
+    }
+    product = ActsAsTenant.with_tenant(@shop) { Product.find_by!(name: "Farine fiscale") }
+    old_rule = ActsAsTenant.with_tenant(@shop) { product.price_rules.active.sole }
+    get seller_products_path
+    assert_response :success
+    assert_includes response.body, I18n.t("fiscal_confirmation.incomplete_product")
+    assert_select "a[href='#{edit_seller_product_path(product)}']"
+    patch seller_product_path(product), params: {
+      product: { tax_rate_percent: "5.5", tax_treatment: "taxable" },
+      pricing: { base: "2.00", base_basis: "ht", base_gross_ht: "2.00" }
+    }
+    assert_redirected_to seller_products_path
+    ActsAsTenant.with_tenant(@shop) do
+      assert_empty ProductPricing.incomplete_fiscal_rule_ids(product: product.reload)
+      assert_nil old_rule.reload.price_basis
+      assert_not_nil old_rule.superseded_at
+    end
+    get seller_products_path
+    assert_not_includes response.body, I18n.t("fiscal_confirmation.incomplete_product")
+  end
+
   test "a seller creates and edits a private product assigned to their shop" do
     get new_seller_product_path
     assert_response :success

@@ -59,7 +59,7 @@ class InvoiceDraftWorkflowTest < ActiveSupport::TestCase
       second.reload
       assert_raises(ActiveRecord::RecordNotSaved) { draft.update!(month: 1.month.ago.to_date.beginning_of_month) }
       [ first, second ].each do |version|
-        reader = PDF::Reader.new(StringIO.new(DraftDocumentPdf.invoice(version)))
+        reader = PDF::Reader.new(StringIO.new(DraftDocumentPdf.invoice(version, deliveries: version.snapshot.fetch("deliveries"), masked: false)))
         assert_includes reader.pages.map(&:text).join, "Destinataire initial"
         reader.pages.each { |page| assert_includes page.text, "BROUILLON — NON ÉMIS" }
       end
@@ -183,6 +183,27 @@ class InvoiceDraftWorkflowTest < ActiveSupport::TestCase
       draft = prepare
       first = generate(draft, "first")
       second = generate(draft, "second")
+      submitted_at = Time.current
+      authorization = PlatformExportAuthorization.create!(
+        shop: @shop,
+        requested_by: @seller,
+        purpose: "Synthetic source redaction test",
+        recipient: "Synthetic accounting recipient",
+        status: "pending",
+        scope_version: 1,
+        scope_digest: "a" * 64,
+        submitted_at:,
+        pending_expires_at: submitted_at + 168.hours
+      )
+      export_item = authorization.items.create!(
+        shop: @shop,
+        source_type: "invoice_draft_version",
+        source_shop_id: @shop.id,
+        invoice_draft_id: draft.id,
+        invoice_draft_version_id: first.id,
+        source_reference: SecureRandom.uuid,
+        snapshot_digest: "b" * 64
+      )
       InvoiceDraftWorkflow.abandon!(actor: @seller, draft_id: draft.id)
       deadline = @note.order_event.created_at + 60.months
       hold = RetentionHold.create!(record_type: "Order", record_id: @order.id,
@@ -198,7 +219,7 @@ class InvoiceDraftWorkflowTest < ActiveSupport::TestCase
         assert_not content.key?("professional")
         assert_not content.key?("fulfillment")
         assert_equal 352, version.snapshot.fetch("total_cents")
-        text = PDF::Reader.new(StringIO.new(DraftDocumentPdf.invoice(version))).pages.map(&:text).join
+        text = PDF::Reader.new(StringIO.new(DraftDocumentPdf.invoice(version, deliveries: version.snapshot.fetch("deliveries"), masked: false))).pages.map(&:text).join
         assert_not_includes text, "Destinataire initial"
         assert_includes text, "BROUILLON — NON ÉMIS"
       end
@@ -209,6 +230,12 @@ class InvoiceDraftWorkflowTest < ActiveSupport::TestCase
       assert @customer.reload.persisted?
       assert @contact.reload.persisted?
       assert_equal 2, draft.invoice_draft_versions.count
+      export_item.reload
+      assert_nil export_item.invoice_draft_version_id
+      assert_nil export_item.invoice_draft_id
+      assert_nil export_item.source_shop_id
+      assert_equal deadline, export_item.source_unavailable_at
+      assert_equal "Invoice draft version source redacted", export_item.source_unavailable_reason
     end
   end
 

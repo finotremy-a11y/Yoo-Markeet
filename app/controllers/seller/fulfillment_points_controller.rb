@@ -47,7 +47,8 @@ module Seller
 
     private
       def point_params
-        params.require(:fulfillment_point).permit(:name, :mode, :location, :instructions, :active, :fee_cents)
+        params.require(:fulfillment_point).permit(:name, :mode, :location, :instructions, :active, :fee_cents,
+          :fee_price_basis)
       end
 
       def with_fulfillment_time_zone(&block)

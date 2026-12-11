@@ -56,6 +56,56 @@ class OrderSubmissionTest < ActiveSupport::TestCase
     end
   end
 
+  test "submission freezes fiscal price and discount data without changing it on later tariff replacement" do
+    ActsAsTenant.with_tenant(@shop) do
+      Current.session = @seller_session
+      product = @products.first
+      @point.update!(fee_price_basis: "ht")
+      product.update!(tax_rate_percent: BigDecimal("5.5"), tax_treatment: "taxable")
+      ProductPricing.replace_rules!(product:, actor: @seller, values: {
+        "base" => "2.00", "base_basis" => "ht", "base_gross_ht" => "3.00", "base_discount_ht" => "1.00"
+      })
+
+      Current.session = @buyer_session
+      order = submit(prepare)
+      line = order.order_items.sole
+      fiscal = line.price_rule.fetch("fiscal")
+      assert_equal 300, fiscal.fetch("gross_unit_ht_cents")
+      assert_equal 100, fiscal.fetch("discount_unit_ht_cents")
+      assert_equal BigDecimal("5.5"), line.tax_rate_percent
+      assert_equal "ht", order.fee_price_basis
+      assert_equal "ht", order.summary.fetch("fee_price_basis")
+      assert_equal fiscal, order.summary.fetch("items").sole.fetch("price_rule").fetch("fiscal")
+
+      Current.session = @seller_session
+      ProductPricing.replace_rules!(product:, actor: @seller, values: {
+        "base" => "2.50", "base_basis" => "ht", "base_gross_ht" => "3.50", "base_discount_ht" => "1.00"
+      })
+      assert_equal 200, line.reload.unit_price_cents
+      assert_equal fiscal, line.price_rule.fetch("fiscal")
+      assert_equal fiscal, order.reload.summary.fetch("items").sole.fetch("price_rule").fetch("fiscal")
+    end
+  end
+
+  test "unreconstructible TTC line totals block preview without creating an order" do
+    ActsAsTenant.with_tenant(@shop) do
+      Current.session = @seller_session
+      product = @products.first
+      product.update!(tax_rate_percent: BigDecimal("20"), tax_treatment: "taxable")
+      ProductPricing.replace_rules!(product:, actor: @seller, values: {
+        "base" => "0.06", "base_basis" => "ttc", "base_gross_ht" => "0.05"
+      })
+      Current.session = @buyer_session
+
+      error = assert_raises(OrderSubmission::FiscalPriceUnreconstructible) { prepare }
+      assert_equal 3, error.announced_cents
+      assert_equal 4, error.reconstructed_cents
+      assert_empty Order.all
+      assert_empty StockReservation.all
+      assert_equal 1, @cart.cart_items.count
+    end
+  end
+
   test "owner, verified email, live session and tenant are required for preparation and replay" do
     preview = nil
     ActsAsTenant.with_tenant(@shop) do

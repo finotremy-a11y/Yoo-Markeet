@@ -14,6 +14,14 @@
         <%= hidden_field_tag "order_event[order_item_id]", item.id %>
         <%= label_tag "price_#{item.id}", "#{t("orders.workflow.proposed_price")} · #{item.product_name}" %>
         <%= text_field_tag "order_event[new_unit_price]", nil, id: "price_#{item.id}", required: true, inputmode: "decimal", class: "block rounded-lg border-slate-300" %>
+        <% if item.price_basis.present? || item.price_rule.dig("fiscal").present? %>
+          <%= label_tag "gross_ht_#{item.id}", t("orders.workflow.new_gross_unit_ht") %>
+          <%= text_field_tag "order_event[new_gross_unit_ht]", nil, id: "gross_ht_#{item.id}", inputmode: "decimal", class: "block rounded-lg border-slate-300" %>
+          <%= label_tag "discount_ht_#{item.id}", t("orders.workflow.new_discount_unit_ht") %>
+          <%= text_field_tag "order_event[new_discount_unit_ht]", nil, id: "discount_ht_#{item.id}", inputmode: "decimal", class: "block rounded-lg border-slate-300" %>
+          <%= label_tag "discount_percent_#{item.id}", t("orders.workflow.new_discount_percent") %>
+          <%= text_field_tag "order_event[new_discount_percent]", nil, id: "discount_percent_#{item.id}", inputmode: "decimal", class: "block rounded-lg border-slate-300" %>
+        <% end %>
         <%= form.submit t("orders.workflow.propose_price_change"), class: "min-h-11 rounded-full border border-emerald-900 px-5 py-2" %>
       <% end %>
     <% end %>

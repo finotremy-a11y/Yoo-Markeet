@@ -43,6 +43,28 @@ class Admin::DashboardsControllerTest < ActionDispatch::IntegrationTest
     assert_redirected_to new_session_path
   end
 
+  test "only pages with admin navigation disable Turbo restoration" do
+    get root_path
+    assert_response :success
+    assert_select "nav a[href=?]", admin_dashboard_path
+    assert_select "meta[name=turbo-cache-control][content=no-cache]"
+    assert_select "body[data-controller=shop-context]"
+
+    sign_out
+    get root_path
+    assert_response :success
+    assert_select "nav a[href=?]", admin_dashboard_path, count: 0
+    assert_select "meta[name=turbo-cache-control][content=no-cache]", count: 0
+    assert_select "body[data-controller=shop-context]", count: 0
+
+    sign_in_as(create_user)
+    get root_path
+    assert_response :success
+    assert_select "nav a[href=?]", admin_dashboard_path, count: 0
+    assert_select "meta[name=turbo-cache-control][content=no-cache]", count: 0
+    assert_select "body[data-controller=shop-context]", count: 0
+  end
+
   test "shows only aggregate counts for validated states and links to existing queues" do
     base_application_counts = SellerApplication.where(status: %w[under_review changes_requested]).group(:status).count
     base_open_shops = Shop.where(closed_at: nil).count
@@ -96,6 +118,7 @@ class Admin::DashboardsControllerTest < ActionDispatch::IntegrationTest
     assert_select "[data-dashboard-section=conversations]", count: 0
     assert_nil session[:moderation_admin_access]
     assert_nil session[:seller_application_queue_access]
+    assert_nil session[:admin_shop_access]
 
     assert_select "[data-dashboard-section=seller_applications]" do
       assert_select "a[href=?]", admin_seller_applications_path
@@ -105,6 +128,7 @@ class Admin::DashboardsControllerTest < ActionDispatch::IntegrationTest
         count: base_application_counts.fetch("changes_requested", 0) + 1)
     end
     assert_select "[data-dashboard-section=shops]" do
+      assert_select "a[href=?]", admin_shops_path
       assert_includes response.body, I18n.t("platform_dashboard.shops.open", count: base_open_shops + 1)
       assert_includes response.body, I18n.t("platform_dashboard.shops.closed", count: base_closed_shops + 1)
     end

@@ -24,7 +24,7 @@
 # Legal or security hold (dispute, contest, incident) that suspends retention purges for one record.
 class RetentionHold < ApplicationRecord
   REDACTED_REASON = "[redacted]".freeze
-  RECORD_TYPES = %w[SellerApplication AccountAssistanceRequest SecurityEvent PlatformAdminAccessLog ProductReport ProductModerationReview ProductModerationEvent ProductModerationResolution Order Conversation Message MessageReport CommunicationModerationEvent ModerationReviewRequest].freeze
+  RECORD_TYPES = %w[SellerApplication AccountAssistanceRequest SecurityEvent PlatformAdminAccessLog ProductReport ProductModerationReview ProductModerationEvent ProductModerationResolution Order Conversation Message MessageReport CommunicationModerationEvent ModerationReviewRequest PlatformExportAuthorization].freeze
 
   belongs_to :placed_by, class_name: "User"
 
@@ -36,7 +36,7 @@ class RetentionHold < ApplicationRecord
 
   def self.place!(record:, reason:, actor:)
     raise ArgumentError, "Unsupported retention hold record" unless RECORD_TYPES.include?(record.class.name)
-    authorize_order_tenant!(record) if record.is_a?(Order)
+    authorize_tenant_record!(record) if record.respond_to?(:shop_id)
 
     transaction do
       authorize!(actor, lock: true)
@@ -54,7 +54,7 @@ class RetentionHold < ApplicationRecord
     self.class.transaction do
       self.class.authorize!(actor, lock: true)
       record = record_type.constantize.find(record_id)
-      self.class.authorize_order_tenant!(record) if record.is_a?(Order)
+      self.class.authorize_tenant_record!(record) if record.respond_to?(:shop_id)
       record.with_lock do
         lock!
         update!(released_at: Time.current) if released_at.nil?
@@ -79,7 +79,7 @@ class RetentionHold < ApplicationRecord
     end
   end
 
-  def self.authorize_order_tenant!(record)
-    raise SecurityError, "The order tenant is required" unless ActsAsTenant.current_tenant&.id == record.shop_id
+  def self.authorize_tenant_record!(record)
+    raise SecurityError, "The record tenant is required" unless ActsAsTenant.current_tenant&.id == record.shop_id
   end
 end

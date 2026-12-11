@@ -5,10 +5,14 @@
 #  id                   :bigint           not null, primary key
 #  line_total_cents     :bigint           not null
 #  minimum_quantity     :decimal(12, 3)   not null
+#  price_basis          :string
 #  price_rule           :jsonb            not null
 #  product_name         :string           not null
 #  quantity             :decimal(12, 3)   not null
 #  quantity_step        :decimal(12, 3)   not null
+#  tax_legal_reference  :text
+#  tax_rate_percent     :decimal(7, 4)
+#  tax_treatment        :string
 #  unit_code            :string           not null
 #  unit_price_cents     :integer          not null
 #  created_at           :datetime         not null
@@ -36,6 +40,8 @@
 #  fk_rails_...  (shop_id => shops.id)
 #
 class OrderItem < ApplicationRecord
+  include FiscalTaxMetadata
+
   acts_as_tenant :shop
 
   belongs_to :order
@@ -43,6 +49,7 @@ class OrderItem < ApplicationRecord
   belongs_to :stock_reservation, optional: true
 
   validate :associations_match
+  validates :price_basis, inclusion: { in: %w[ht ttc] }, allow_nil: true
   before_update :only_attach_reservation
   before_destroy :prevent_changes
 

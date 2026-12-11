@@ -59,6 +59,7 @@ class ApplicationController < ActionController::Base
     end
 
     def render_forbidden
+      Current.user&.reload
       render "errors/forbidden", status: :forbidden
     end
 

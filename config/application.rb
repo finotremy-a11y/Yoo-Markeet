@@ -13,6 +13,7 @@ module YooMarkeet
 
     config.i18n.default_locale = :fr
     config.x.order_checkout_enabled = ENV["ORDER_CHECKOUT_ENABLED"] == "1"
+    config.x.fiscal_confirmation_enabled = false
     config.x.product_category_management_enabled = false
     config.x.product_import_preview_enabled = false
     config.x.product_code_correction_enabled = false

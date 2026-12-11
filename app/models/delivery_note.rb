@@ -53,10 +53,13 @@ class DeliveryNote < ApplicationRecord
         "fulfillment" => order.effective_fulfillment.deep_dup,
         "fulfillment_at" => order.confirmed_fulfillment_at.iso8601(6),
         "items" => order.order_items.order(:id).map do |item|
-          item.attributes.slice("id", "product_name", "unit_code", "unit_price_cents", "line_total_cents")
-            .merge("quantity" => item.quantity.to_s("F"))
+          item.attributes.slice("id", "product_name", "unit_code", "unit_price_cents", "line_total_cents",
+            "price_basis", "tax_rate_percent", "tax_treatment", "tax_legal_reference")
+            .merge("quantity" => item.quantity.to_s("F"), "tax_rate_percent" => item.tax_rate_percent&.to_s("F"),
+              "price_rule" => item.price_rule.deep_dup)
         end,
-        "subtotal_cents" => order.subtotal_cents, "fee_cents" => order.fee_cents, "total_cents" => order.total_cents
+        "subtotal_cents" => order.subtotal_cents, "fee_cents" => order.fee_cents,
+        "fee_price_basis" => order.fee_price_basis, "total_cents" => order.total_cents
       }
     end
   end

@@ -16,6 +16,7 @@
     <article class="mt-4 rounded-2xl border border-slate-200 p-4">
       <h2 class="font-semibold"><%= item.fetch("name") %></h2>
       <p><%= ExactQuantity.format(item.fetch("quantity")) %> <%= UnitOfMeasure.label(item.fetch("unit_code")) %> · <%= Money.new(item.fetch("unit_price_cents"), "EUR").format %></p>
+      <%= render "shared/fiscal_price_details", fiscal: item.dig("price_rule", "fiscal") %>
       <p><%= t("orders.line_total", amount: Money.new(item.fetch("line_total_cents"), "EUR").format) %></p>
       <p class="text-sm text-slate-600"><%= t("orders.quantity_rules", minimum: ExactQuantity.format(item.fetch("minimum_quantity")), step: ExactQuantity.format(item.fetch("quantity_step"))) %></p>
     </article>
@@ -36,6 +37,10 @@
     <div><dt class="inline font-semibold"><%= t("orders.fee") %> :</dt> <dd class="inline"><%= Money.new(summary.fetch("fee_cents"), "EUR").format %></dd></div>
     <div><dt class="inline font-semibold"><%= t("orders.total") %> :</dt> <dd class="inline"><%= Money.new(summary.fetch("total_cents"), "EUR").format %></dd></div>
   </dl>
+  <% if summary["fiscal_confirmation"] %>
+    <%= render "shared/fiscal_confirmation", confirmation: summary.fetch("fiscal_confirmation") %>
+    <p class="mt-3"><%= t("fiscal_confirmation.consent") %></p>
+  <% end %>
   <p class="mt-3"><%= t("orders.offline_payment") %></p>
   <% if @review_complete %>
     <%= form_with url: orders_path, class: "mt-6" do |form| %>

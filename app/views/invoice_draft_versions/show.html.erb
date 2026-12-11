@@ -5,8 +5,9 @@
   <% if @version.invoice_draft.abandoned? %><p><%= t("invoicing.abandoned_notice") %></p><% end %>
   <% if @version.redacted_at %><p><%= t("invoicing.redacted_source") %></p><% end %>
   <p><%= t("invoicing.pdf_notice") %></p>
-  <%= link_to t("invoicing.download_pdf"), invoice_draft_version_path(@version.invoice_draft_id, @version, format: :pdf),
+  <%= link_to t(@masked_sources ? "invoicing.download_partial_pdf" : "invoicing.download_pdf"), invoice_draft_version_path(@version.invoice_draft_id, @version, format: :pdf),
     data: { turbo: false }, class: "inline-flex min-h-11 items-center rounded-full border border-emerald-900 px-5 py-2" %>
+  <% if @masked_sources %><p role="status"><%= t("invoicing.masked_sources") %></p><% end %>
   <p><%= t("professionals.document_page", page: @pagy.page, pages: @pagy.pages) %></p>
   <% @rows.each do |row| %>
     <% delivery = row.fetch(:delivery); content = delivery.fetch("content"); item = row.fetch(:item) %>
@@ -16,6 +17,7 @@
         <p><%= item.fetch("product_name") %> · <%= ExactQuantity.format(item.fetch("quantity")) %> <%= UnitOfMeasure.label(item.fetch("unit_code")) %></p>
         <p><%= t("invoicing.pdf_line", quantity: ExactQuantity.format(item.fetch("quantity")), unit: UnitOfMeasure.label(item.fetch("unit_code")),
           price: Money.new(item.fetch("unit_price_cents"), "EUR").format, total: Money.new(item.fetch("line_total_cents"), "EUR").format) %></p>
+        <%= render "shared/fiscal_price_details", fiscal: item.dig("price_rule", "fiscal") %>
       <% else %>
         <%= render "orders/professional_summary", professional: content["professional"] %>
         <p><%= t("orders.fee") %> : <%= Money.new(content.fetch("fee_cents"), "EUR").format %></p>
@@ -24,7 +26,9 @@
     </article>
   <% end %>
   <% if @pagy.pages > 1 %><nav aria-label="<%= t("pagination.label") %>"><%== @pagy.series_nav %></nav><% end %>
-  <% %w[subtotal fee total].each do |field| %>
-    <p class="font-semibold"><%= t("orders.#{field}") %> : <%= Money.new(@version.snapshot.fetch("#{field}_cents"), "EUR").format %></p>
+  <% unless @masked_sources %>
+    <% %w[subtotal fee total].each do |field| %>
+      <p class="font-semibold"><%= t("orders.#{field}") %> : <%= Money.new(@version.snapshot.fetch("#{field}_cents"), "EUR").format %></p>
+    <% end %>
   <% end %>
 </section>

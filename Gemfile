@@ -44,6 +44,7 @@ gem "thruster", require: false
 
 # Use Active Storage variants [https://guides.rubyonrails.org/active_storage_overview.html#transforming-images]
 gem "image_processing", "2.2.1"
+gem "aws-sdk-s3", "~> 1", require: false
 gem "ruby-vips", "~> 2.3.0", require: false
 gem "mini_magick", "~> 5.4.0"
 

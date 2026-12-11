@@ -97,6 +97,18 @@ Rails.application.routes.draw do
 
   namespace :admin do
     get "/", to: "dashboards#show", as: :dashboard
+    resources :accounts, only: :index do
+      post :access, on: :collection
+    end
+    resources :orders, only: %i[index show] do
+      post :access, on: :collection
+    end
+    resources :fulfillment_points, only: %i[index show] do
+      post :access, on: :collection
+    end
+    resources :shops, only: :index do
+      post :access, on: :collection
+    end
     resources :account_assistance_requests, only: :index do
       post :access, on: :collection
     end

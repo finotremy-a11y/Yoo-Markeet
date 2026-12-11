@@ -24,6 +24,36 @@
 # action_permissions: required with seller_action_permission; maps action values to one permission each.
 # environments: restricts an entry to the listed Rails environments.
 routes:
+  "GET /admin/fulfillment_points(.:format)":
+    to: admin/fulfillment_points#index
+    rule: platform_admin
+  "GET /admin/fulfillment_points/:id(.:format)":
+    to: admin/fulfillment_points#show
+    rule: platform_admin
+  "POST /admin/fulfillment_points/access(.:format)":
+    to: admin/fulfillment_points#access
+    rule: platform_admin
+  "GET /admin/orders(.:format)":
+    to: admin/orders#index
+    rule: platform_admin
+  "GET /admin/orders/:id(.:format)":
+    to: admin/orders#show
+    rule: platform_admin
+  "POST /admin/orders/access(.:format)":
+    to: admin/orders#access
+    rule: platform_admin
+  "GET /admin/accounts(.:format)":
+    to: admin/accounts#index
+    rule: platform_admin
+  "POST /admin/accounts/access(.:format)":
+    to: admin/accounts#access
+    rule: platform_admin
+  "GET /admin/shops(.:format)":
+    to: admin/shops#index
+    rule: platform_admin
+  "POST /admin/shops/access(.:format)":
+    to: admin/shops#access
+    rule: platform_admin
   "GET /admin/account_assistance_requests(.:format)":
     to: admin/account_assistance_requests#index
     rule: platform_admin

@@ -11,9 +11,12 @@ class OrderPriceProposalDecisionsController < ApplicationController
 
     ActsAsTenant.with_tenant(order.shop) do
       OrderWorkflow.call(order_id: order.id, actor: Current.user, action: action,
-        idempotency_key: params[:idempotency_key], price_proposal_id: Integer(params[:price_proposal_id], exception: false))
+        idempotency_key: params[:idempotency_key], price_proposal_id: Integer(params[:price_proposal_id], exception: false),
+        fiscal_confirmation_digest: params[:fiscal_confirmation_digest])
     end
     redirect_to order_path(order), notice: t("orders.workflow.saved")
+  rescue OrderWorkflow::FiscalConfirmationRefreshRequired
+    redirect_to order_path(order), alert: t("orders.workflow.fiscal_confirmation_refresh")
   rescue OrderWorkflow::InvalidOperation, OrderWorkflow::InvalidTransition
     redirect_to order_path(order), alert: t("orders.workflow.invalid")
   end

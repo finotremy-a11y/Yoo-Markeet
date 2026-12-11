@@ -19,7 +19,7 @@ class DraftDocumentPdfTest < ActiveSupport::TestCase
     snapshot = content.slice("subtotal_cents", "fee_cents", "total_cents").merge("month" => "2026-11-01", "deliveries" => deliveries)
     [ 1, 2 ].each do |number|
       version = InvoiceDraftVersion.new(invoice_draft_id: 7, number: number, snapshot: snapshot, created_at: Time.current)
-      reader = PDF::Reader.new(StringIO.new(DraftDocumentPdf.invoice(version)))
+      reader = PDF::Reader.new(StringIO.new(DraftDocumentPdf.invoice(version, deliveries: version.snapshot.fetch("deliveries"), masked: false)))
       assert_operator reader.page_count, :>, 1
       reader.pages.each do |page|
         assert_includes page.text, "BROUILLON — NON ÉMIS"

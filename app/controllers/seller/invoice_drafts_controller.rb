@@ -13,7 +13,8 @@ module Seller
       date = Date.strptime("#{@month}-01", "%Y-%m-%d")
       start_at, end_at = InvoiceDraft.month_bounds(date)
       selected = InvoiceDraftDelivery.where(released_at: nil).select(:delivery_note_id)
-      @pagy, @notes = pagy(:offset, DeliveryNote.where(professional_customer_id: @customer.id, anonymized_at: nil,
+      readable = InvoiceDraftReadableNotes.restrict(policy_scope(DeliveryNote), user: Current.user)
+      @pagy, @notes = pagy(:offset, readable.where(professional_customer_id: @customer.id, anonymized_at: nil,
         delivered_at: start_at...end_at).where.not(id: selected).order(:delivered_at, :id))
     end
 
@@ -36,10 +37,9 @@ module Seller
 
     private
       def with_customer
-        @shop = Current.shop_access.shop
-        authorize @shop, :update? if Current.shop_access.owner?
-        ActsAsTenant.with_tenant(@shop) do
+        with_locked_seller_shop do
           @customer = policy_scope(ProfessionalCustomer).find(params[:professional_customer_id])
+          InvoiceDraftAccessLock.lock_customer!(shop_id: @shop.id, customer_id: @customer.id, user_id: Current.user.id)
           response.headers["Cache-Control"] = "no-store"
           yield
         end

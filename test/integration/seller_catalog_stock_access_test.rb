@@ -213,6 +213,52 @@ class SellerCatalogStockAccessTest < ActionDispatch::IntegrationTest
     assert_equal 10, ActsAsTenant.with_tenant(@shop) { @product.inventory.reload.on_hand_quantity }
   end
 
+  test "unpublishing stays shop scoped and is refused after catalog permission is withdrawn" do
+    membership = add_member(@staff, %w[catalog stock])
+    ActsAsTenant.with_tenant(@shop) { @product.update!(published: true) }
+    ActsAsTenant.with_tenant(@other_shop) { @other_product.update!(published: true) }
+    sign_in_as(@staff)
+    get edit_seller_product_path(@product)
+    assert_response :success
+
+    assert_no_changes -> { ActsAsTenant.with_tenant(@other_shop) { @other_product.reload.attributes } } do
+      post unpublish_seller_product_path(@other_product)
+      assert_response :not_found
+    end
+
+    with_session(@owner) { ShopStaffWorkflow.new(actor: @owner, shop: @shop).update_permissions!(membership.id, %w[stock]) }
+    assert_no_changes -> { ActsAsTenant.with_tenant(@shop) { @product.reload.attributes } } do
+      assert_no_business_writes do
+        post unpublish_seller_product_path(@product)
+        assert_response :not_found
+      end
+    end
+  end
+
+  test "stock threshold and movements stay shop scoped and are refused after stock permission is withdrawn" do
+    membership = add_member(@staff, %w[catalog stock])
+    sign_in_as(@staff)
+    get seller_product_inventory_path(@product)
+    assert_response :success
+
+    assert_no_changes -> { stock_snapshot(@other_shop, @other_product) } do
+      patch seller_product_inventory_path(@other_product), params: { product_inventory: { low_stock_threshold: "9" } }
+      assert_response :not_found
+      post seller_product_stock_movements_path(@other_product), params: { stock_movement: { movement_type: "receipt", quantity: "5", reason: "Test" } }
+      assert_response :not_found
+    end
+
+    with_session(@owner) { ShopStaffWorkflow.new(actor: @owner, shop: @shop).update_permissions!(membership.id, %w[catalog]) }
+    assert_no_changes -> { stock_snapshot(@shop, @product) } do
+      assert_no_business_writes do
+        patch seller_product_inventory_path(@product), params: { product_inventory: { low_stock_threshold: "9" } }
+        assert_response :not_found
+        post seller_product_stock_movements_path(@product), params: { stock_movement: { movement_type: "receipt", quantity: "5", reason: "Après retrait" } }
+        assert_response :not_found
+      end
+    end
+  end
+
   test "a catalog collaborator handles a moderation review addressed to the owner" do
     suspend(@product)
     add_member(@staff, %w[catalog])
@@ -254,6 +300,25 @@ class SellerCatalogStockAccessTest < ActionDispatch::IntegrationTest
   end
 
   private
+    def assert_no_business_writes
+      writes = []
+      callback = lambda do |*, payload|
+        sql = payload[:sql]
+        writes << sql if sql.match?(/\A\s*(INSERT|UPDATE|DELETE)\b/i) &&
+          !sql.match?(/\A\s*(INSERT INTO|UPDATE|DELETE FROM)\s+"sessions"/i)
+      end
+      assert_no_enqueued_jobs do
+        ActiveSupport::Notifications.subscribed(callback, "sql.active_record") { yield }
+      end
+      assert_empty writes
+    end
+
+    def stock_snapshot(shop, product)
+      ActsAsTenant.with_tenant(shop) do
+        [ product.inventory.reload.attributes, StockMovement.where(product:).order(:id).map(&:attributes) ]
+      end
+    end
+
     def assert_catalog_refused(product)
       assert_no_changes -> { ActsAsTenant.with_tenant(@shop) { [ Product.count, product.reload.attributes ] } } do
         get seller_products_path

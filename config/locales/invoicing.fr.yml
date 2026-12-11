@@ -23,6 +23,7 @@ fr:
     generated: Version brouillon générée. Aucune facture émise.
     versions: Versions générées
     sources: Bons sources sélectionnés
+    masked_sources: Certaines informations ne sont pas accessibles. Les totaux globaux ne sont pas affichés.
     abandon: Abandonner explicitement la préparation
     abandon_notice: L’abandon libère les bons pour une nouvelle préparation. Il ne supprime ni les versions précédentes ni les documents sources.
     abandoned: Préparation abandonnée ; sélection libérée, documents conservés.
@@ -32,6 +33,7 @@ fr:
     pdf_page: "Page <page> / <total> — BROUILLON — NON ÉMIS"
     pdf_line: "%{quantity} %{unit} · prix unitaire %{price} · montant de ligne %{total}"
     download_pdf: Télécharger le PDF brouillon complet
+    download_partial_pdf: Télécharger le PDF brouillon avec les informations accessibles
     pdf_unsupported: Le PDF ne peut pas représenter certains caractères de ce document. Aucun texte n’a été remplacé silencieusement. La vue HTML reste disponible ; contactez le support.
     redacted_source: Données personnelles du document source anonymisées selon sa règle de conservation.
     states:

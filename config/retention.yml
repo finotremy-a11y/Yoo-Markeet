@@ -39,6 +39,12 @@ shared:
     trigger: access date
     action: delete
     status: active
+  platform_export_authorizations:
+    matrix_line: 13
+    duration_months: 36
+    trigger: final closure date
+    action: delete the authorization dossier, items, attempts, and evidence
+    status: active
   account_assistance_requests:
     matrix_line: 12
     duration_months: 12

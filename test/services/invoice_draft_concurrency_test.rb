@@ -33,6 +33,7 @@ class InvoiceDraftConcurrencyTest < ActiveSupport::TestCase
     end
     @seller_session.destroy!
     @buyer_session.destroy!
+    Session.where(id: @revocation_session_id).delete_all if @revocation_session_id
     if @concurrent_staff
       Session.where(user_id: @concurrent_staff.id).delete_all
       @concurrent_staff.delete
@@ -187,6 +188,63 @@ class InvoiceDraftConcurrencyTest < ActiveSupport::TestCase
       assert_empty draft.invoice_draft_versions
       assert_equal [ "prepare" ], draft.invoice_draft_events.pluck(:action)
     end
+  ensure
+    worker&.join(30)
+    Current.reset
+  end
+
+  test "monthly preparation waiting for a buyer delivery revocation refuses the selection" do
+    ActsAsTenant.with_tenant(@shop) do
+      @access.update!(can_view_deliveries: true)
+      membership = ShopStaffMembership.create!(user: @buyer, accepted_at: Time.current)
+      %w[professional_customers invoice_drafts].each do |permission|
+        membership.permissions.create!(permission: permission, granted_by: @seller, granted_at: Time.current)
+      end
+    end
+    browser = ActionDispatch::Integration::Session.new(Rails.application)
+    cookie = ActionDispatch::TestRequest.create.cookie_jar
+    @revocation_session_id = @seller.sessions.create!.id
+    cookie.signed[:session_id] = @revocation_session_id
+    browser.cookies["session_id"] = cookie[:session_id]
+    routes = Rails.application.routes.url_helpers
+    browser.get routes.seller_professional_customer_path(@customer)
+    assert_equal 200, browser.response.status
+    pids = Queue.new
+    worker = nil
+    ActsAsTenant.with_tenant(@shop) do
+      ActiveRecord::Base.transaction do
+        @shop.lock!
+        browser.patch routes.seller_professional_customer_professional_customer_access_path(@customer, @access)
+        assert_equal 302, browser.response.status
+        worker = Thread.new do
+          ActiveRecord::Base.connection_pool.with_connection do |connection|
+            Current.session = Session.find(@buyer_session.id)
+            ActsAsTenant.with_tenant(Shop.find(@shop.id)) do
+              pids << connection.select_value("SELECT pg_backend_pid()").to_i
+              begin
+                InvoiceDraftWorkflow.prepare!(actor: User.find(@buyer.id), customer_id: @customer.id,
+                  month: @month, note_ids: [], key: "revoked-month", all_available: true)
+                :prepared
+              rescue InvoiceDraftWorkflow::InvalidSelection
+                :denied
+              end
+            end
+          ensure
+            Current.reset
+          end
+        end
+        pid = Timeout.timeout(10) { pids.pop }
+        sql = ActiveRecord::Base.sanitize_sql_array([ "SELECT cardinality(pg_blocking_pids(?))", pid ])
+        Timeout.timeout(10) do
+          ActiveRecord::Base.uncached do
+            Thread.pass until ActiveRecord::Base.connection.select_value(sql).to_i.positive?
+          end
+        end
+      end
+    end
+    assert_equal :denied, Timeout.timeout(30) { worker.value }
+    assert ActsAsTenant.with_tenant(@shop) { @access.reload.revoked_at }
+    assert_equal 0, ActsAsTenant.with_tenant(@shop) { InvoiceDraft.count }
   ensure
     worker&.join(30)
     Current.reset

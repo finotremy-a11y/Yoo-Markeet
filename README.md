@@ -81,6 +81,60 @@ Manual recovery of the administrator's access is an operator action, never an e-
 
 Ordinary accounts that lost access to their address and have no open session can only leave a contact address through the assistance request page (`AccountAssistanceRequest`). No proof or procedure is coded: the client defines them before production. The system tests (`bin/rails test:system`) use `localhost` with a fixed port (`SYSTEM_TEST_PORT`, default 39071) because the WebAuthn relying-party ID must be a domain name.
 
+## Synthetic shared object-storage connection
+
+The standard Active Storage S3 adapter is available through `aws-sdk-s3` **1.247.0**
+(locked dependency). Only the test environment defines `synthetic_object_test`:
+private S3-compatible storage at `http://127.0.0.1:19090`, bucket
+`yoomarkeet-synthetic`, with deliberately synthetic credentials. Normal tests
+still use Disk; only `SYNTHETIC_OBJECT_STORAGE_TEST=1` selects this service.
+Development and production remain on their existing services. No provider,
+deployment, existing blob transfer, lifecycle, backup or restoration is configured.
+Existing blobs retain their own `service_name`; changing the default does not
+transfer them.
+
+The opt-in exercise is deliberately named `synthetic_object_storage_exercise.rb`,
+not `*_test.rb`: it requires a dedicated local S3 emulator and committed records
+visible to another Rails process. Run it **only on an isolated source copy**, with
+a private network namespace/container (loopback only), a private PostgreSQL
+instance/socket, no real data, and isolated Disk/temporary roots. It refuses to
+boot without `RAILS_ENV=test`, the explicit flag and this exact `DATABASE_URL`:
+`postgresql:///object_storage_synthetic_test?host=/var/run/postgresql`.
+Never point that name at a shared PostgreSQL instance; fixture loading is destructive.
+
+The verified local setup uses PostgreSQL 18 and Moto **5.1.18** (`moto[server]`,
+external test tooling only, not an application dependency). Inside that isolated
+environment, start `moto_server -H 127.0.0.1 -p 19090`, verify readiness, create the
+synthetic database, load its schema and create only the synthetic bucket:
+
+```sh
+export RAILS_ENV=test PARALLEL_WORKERS=1 SYNTHETIC_OBJECT_STORAGE_TEST=1
+export DATABASE_URL='postgresql:///object_storage_synthetic_test?host=/var/run/postgresql'
+# Set ACTIVE_STORAGE_TEST_ROOT, EXPORT_DIAGNOSTIC_TEST_ROOT and TMPDIR to private scratch paths.
+bin/rails db:schema:load
+bin/rails runner 'service = ActiveStorage::Blob.service; service.client.client.create_bucket(bucket: service.bucket.name)'
+bin/rails test test/integration/synthetic_object_storage_exercise.rb \
+  test/controllers/shop_media_controller_test.rb \
+  test/controllers/seller/shop_media_controller_test.rb \
+  test/jobs/scan_shop_media_job_test.rb
+```
+
+Mail must use the test transport and the mail/export/cleanup guards must remain
+closed. No scheduler or general worker is started. The exercise invokes the
+existing scan job in a separate Rails process, with a different temporary/Disk
+root, and uses the existing fake ClamAV protocol server, not malware or a real
+antivirus/signature check. It deletes only its synthetic fixtures/objects during
+teardown. Stop the emulator and private PostgreSQL after the run.
+
+Coverage includes real local S3 HTTP upload/read, anonymous-read refusal in the
+emulator, pending-scan denial, tenant and seller-revocation checks, disabled generic
+blob/direct-upload routes, missing/corrupted objects, unreachable storage, SDK-stubbed
+access denial and local log confidentiality. Files are still delivered through
+authorized application controllers, never via browser-facing object URLs.
+Provider IAM/TLS/encryption, Render networking/resources, multipart/large-file load,
+real scanner operation and hosting logs remain unproven. This is not a storage
+provider approval or production-readiness claim.
+
 ## Seller applications (block 4)
 
 Seller application documents are stored privately and served only through the authorized application endpoint; the default Active Storage routes are disabled. The application accepts PDF, JPEG, and PNG files up to 15 MB, verifies the detected file type, and queues a ClamAV scan. A missing, failed, or positive scan rejects and purges the document. Scan jobs stream file contents to the `clamd` service through `CLAMD_HOST` and `CLAMD_PORT` over the private container network; its TCP port must never be exposed publicly.
@@ -173,6 +227,8 @@ Private order notifications are visible only to their recipient. The scheduled d
 The retention job anonymizes operational order data five years after delivery, accepted cancellation or definitive refusal, unless an active hold suspends it. The client approved the refusal rule on 2026-11-16: the `refuse` event ending in `refused` starts the five-year period. Releasing a dispute hold does not restart that period. Separate manual payment-tracking records are retained for at least ten years from their event and until the order is eligible for anonymization; holds also suspend their deletion. Orders without a matching terminal event are retained rather than assigning an inferred retention date. Residual indirect identification through retained data requires review; no invoice retention is implemented.
 
 The experimental checkout and order-action interfaces default to disabled in every environment, including test (`ORDER_CHECKOUT_ENABLED` unset or not `1`). Tests explicitly turn the flag on to exercise the flows. Production explicitly forces the flag to `false` and refuses to boot if `ORDER_CHECKOUT_ENABLED=1`, until all production gates are validated: verified support address, official commune import, log privacy checks, approved unit inventory, and verified backup. A configured support address alone does not authorize activation. After the client explicitly validates every gate and the block, a separate reviewed change must remove this production guard before any production enablement. The review requires visiting every page of items before confirmation; its signed summary travels in POST bodies, not URLs, and is revalidated between pages and at submission. Starting a new review replaces progress from the previous review in that browser session. The buyer can request cancellation, and the seller can confirm the original fulfillment terms, process the order, decide on cancellation and track manual payment. The seller's confirmation time is entered in Paris local time; ambiguous and nonexistent local times are rejected. Existing orders created before the workflow migration have no retroactive submission event.
+
+The separate `config.x.fiscal_confirmation_enabled` guard defaults to `false`, with no environment-variable activation. Isolated tests enable it to require complete fiscal data for every new checkout, display HT, VAT per rate and the payable TTC, and retain the accepted versioned snapshot in the order event. A price revision requires the digest of its displayed fiscal summary and preserves previous acceptances; orders with an accepted fiscal snapshot retain revision checks even if the guard is later disabled. Unknown commercial bases are never assumed to be HT. Seller product and fulfillment-point lists identify incomplete active tariffs and unknown positive-fee bases, with existing edit forms for remediation. These checks do not certify every possible cart combination. Activation requires separate readiness review and deployment approval; historical orders are not backfilled. Fiscal report restitution and downloads remain closed pending authorization and accounting-format validation.
 
 ### Local demonstration data
 

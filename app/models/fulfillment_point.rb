@@ -2,16 +2,17 @@
 #
 # Table name: fulfillment_points
 #
-#  id           :bigint           not null, primary key
-#  active       :boolean          default(TRUE), not null
-#  fee_cents    :integer          default(0), not null
-#  instructions :text             default(""), not null
-#  location     :text             not null
-#  mode         :string           not null
-#  name         :string           not null
-#  created_at   :datetime         not null
-#  updated_at   :datetime         not null
-#  shop_id      :bigint           not null
+#  id              :bigint           not null, primary key
+#  active          :boolean          default(TRUE), not null
+#  fee_cents       :integer          default(0), not null
+#  fee_price_basis :string
+#  instructions    :text             default(""), not null
+#  location        :text             not null
+#  mode            :string           not null
+#  name            :string           not null
+#  created_at      :datetime         not null
+#  updated_at      :datetime         not null
+#  shop_id         :bigint           not null
 #
 # Indexes
 #
@@ -34,6 +35,7 @@ class FulfillmentPoint < ApplicationRecord
   validates :location, presence: true, length: { maximum: 2000 }
   validates :instructions, length: { maximum: 2000 }
   validates :fee_cents, numericality: { only_integer: true, greater_than_or_equal_to: 0, less_than_or_equal_to: 2_147_483_647 }
+  validates :fee_price_basis, inclusion: { in: %w[ht ttc] }, allow_nil: true
   validate :preserve_committed_location, on: :update
   after_update :record_configuration_change
 

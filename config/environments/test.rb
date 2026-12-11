@@ -28,8 +28,8 @@ Rails.application.configure do
   # Disable request forgery protection in test environment.
   config.action_controller.allow_forgery_protection = false
 
-  # Store uploaded files on the local file system in a temporary directory.
-  config.active_storage.service = :test
+  # Disk remains the default; the isolated object-storage exercise is opt-in.
+  config.active_storage.service = ENV["SYNTHETIC_OBJECT_STORAGE_TEST"] == "1" ? :synthetic_object_test : :test
   config.active_record.encryption.primary_key = "synthetic-test-phone-encryption-primary"
   config.active_record.encryption.key_derivation_salt = "synthetic-test-phone-encryption-salt"
 

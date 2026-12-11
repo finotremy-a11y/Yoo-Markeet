@@ -13,6 +13,9 @@
 #  origin              :string
 #  published           :boolean          default(FALSE), not null
 #  quantity_step       :decimal(12, 3)
+#  tax_legal_reference :text
+#  tax_rate_percent    :decimal(7, 4)
+#  tax_treatment       :string
 #  unit                :string
 #  unit_code           :string
 #  created_at          :datetime         not null
@@ -34,6 +37,8 @@
 #  fk_rails_...  (shop_id => shops.id)
 #
 class Product < ApplicationRecord
+  include FiscalTaxMetadata
+
   CODE_PATTERN = /\A[A-Za-z0-9][A-Za-z0-9._\/-]{0,99}\z/
   CODE_UNIQUE_INDEX = "index_products_on_shop_id_and_code"
 
@@ -54,6 +59,7 @@ class Product < ApplicationRecord
   validates :moderation_status, inclusion: { in: %w[none correction_requested suspended] }
   validates :unit_code, inclusion: { in: UnitOfMeasure.codes }, allow_nil: true
   validate :valid_quantity_configuration
+  validate :tax_change_requires_price_rule_replacement
   validate :unit_code_change_safe
   validate :cannot_publish_while_suspended
   validate :active_product_category_on_assignment
@@ -101,6 +107,13 @@ class Product < ApplicationRecord
     orderable_configuration? && available? && published? && moderation_status != "suspended" && shop.closed_at.nil?
   end
 
+  def with_explicit_price_rule_replacement
+    @explicit_price_rule_replacement = true
+    yield
+  ensure
+    @explicit_price_rule_replacement = false
+  end
+
   def price_for(customer_type:, quantity:)
     ProductPricing.price_for(product: self, customer_type: customer_type, quantity: quantity)
   end
@@ -114,6 +127,18 @@ class Product < ApplicationRecord
   end
 
   private
+    def tax_change_requires_price_rule_replacement
+      return unless persisted? && !@explicit_price_rule_replacement
+      return unless will_save_change_to_tax_rate_percent? || will_save_change_to_tax_treatment? ||
+        will_save_change_to_tax_legal_reference?
+      has_active_ttc_rules = ActsAsTenant.with_tenant(shop) do
+        price_rules.active.where(price_basis: "ttc").exists?
+      end
+      return unless has_active_ttc_rules
+
+      errors.add(:tax_rate_percent, :price_rules_require_replacement)
+    end
+
     def code_is_not_reserved
       return unless will_save_change_to_code? && code.present? && CODE_PATTERN.match?(code)
 

@@ -156,6 +156,156 @@ class DashboardAccessibilityTest < ApplicationSystemTestCase
       subject_id: received.id.to_s, reason: "Consultation fictive sans justificatif")
   end
 
+  test "MFA administrator consults shops and changes filters by keyboard on mobile and desktop" do
+    shop = create_shop(users(:one))
+    shop.update!(name: "LongSyntheticName" * 11)
+    admin = users(:two)
+    admin.webauthn_credentials.create!(credential_id: SecureRandom.hex, public_key: "test-key", name: "Clé")
+    recovery_code = MfaRecoveryCode.generate_for!(user: admin).first
+    PlatformAdminPromotion.call(user: admin)
+    sign_in(admin, mfa: recovery_code)
+
+    [ 375, 1280 ].each do |width|
+      assert_keyboard_navigation(admin_dashboard_path, admin_shops_path, width) do
+        assert_no_text shop.name
+      end
+      unless page.has_selector?("#status")
+        assert_no_text shop.name
+        focus_by_keyboard(find("#access_reason").native)
+        page.driver.browser.action.send_keys("Consultation fictive boutiques", :tab, :enter).perform
+      end
+      assert_text shop.name
+      assert page.evaluate_script("document.documentElement.scrollWidth <= document.documentElement.clientWidth")
+      focus_by_keyboard(find("#status").native)
+      page.driver.browser.action.send_keys(:home, :arrow_down, :tab, :enter).perform
+      assert_text I18n.t("admin_shops.empty")
+      assert_no_text shop.name
+      assert page.evaluate_script("document.documentElement.scrollWidth <= document.documentElement.clientWidth")
+      assert_no_selector "main section form[method=post]"
+    end
+    assert PlatformAdminAccessLog.exists?(actor: admin, subject_type: "Shop",
+      subject_id: shop.id.to_s, reason: "Consultation fictive boutiques")
+
+    visit admin_shops_path
+    assert_text shop.name
+    visit catalog_products_path
+    admin.update!(platform_admin: false)
+    page.go_back
+    assert_text I18n.t("errors.forbidden.title")
+    assert_no_selector "[data-admin-shop]"
+    assert_no_text shop.name
+  end
+
+  test "MFA administrator consults accounts orders and points by keyboard on mobile and desktop" do
+    shop = create_shop(users(:one))
+    shop.update!(name: "LongSyntheticName" * 11)
+    point = ActsAsTenant.with_tenant(shop) do
+      FulfillmentPoint.create!(name: "Synthetic point", mode: "pickup", location: "Synthetic location")
+    end
+    admin = users(:two)
+    admin.webauthn_credentials.create!(credential_id: SecureRandom.hex, public_key: "test-key", name: "Clé")
+    recovery_code = MfaRecoveryCode.generate_for!(user: admin).first
+    PlatformAdminPromotion.call(user: admin)
+    sign_in(admin, mfa: recovery_code)
+
+    [ 375, 1280 ].each do |width|
+      [ [ admin_accounts_path, "admin_accounts.open" ],
+        [ admin_orders_path, "admin_orders.open" ],
+        [ admin_fulfillment_points_path, "admin_fulfillment_points.open" ] ].each do |destination, open_key|
+        assert_keyboard_navigation(admin_dashboard_path, destination, width) { assert_no_selector "main form" }
+        if page.has_selector?("#access_reason")
+          focus_by_keyboard(find("#access_reason").native)
+          page.driver.browser.action.send_keys("Consultation fictive", :tab, :enter).perform
+        end
+        assert_no_button I18n.t(open_key)
+        assert_selector "#status"
+        assert page.evaluate_script("document.documentElement.scrollWidth <= document.documentElement.clientWidth")
+      end
+      assert_text point.name
+      focus_by_keyboard(find("main a[href='#{admin_fulfillment_point_path(point)}']").native)
+      page.driver.browser.action.send_keys(:enter).perform
+      assert_current_path admin_fulfillment_point_path(point)
+      assert_text "Synthetic location"
+      assert page.evaluate_script("document.documentElement.scrollWidth <= document.documentElement.clientWidth")
+    end
+  end
+
+  test "MFA administrator opens an order detail by keyboard on mobile and desktop" do
+    seller = users(:one)
+    buyer = users(:two)
+    shop = create_shop(seller)
+    Current.session = seller.sessions.create!
+    order = ActsAsTenant.with_tenant(shop) do
+      product = Product.create!(name: "Synthetic keyboard product", unit_code: "piece", minimum_quantity: 1,
+        quantity_step: 1, published: true)
+      ProductPricing.replace_rules!(product:, actor: seller, values: { "base" => "2.00" })
+      ProductInventory.adjust!(product:, quantity: 3, movement_type: "receipt", reason: "Synthetic", actor: seller)
+      point = FulfillmentPoint.create!(name: "Synthetic point", mode: "pickup", location: "Synthetic location")
+      slot = point.fulfillment_slots.create!(shop:, starts_at: 2.days.from_now, ends_at: 2.days.from_now + 1.hour,
+        closes_at: 1.day.from_now, capacity: 2)
+      cart = Cart.create!(user: buyer)
+      cart.cart_items.create!(product:, quantity: 1)
+      Current.session = buyer.sessions.create!
+      preview = OrderSubmission.prepare!(actor: buyer, cart_id: cart.id, slot_id: slot.id)
+      OrderSubmission.call(actor: buyer, accepted_token: preview.fetch(:token))
+    end
+    admin = User.create!(email_address: "keyboard-admin@example.test", password: "password",
+      email_verified_at: Time.current)
+    admin.webauthn_credentials.create!(credential_id: SecureRandom.hex, public_key: "test-key", name: "Clé")
+    recovery_code = MfaRecoveryCode.generate_for!(user: admin).first
+    PlatformAdminPromotion.call(user: admin)
+    sign_in(admin, mfa: recovery_code)
+
+    [ 375, 1280 ].each do |width|
+      assert_keyboard_navigation(admin_dashboard_path, admin_orders_path, width) { assert_no_selector "main form" }
+      if page.has_selector?("#access_reason")
+        focus_by_keyboard(find("#access_reason").native)
+        page.driver.browser.action.send_keys("Consultation fictive", :tab, :enter).perform
+      end
+      assert_selector "[data-admin-order='#{order.id}']"
+      focus_by_keyboard(find("main a[href='#{admin_order_path(order)}']").native)
+      page.driver.browser.action.send_keys(:enter).perform
+      assert_current_path admin_order_path(order)
+      assert_text "Synthetic keyboard product"
+      assert page.evaluate_script("document.documentElement.scrollWidth <= document.documentElement.clientWidth")
+    end
+  end
+
+  test "revoked administrator navigation is refreshed on Turbo back and direct access" do
+    admin = users(:one)
+    admin.webauthn_credentials.create!(credential_id: SecureRandom.hex, public_key: "test-key", name: "Synthetic key")
+    recovery_code = MfaRecoveryCode.generate_for!(user: admin).first
+    PlatformAdminPromotion.call(user: admin)
+    sign_in(admin, mfa: recovery_code)
+    paths = [ admin_dashboard_path, admin_communication_moderation_events_path, admin_communication_deliveries_path ]
+    paths.each do |path|
+      admin.update!(platform_admin: true)
+      visit root_path
+      visit admin_dashboard_path
+      paths.each { |link| assert_selector "nav a[href='#{link}']" }
+      admin.update!(platform_admin: false)
+      paths.each { |link| assert_selector "nav a[href='#{link}']" }
+      find("nav a[href='#{path}']").click
+      assert_text I18n.t("errors.forbidden.title")
+      assert_current_path path
+      paths.each { |link| assert_no_selector "nav a[href='#{link}']" }
+      page.go_back
+      if path == admin_dashboard_path
+        assert_current_path root_path
+      else
+        assert_text I18n.t("errors.forbidden.title")
+      end
+      paths.each { |link| assert_no_selector "nav a[href='#{link}']" }
+      page.refresh
+      paths.each { |link| assert_no_selector "nav a[href='#{link}']" }
+      visit path
+      assert_text I18n.t("errors.forbidden.title")
+      page.refresh
+      assert_text I18n.t("errors.forbidden.title")
+      paths.each { |link| assert_no_selector "nav a[href='#{link}']" }
+    end
+  end
+
   private
     def focus_by_keyboard(target)
       60.times do

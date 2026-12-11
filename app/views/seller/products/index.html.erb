@@ -31,6 +31,11 @@
       <article class="rounded-2xl border border-slate-200 p-4">
         <h2 class="font-serif text-xl"><%= product.name %></h2>
         <p class="mt-2 text-sm text-slate-700"><%= product.product_category&.name || product.category %></p>
+        <% incomplete_rules = ProductPricing.incomplete_fiscal_rule_ids(product: product) %>
+        <% if product.price_rules.none? { |rule| rule.superseded_at.nil? } || incomplete_rules.any? %>
+          <p class="mt-2 text-amber-900"><%= t("fiscal_confirmation.incomplete_product") %></p>
+          <% if incomplete_rules.any? %><p><%= t("fiscal_confirmation.incomplete_rules", ids: incomplete_rules.join(", ")) %></p><% end %>
+        <% end %>
         <%= link_to t("products.edit"), edit_seller_product_path(product), class: "mt-3 inline-flex font-semibold text-emerald-900 underline" %>
         <% if Current.shop_access.allows?(:stock) %>
           <%= link_to seller_product_inventory_path(product), class: "mt-3 ml-4 inline-flex font-semibold text-emerald-900 underline" do %>

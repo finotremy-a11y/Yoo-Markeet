@@ -17,10 +17,11 @@
   <% end %>
   <% if @versions_pagy.pages > 1 %><nav aria-label="<%= t("pagination.label") %>"><%== @versions_pagy.series_nav %></nav><% end %>
   <h2 class="font-serif text-2xl"><%= t("invoicing.sources") %></h2>
+  <% if @masked_sources %><p role="status"><%= t("invoicing.masked_sources") %></p><% end %>
   <% @notes.each do |note| %>
     <p>
       <%= t("invoicing.note_reference", id: note.id) %> · <%= Money.new(note.snapshot.fetch("total_cents"), "EUR").format %>
-      <% if @readable_note_ids.include?(note.id) %><%= link_to t("invoicing.inspect_note"), delivery_note_path(note), class: "inline-flex min-h-11 items-center underline" %><% end %>
+      <%= link_to t("invoicing.inspect_note"), delivery_note_path(note), class: "inline-flex min-h-11 items-center underline" %>
     </p>
   <% end %>
   <% if @notes_pagy.pages > 1 %><nav aria-label="<%= t("pagination.label") %>"><%== @notes_pagy.series_nav %></nav><% end %>

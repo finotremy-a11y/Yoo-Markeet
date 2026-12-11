@@ -91,6 +91,93 @@ class InvoiceDraftsControllerTest < ActionDispatch::IntegrationTest
     assert_response :success
   end
 
+  test "invoice-only staff and buyers can read drafts without inaccessible sources or totals" do
+    draft, version = create_draft
+    original = version.snapshot.deep_dup
+    staff, = create_invoice_staff(%w[professional_customers invoice_drafts])
+    ActsAsTenant.with_tenant(@shop) { @access.update!(can_view_invoice_drafts: true, can_view_deliveries: false) }
+
+    [ staff, @buyer ].each do |user|
+      sign_in_as(user)
+      [ invoice_draft_path(draft), invoice_draft_version_path(draft, version) ].each do |path|
+        get path
+        assert_response :success
+        assert_not_includes response.body, I18n.t("invoicing.note_reference", id: @note.id)
+        assert_not_includes response.body, "Pommes"
+        assert_not_includes response.body, Money.new(352, "EUR").format
+        assert_includes response.body, I18n.t("invoicing.masked_sources")
+      end
+      get invoice_draft_version_path(draft, version, format: :pdf)
+      assert_response :success
+      text = PDF::Reader.new(StringIO.new(response.body)).pages.map(&:text).join
+      assert_not_includes text, I18n.t("invoicing.note_reference", id: @note.id)
+      assert_not_includes text, "Pommes"
+      assert_not_includes text, Money.new(352, "EUR").format
+      assert_includes text, I18n.t("invoicing.masked_sources")
+      assert_equal original, ActsAsTenant.with_tenant(@shop) { version.reload.snapshot }
+    end
+  end
+
+  test "invoice-only staff cannot select or submit an inaccessible source" do
+    staff, = create_invoice_staff(%w[professional_customers invoice_drafts])
+    sign_in_as(staff)
+    get new_seller_professional_customer_invoice_draft_path(@customer), params: { month: @month }
+    assert_response :success
+    assert_select "input[name='invoice_draft[delivery_note_ids][]'][value=?]", @note.id.to_s, count: 0
+    assert_select "a[href=?]", delivery_note_path(@note), count: 0
+    assert_not_includes response.body, I18n.t("invoicing.note_reference", id: @note.id)
+
+    [ { all_available: "1" }, { delivery_note_ids: [ @note.id.to_s ] } ].each_with_index do |selection, index|
+      post seller_professional_customer_invoice_drafts_path(@customer),
+        params: { invoice_draft: { month: @month, preparation_key: "denied-#{index}" }.merge(selection) }
+      assert_redirected_to new_seller_professional_customer_invoice_draft_path(@customer)
+      assert_equal I18n.t("invoicing.invalid_selection"), flash[:alert]
+      assert_equal 0, ActsAsTenant.with_tenant(@shop) { InvoiceDraft.count }
+    end
+  end
+
+  test "mixed staff buyer access hides the other source and all global totals" do
+    draft = version = other_note = nil
+    ActsAsTenant.with_tenant(@shop) do
+      @access.update!(can_view_deliveries: true)
+      membership = ShopStaffMembership.create!(user: @buyer, accepted_at: Time.current)
+      %w[professional_customers invoice_drafts].each do |permission|
+        membership.permissions.create!(permission: permission, granted_by: @seller, granted_at: Time.current)
+      end
+      other = User.create!(email_address: "mixed-invoice@example.test", password: "password", email_verified_at: Time.current)
+      @customer.professional_customer_accesses.create!(shop: @shop, user: other, can_order: true)
+      @product.update!(name: "Poires secretes")
+      Current.session = other.sessions.create!
+      cart = Cart.create!(user: other, professional_customer: @customer)
+      cart.cart_items.create!(product: @product, quantity: 1)
+      preview = OrderSubmission.prepare!(actor: other, cart_id: cart.id, slot_id: @slot.id)
+      order = OrderSubmission.call(actor: other, accepted_token: preview.fetch(:token))
+      deliver_professional_order(order)
+      other_note = order.reload.delivery_note
+      Current.session = @seller_session
+      draft = InvoiceDraftWorkflow.prepare!(actor: @seller, customer_id: @customer.id, month: @month,
+        note_ids: [], key: "mixed-visible", all_available: true)
+      version = InvoiceDraftWorkflow.generate!(actor: @seller, draft_id: draft.id, key: "mixed-visible")
+    end
+    original = version.snapshot.deep_dup
+    sign_in_as(@buyer)
+    get invoice_draft_version_path(draft, version)
+    assert_response :success
+    assert_includes response.body, I18n.t("invoicing.note_reference", id: @note.id)
+    assert_not_includes response.body, I18n.t("invoicing.note_reference", id: other_note.id)
+    assert_not_includes response.body, "Poires secretes"
+    assert_select "p.font-semibold", text: /#{Regexp.escape(I18n.t("orders.total"))}/, count: 0
+    assert_includes response.body, I18n.t("invoicing.masked_sources")
+    get invoice_draft_version_path(draft, version, format: :pdf)
+    assert_response :success
+    text = PDF::Reader.new(StringIO.new(response.body)).pages.map(&:text).join
+    assert_includes text, I18n.t("invoicing.note_reference", id: @note.id)
+    assert_not_includes text, I18n.t("invoicing.note_reference", id: other_note.id)
+    assert_not_includes text, "Poires secretes"
+    assert_includes text, I18n.t("invoicing.masked_sources")
+    assert_equal original, ActsAsTenant.with_tenant(@shop) { version.reload.snapshot }
+  end
+
   test "mixed-account preparations never expose another account's orders even to a billing contact" do
     other = User.create!(email_address: "other-invoice@example.com", password: "password", email_verified_at: Time.current)
     draft = version = nil
@@ -166,8 +253,8 @@ class InvoiceDraftsControllerTest < ActionDispatch::IntegrationTest
     assert_response :not_found
   end
 
-  test "staff with both permissions can prepare generate download and abandon audited drafts" do
-    staff, = create_invoice_staff(%w[professional_customers invoice_drafts])
+  test "staff with invoice and delivery permissions can prepare generate download and abandon audited drafts" do
+    staff, = create_invoice_staff(%w[professional_customers invoice_drafts deliveries])
     sign_in_as(staff)
     get seller_professional_customer_path(@customer)
     assert_response :success
@@ -267,11 +354,15 @@ class InvoiceDraftsControllerTest < ActionDispatch::IntegrationTest
     Current.session = @seller_session
     ShopStaffWorkflow.new(actor: @seller, shop: @shop).update_permissions!(membership.id, %w[professional_customers])
     Current.reset
+    before = ActsAsTenant.with_tenant(@shop) { [ draft.reload.attributes, draft.invoice_draft_events.count ] }
     get invoice_draft_version_path(draft, version, format: :pdf)
     assert_response :not_found
     post seller_invoice_draft_versions_path(draft), params: { generation_key: "revoked" }
     assert_response :not_found
+    post seller_invoice_draft_abandonment_path(draft)
+    assert_response :not_found
     assert_equal 1, ActsAsTenant.with_tenant(@shop) { draft.invoice_draft_versions.count }
+    assert_equal before, ActsAsTenant.with_tenant(@shop) { [ draft.reload.attributes, draft.invoice_draft_events.count ] }
     get seller_professional_customer_path(@customer)
     assert_response :success
   end

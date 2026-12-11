@@ -11,6 +11,21 @@ export_diagnostic_test:
   service: Disk
   root: <%= ENV.fetch("EXPORT_DIAGNOSTIC_TEST_ROOT") { Rails.root.join("tmp/export-diagnostic-test") } %>
 
+<% if Rails.env.test? %>
+synthetic_object_test:
+  service: S3
+  access_key_id: synthetic-access-key
+  secret_access_key: synthetic-secret-key
+  region: us-east-1
+  bucket: yoomarkeet-synthetic
+  endpoint: http://127.0.0.1:19090
+  force_path_style: true
+  public: false
+  http_open_timeout: 2
+  http_read_timeout: 2
+  retry_limit: 0
+<% end %>
+
 # Use bin/rails credentials:edit to set the AWS secrets (as aws:access_key_id|secret_access_key)
 # amazon:
 #   service: S3

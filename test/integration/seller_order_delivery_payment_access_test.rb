@@ -189,6 +189,62 @@ class SellerOrderDeliveryPaymentAccessTest < ActionDispatch::IntegrationTest
     assert_empty ActsAsTenant.with_tenant(@shop) { @order.order_events.where.not(action: "submit") }
   end
 
+  test "manual payment cannot target another shop or be corrected after payment permission is withdrawn" do
+    membership = add_staff(@staff, %w[orders payments])
+    sign_in_as(@staff)
+    get seller_order_path(@order)
+    assert_response :success
+
+    assert_no_changes -> { order_payment_snapshot(@other_shop, @other_order) } do
+      assert_no_enqueued_jobs do
+        post seller_order_events_path(@other_order), params: { order_event: { action: "mark_paid", idempotency_key: "other-shop-payment" } }
+        assert_response :not_found
+      end
+    end
+
+    post seller_order_events_path(@order), params: { order_event: { action: "mark_paid", idempotency_key: "payment-before-withdrawal" } }
+    assert_redirected_to seller_order_path(@order)
+    assert_equal "paid", @order.reload.payment_status
+    assert_equal 1, ActsAsTenant.with_tenant(@shop) { OrderPaymentRecord.where(order: @order).count }
+
+    with_session(@owner) do
+      ShopStaffWorkflow.new(actor: @owner, shop: @shop).update_permissions!(membership.id, %w[orders])
+    end
+    assert_no_changes -> { order_payment_snapshot(@shop, @order) } do
+      assert_no_business_writes do
+        post seller_order_events_path(@order), params: { order_event: {
+          action: "correct_payment", idempotency_key: "correction-after-withdrawal", reason: "Erreur de saisie"
+        } }
+        assert_response :not_found
+      end
+    end
+  end
+
+  test "withdrawing orders permission rejects acceptance while payments permission remains" do
+    membership = add_staff(@staff, %w[orders payments])
+    sign_in_as(@staff)
+    get seller_order_path(@order)
+    assert_response :success
+
+    with_session(@owner) do
+      ShopStaffWorkflow.new(actor: @owner, shop: @shop).update_permissions!(membership.id, %w[payments])
+    end
+    assert_no_changes -> { order_payment_snapshot(@shop, @order) } do
+      assert_no_business_writes do
+        post seller_order_events_path(@order), params: { order_event: {
+          action: "accept", idempotency_key: "accept-after-withdrawal",
+          fulfillment_at: @order.summary.fetch("slot").fetch("starts_at")
+        } }
+        assert_response :not_found
+      end
+    end
+    get seller_order_path(@order)
+    assert_response :not_found
+    post seller_order_events_path(@order), params: { order_event: { action: "mark_paid", idempotency_key: "payment-still-allowed" } }
+    assert_redirected_to seller_order_path(@order)
+    assert_equal "paid", @order.reload.payment_status
+  end
+
   test "seller owner keeps all order, delivery and payment actions" do
     sign_in_as(@owner)
     get seller_order_path(@order)
@@ -304,9 +360,24 @@ class SellerOrderDeliveryPaymentAccessTest < ActionDispatch::IntegrationTest
   end
 
   private
+    def order_payment_snapshot(shop, order)
+      ActsAsTenant.with_tenant(shop) do
+        [ order.reload.attributes, order.order_events.order(:id).map(&:attributes),
+          OrderPaymentRecord.where(order:).order(:id).map(&:attributes) ]
+      end
+    end
+
     def assert_order_action_denied(user, order, values)
       sign_in_as(user)
       original_order = order.reload.attributes
+      assert_no_business_writes(values[:action]) do
+        post seller_order_events_path(order), params: { order_event: values }
+        assert_response :not_found, values[:action]
+      end
+      assert_equal original_order, order.reload.attributes
+    end
+
+    def assert_no_business_writes(message = nil)
       writes = []
       callback = lambda do |*, payload|
         sql = payload[:sql]
@@ -314,13 +385,9 @@ class SellerOrderDeliveryPaymentAccessTest < ActionDispatch::IntegrationTest
           !sql.match?(/\A\s*(INSERT INTO|UPDATE|DELETE FROM)\s+"sessions"/i)
       end
       assert_no_enqueued_jobs do
-        ActiveSupport::Notifications.subscribed(callback, "sql.active_record") do
-          post seller_order_events_path(order), params: { order_event: values }
-          assert_response :not_found, values[:action]
-        end
+        ActiveSupport::Notifications.subscribed(callback, "sql.active_record") { yield }
       end
-      assert_empty writes, values[:action]
-      assert_equal original_order, order.reload.attributes
+      assert_empty writes, message
     end
 
     def create_shop(user, name)

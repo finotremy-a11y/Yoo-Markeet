@@ -55,6 +55,23 @@
         <%= form.text_field field, inputmode: "decimal", required: true, class: "mt-2 block w-full rounded-2xl border border-slate-300 px-4 py-3" %>
       </div>
     <% end %>
+    <fieldset class="space-y-4 rounded-2xl border border-slate-200 p-4">
+      <legend class="px-2 font-semibold"><%= t("products.tax_title") %></legend>
+      <div>
+        <%= form.label :tax_rate_percent, t("products.tax_rate_percent"), class: "block font-medium" %>
+        <%= form.text_field :tax_rate_percent, inputmode: "decimal", placeholder: t("products.tax_rate_unknown"), class: "mt-2 block w-full rounded-2xl border border-slate-300 px-4 py-3" %>
+      </div>
+      <div>
+        <%= form.label :tax_treatment, t("products.tax_treatment"), class: "block font-medium" %>
+        <%= form.select :tax_treatment, options_for_select([[t("products.taxable"), "taxable"], [t("products.exempt"), "exempt"]], product.tax_treatment), { include_blank: t("products.tax_treatment_unknown") }, class: "mt-2 block w-full rounded-2xl border border-slate-300 px-4 py-3" %>
+      </div>
+      <div>
+        <%= form.label :tax_legal_reference, t("products.tax_legal_reference"), class: "block font-medium" %>
+        <%= form.text_area :tax_legal_reference, rows: 2, maxlength: 2000, class: "mt-2 block w-full rounded-2xl border border-slate-300 px-4 py-3" %>
+      </div>
+      <p class="text-sm text-slate-600"><%= t("products.tax_notice") %></p>
+      <p class="text-sm text-slate-600"><%= t("products.tax_rate_change_notice") %></p>
+    </fieldset>
     <div class="flex items-center gap-3">
       <%= form.check_box :available, class: "size-5 accent-emerald-800" %>
       <%= form.label :available, t("products.available"), class: "font-medium" %>
@@ -67,6 +84,22 @@
             <%= label_tag "pricing_#{key}", t("products.prices.#{key}"), class: "block font-medium" %>
             <%= text_field_tag "pricing[#{key}]", @pricing_values[key], id: "pricing_#{key}", inputmode: "decimal", placeholder: "0,00", class: "mt-2 block w-full rounded-2xl border border-slate-300 px-4 py-3" %>
           </div>
+          <div>
+            <%= label_tag "pricing_#{key}_basis", t("products.price_basis"), class: "block font-medium" %>
+            <%= select_tag "pricing[#{key}_basis]", options_for_select([[t("products.price_basis_unknown"), ""], [t("products.price_basis_ht"), "ht"], [t("products.price_basis_ttc"), "ttc"]], @pricing_values["#{key}_basis"]), id: "pricing_#{key}_basis", class: "mt-2 block w-full rounded-2xl border border-slate-300 px-4 py-3" %>
+          </div>
+          <div>
+            <%= label_tag "pricing_#{key}_gross_ht", t("products.gross_unit_ht"), class: "block font-medium" %>
+            <%= text_field_tag "pricing[#{key}_gross_ht]", @pricing_values["#{key}_gross_ht"], id: "pricing_#{key}_gross_ht", inputmode: "decimal", placeholder: "0,00", class: "mt-2 block w-full rounded-2xl border border-slate-300 px-4 py-3" %>
+          </div>
+          <div>
+            <%= label_tag "pricing_#{key}_discount_ht", t("products.discount_unit_ht"), class: "block font-medium" %>
+            <%= text_field_tag "pricing[#{key}_discount_ht]", @pricing_values["#{key}_discount_ht"], id: "pricing_#{key}_discount_ht", inputmode: "decimal", placeholder: "0,00", class: "mt-2 block w-full rounded-2xl border border-slate-300 px-4 py-3" %>
+          </div>
+          <div>
+            <%= label_tag "pricing_#{key}_discount_percent", t("products.discount_percent"), class: "block font-medium" %>
+            <%= text_field_tag "pricing[#{key}_discount_percent]", @pricing_values["#{key}_discount_percent"], id: "pricing_#{key}_discount_percent", inputmode: "decimal", placeholder: "0", class: "mt-2 block w-full rounded-2xl border border-slate-300 px-4 py-3" %>
+          </div>
           <% if key.in?(%w[quantity individual_quantity professional_quantity group_quantity]) %>
             <div>
               <%= label_tag "pricing_#{key}_minimum_quantity", t("products.quantity_threshold"), class: "block font-medium" %>
@@ -76,6 +109,7 @@
         </div>
       <% end %>
       <p class="text-sm text-slate-600"><%= t("products.pricing_priority") %></p>
+      <p class="text-sm text-slate-600"><%= t("products.discount_notice") %></p>
     </fieldset>
     <%= form.submit t("products.save"), class: "min-h-11 rounded-full bg-emerald-900 px-5 py-2 font-semibold text-white" %>
   <% end %>

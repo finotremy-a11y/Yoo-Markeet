@@ -1,0 +1,12 @@
+<% content_for :protect_page_restore, "true" %>
+<section class="mx-auto w-full max-w-4xl space-y-6">
+  <h1 class="break-all font-serif text-3xl font-semibold text-emerald-950"><%= @point.name %></h1>
+  <p><%= t("admin_fulfillment_points.read_only") %></p>
+  <p class="break-all"><%= @shop.name %></p>
+  <p><%= t("fulfillment.modes.#{@point.mode}") %> · <%= t(@point.active? ? "fulfillment.active" : "fulfillment.inactive") %> · <%= l(@point.created_at, format: :short) %></p>
+  <dl class="space-y-2">
+    <div><dt><%= t("fulfillment.location") %></dt><dd class="whitespace-pre-wrap break-all"><%= @point.location %></dd></div>
+    <div><dt><%= t("admin_fulfillment_points.fee") %></dt><dd><%= Money.new(@point.fee_cents, "EUR").format %></dd></div>
+  </dl>
+  <%= link_to t("admin_fulfillment_points.back_to_list"), admin_fulfillment_points_path, class: "inline-flex min-h-11 items-center underline" %>
+</section>

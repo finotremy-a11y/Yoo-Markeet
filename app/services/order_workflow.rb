@@ -1,6 +1,7 @@
 class OrderWorkflow
   class InvalidTransition < StandardError; end
   class InvalidOperation < StandardError; end
+  class FiscalConfirmationRefreshRequired < InvalidOperation; end
   class InconsistentReservation < StandardError; end
   class ConsentRequired < InvalidTransition; end
 
@@ -11,19 +12,22 @@ class OrderWorkflow
 
   def self.call(order_id:, actor:, action:, idempotency_key:, reason_code: nil, reason: nil, cancellation_request_id: nil,
       final_fulfillment_at: nil, final_fulfillment: nil, order_item_id: nil, new_unit_price_cents: nil, price_proposal_id: nil,
-      target_slot_id: nil, fulfillment_proposal_id: nil)
+      new_price_fiscal_attributes: nil, target_slot_id: nil, fulfillment_proposal_id: nil, fiscal_confirmation_digest: nil)
     new(order_id, actor, action, idempotency_key, reason_code, reason, cancellation_request_id,
       final_fulfillment_at, final_fulfillment, order_item_id, new_unit_price_cents, price_proposal_id,
-      target_slot_id, fulfillment_proposal_id).call
+      new_price_fiscal_attributes, target_slot_id, fulfillment_proposal_id, fiscal_confirmation_digest).call
   end
 
   def initialize(order_id, actor, action, key, reason_code, reason, request_id, fulfillment_at, fulfillment,
-      item_id, new_price, proposal_id, target_slot_id, fulfillment_proposal_id)
+      item_id, new_price, proposal_id, new_price_fiscal_attributes, target_slot_id, fulfillment_proposal_id,
+      fiscal_confirmation_digest)
     @order_id, @actor, @action, @key = order_id, actor, action, key
     @reason_code, @reason, @request_id = reason_code, reason, request_id
     @fulfillment_at, @fulfillment = fulfillment_at, fulfillment
     @item_id, @new_price, @proposal_id = item_id, new_price, proposal_id
+    @new_price_fiscal_attributes = new_price_fiscal_attributes
     @target_slot_id, @fulfillment_proposal_id = target_slot_id, fulfillment_proposal_id
+    @fiscal_confirmation_digest = fiscal_confirmation_digest
   end
 
   def call
@@ -32,7 +36,8 @@ class OrderWorkflow
       authorize!
       existing = @order.order_events.find_by(idempotency_key: @key)
       if existing
-        unless existing.actor_id == @actor.id && existing.actor_role == @role && existing.operation == operation
+        unless existing.actor_id == @actor.id && existing.actor_role == @role &&
+            existing.operation.except("fiscal_confirmation") == operation
           raise InvalidOperation, "Idempotency key reused for a different operation"
         end
         next existing
@@ -45,7 +50,8 @@ class OrderWorkflow
         action: @action, from_status: previous_status, to_status: @order.status,
         order_cancellation_request: request, order_price_proposal: @price_proposal,
         order_fulfillment_proposal: @fulfillment_proposal, reason_code: @reason_code, reason: @reason,
-        idempotency_key: @key, operation: operation
+        idempotency_key: @key, operation: operation.merge(@accepted_fiscal_confirmation ?
+          { "fiscal_confirmation" => @accepted_fiscal_confirmation } : {})
       )
       OrderPaymentRecord.capture!(event)
       DeliveryNote.capture!(event)
@@ -86,7 +92,7 @@ class OrderWorkflow
         end
         begin
           @fulfillment_at = Time.iso8601(@fulfillment_at).utc.iso8601(6)
-        rescue ArgumentError
+        rescue ArgumentError, FiscalTtcConversion::Unreconstructible
           raise InvalidOperation
         end
         @fulfillment = @fulfillment&.deep_dup
@@ -96,9 +102,13 @@ class OrderWorkflow
       if @action == "propose_price_change"
         raise InvalidOperation unless @item_id.is_a?(Integer) && @item_id.positive? &&
           @new_price.is_a?(Integer) && @new_price.between?(0, ProductPricing::MAX_PRICE_CENTS) && @proposal_id.nil?
+        unless @new_price_fiscal_attributes.nil? || @new_price_fiscal_attributes.is_a?(Hash)
+          raise InvalidOperation
+        end
       elsif %w[accept_price_change deny_price_change].include?(@action)
-        raise InvalidOperation unless @proposal_id.is_a?(Integer) && @proposal_id.positive? && @item_id.nil? && @new_price.nil?
-      elsif @item_id || @new_price || @proposal_id
+        raise InvalidOperation unless @proposal_id.is_a?(Integer) && @proposal_id.positive? && @item_id.nil? &&
+          @new_price.nil? && @new_price_fiscal_attributes.nil?
+      elsif @item_id || @new_price || @proposal_id || @new_price_fiscal_attributes
         raise InvalidOperation
       end
       if @action == "propose_fulfillment_change"
@@ -121,8 +131,12 @@ class OrderWorkflow
       elsif @action == "propose_price_change"
         result["order_item_id"] = @item_id
         result["new_unit_price_cents"] = @new_price
+        result["new_price_fiscal_attributes"] = @new_price_fiscal_attributes&.each_with_object({}) do |(key, value), attributes|
+          attributes[key.to_s] = value.is_a?(BigDecimal) ? value.to_s("F") : value
+        end
       elsif %w[accept_price_change deny_price_change].include?(@action)
         result["price_proposal_id"] = @proposal_id
+        result["fiscal_confirmation_digest"] = @fiscal_confirmation_digest if @fiscal_confirmation_digest
       elsif @action == "propose_fulfillment_change"
         result["target_slot_id"] = @target_slot_id
         result["final_fulfillment_at"] = @fulfillment_at
@@ -263,11 +277,44 @@ class OrderWorkflow
       item = @order.order_items.lock.find_by(id: @item_id)
       raise InvalidOperation unless item && item.unit_price_cents != @new_price
 
+      new_price_rule = nil
+      new_line_total = ProductPricing.line_total_cents(price_cents: @new_price, quantity: item.quantity)
+      fiscal_snapshot = item.price_rule["fiscal"]
+      if item.price_basis.present? || fiscal_snapshot.present?
+        raise InvalidOperation unless fiscal_snapshot.is_a?(Hash) && item.price_basis.in?(%w[ht ttc]) &&
+          @new_price_fiscal_attributes.is_a?(Hash)
+
+        begin
+          fiscal = ProductPricing.fiscal_snapshot(price_cents: @new_price, price_basis: item.price_basis,
+            gross_unit_ht_cents: @new_price_fiscal_attributes[:gross_unit_ht_cents],
+            discount_unit_ht_cents: @new_price_fiscal_attributes[:discount_unit_ht_cents],
+            discount_percent: @new_price_fiscal_attributes[:discount_percent],
+            tax_rate_percent: item.tax_rate_percent, tax_treatment: item.tax_treatment,
+            tax_legal_reference: item.tax_legal_reference)
+          ProductPricing.fiscal_line_net_ht_cents(unit_price_cents: @new_price,
+            line_total_cents: new_line_total, quantity: item.quantity, fiscal_snapshot: fiscal,
+            tax_rate_percent: item.tax_rate_percent, tax_treatment: item.tax_treatment,
+            tax_legal_reference: item.tax_legal_reference)
+        rescue ArgumentError
+          raise InvalidOperation
+        end
+        new_price_rule = item.price_rule.deep_dup
+        new_price_rule["price_cents"] = @new_price
+        new_price_rule["fiscal"] = fiscal
+      elsif @new_price_fiscal_attributes
+        raise InvalidOperation
+      end
+
+      confirmation = validate_revised_fiscal_summary!(item, @new_price, new_line_total, new_price_rule || item.price_rule)
+      if confirmation
+        new_price_rule = (new_price_rule || item.price_rule).deep_dup
+        new_price_rule["fiscal_confirmation"] = confirmation
+      end
       @price_proposal = @order.order_price_proposals.create!(
         shop: @shop, order_item: item, old_unit_price_cents: item.unit_price_cents,
         new_unit_price_cents: @new_price, old_line_total_cents: item.line_total_cents,
-        new_line_total_cents: ProductPricing.line_total_cents(price_cents: @new_price, quantity: item.quantity),
-        old_price_rule: item.price_rule
+        new_line_total_cents: new_line_total,
+        old_price_rule: item.price_rule, new_price_rule:
       )
       nil
     end
@@ -296,13 +343,35 @@ class OrderWorkflow
             data["quantity"] == item.quantity.to_s("F") && data["price_rule"] == item.price_rule
           raise InvalidTransition
         end
-        rule = { "price_proposal_id" => proposal.id, "price_cents" => proposal.new_unit_price_cents }
+        rule = proposal.new_price_rule&.deep_dup ||
+          { "price_proposal_id" => proposal.id, "price_cents" => proposal.new_unit_price_cents }
+        rule["price_proposal_id"] = proposal.id
         data["unit_price_cents"] = proposal.new_unit_price_cents
         data["line_total_cents"] = proposal.new_line_total_cents
         data["price_rule"] = rule
         subtotal = summary.fetch("items").sum { |entry| entry.fetch("line_total_cents") }
         summary["subtotal_cents"] = subtotal
         summary["total_cents"] = subtotal + @order.fee_cents
+        begin
+          FiscalAccountingReport.validate_commercial_summary!(summary:)
+          if fiscal_confirmation_required?
+            confirmation = FiscalAccountingReport.confirmation(summary:)
+            stored = proposal.new_price_rule&.fetch("fiscal_confirmation", nil)
+            unless stored == confirmation
+              raise InvalidOperation, "Fiscal confirmation changed; a new proposal is required"
+            end
+            expected_digest = FiscalConfirmationDigest.call(confirmation: stored, proposal_id: proposal.id, order_id: @order.id)
+            unless @fiscal_confirmation_digest.is_a?(String) &&
+                @fiscal_confirmation_digest.bytesize == expected_digest.bytesize &&
+                ActiveSupport::SecurityUtils.secure_compare(@fiscal_confirmation_digest, expected_digest)
+              raise FiscalConfirmationRefreshRequired, "A new fiscal confirmation is required"
+            end
+            summary["fiscal_confirmation"] = confirmation
+            @accepted_fiscal_confirmation = confirmation
+          end
+        rescue FiscalAccountingReport::Invalid => error
+          raise InvalidOperation, error.message
+        end
         item.send(:apply_price_revision!, proposal.new_unit_price_cents, proposal.new_line_total_cents, rule)
         @order.send(:apply_price_revision!, summary, subtotal)
         proposal.send(:resolve!, "accepted")
@@ -310,6 +379,26 @@ class OrderWorkflow
         proposal.send(:resolve!, "denied")
       end
       nil
+    end
+
+    def validate_revised_fiscal_summary!(item, price, line_total, price_rule)
+      summary = @order.summary.deep_dup
+      data = summary.fetch("items").find { |entry| entry["product_id"] == item.product_id }
+      raise InvalidOperation unless data
+
+      data["unit_price_cents"] = price
+      data["line_total_cents"] = line_total
+      data["price_rule"] = price_rule
+      summary["subtotal_cents"] = summary.fetch("items").sum { |entry| entry.fetch("line_total_cents") }
+      summary["total_cents"] = summary["subtotal_cents"] + summary.fetch("fee_cents")
+      FiscalAccountingReport.validate_commercial_summary!(summary:)
+      FiscalAccountingReport.confirmation(summary:) if fiscal_confirmation_required?
+    rescue FiscalAccountingReport::Invalid => error
+      raise InvalidOperation, error.message
+    end
+
+    def fiscal_confirmation_required?
+      Rails.configuration.x.fiscal_confirmation_enabled || @order.summary.key?("fiscal_confirmation")
     end
 
     def pending_request

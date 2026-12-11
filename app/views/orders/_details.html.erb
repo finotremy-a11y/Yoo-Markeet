@@ -26,6 +26,7 @@
     <article class="mt-3 rounded-2xl border border-slate-200 p-4">
       <h3 class="font-semibold"><%= item.product_name %></h3>
       <p><%= ExactQuantity.format(item.quantity) %> <%= UnitOfMeasure.label(item.unit_code) %> · <%= Money.new(item.unit_price_cents, "EUR").format %></p>
+      <%= render "shared/fiscal_price_details", fiscal: item.price_rule["fiscal"] %>
       <p><%= t("orders.line_total", amount: Money.new(item.line_total_cents, "EUR").format) %></p>
       <p class="text-sm text-slate-600"><%= t("orders.quantity_rules", minimum: ExactQuantity.format(item.minimum_quantity), step: ExactQuantity.format(item.quantity_step)) %></p>
     </article>
@@ -36,6 +37,9 @@
     <div><dt class="inline font-semibold"><%= t("orders.fee") %> :</dt> <dd class="inline"><%= Money.new(order.fee_cents, "EUR").format %></dd></div>
     <div><dt class="inline font-semibold"><%= t("orders.total") %> :</dt> <dd class="inline"><%= Money.new(order.total_cents, "EUR").format %></dd></div>
   </dl>
+  <% if order.summary["fiscal_confirmation"] %>
+    <%= render "shared/fiscal_confirmation", confirmation: order.summary.fetch("fiscal_confirmation") %>
+  <% end %>
   <p class="mt-2 text-sm"><%= t("orders.offline_payment") %></p>
   <% if order.delivered? %><p class="mt-2 text-sm"><%= t("orders.return_notice") %></p><% end %>
   <h2 class="mt-6 font-serif text-2xl"><%= t("orders.history") %></h2>
@@ -49,6 +53,7 @@
           new: Money.new(proposal.new_unit_price_cents, "EUR").format,
           old_total: Money.new(proposal.old_line_total_cents, "EUR").format,
           new_total: Money.new(proposal.new_line_total_cents, "EUR").format) %></p>
+        <%= render "shared/fiscal_price_details", fiscal: proposal.new_price_rule&.dig("fiscal") %>
       <% end %>
       <% if event.reason_code.present? %><p><%= t("order_notifications.refusal_reasons.#{event.reason_code}") %></p><% end %>
       <% if event.order_fulfillment_proposal %>

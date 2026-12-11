@@ -20,6 +20,7 @@
     <article class="break-words rounded-2xl border p-4">
       <p><%= item.fetch("product_name") %> · <%= item.fetch("quantity") %> <%= UnitOfMeasure.label(item.fetch("unit_code")) %></p>
       <p><%= Money.new(item.fetch("unit_price_cents"), "EUR").format %> · <%= Money.new(item.fetch("line_total_cents"), "EUR").format %></p>
+      <%= render "shared/fiscal_price_details", fiscal: item.dig("price_rule", "fiscal") %>
     </article>
   <% end %>
   <% if @pagy.pages > 1 %><nav aria-label="<%= t("pagination.label") %>"><%== @pagy.series_nav %></nav><% end %>
