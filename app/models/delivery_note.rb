@@ -40,6 +40,16 @@ class DeliveryNote < ApplicationRecord
   before_update :prevent_changes
   before_destroy :prevent_changes
 
+  scope :purchased_by, ->(user) {
+    live = joins(:order).where(orders: { user_id: user.id })
+    if BillingFeature.enabled?
+      attributed = DeliveryNoteBuyerAttribution.where(user_id: user.id).select(:delivery_note_id)
+      live.or(joins(:order).where(orders: { user_id: nil }).where.not(orders: { anonymized_at: nil }).where(id: attributed))
+    else
+      live
+    end
+  }
+
   def self.capture!(event)
     order = event.order
     return unless event.action == "deliver" && order.professional_customer_id

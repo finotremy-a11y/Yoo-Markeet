@@ -4,7 +4,7 @@ class ShopSelection
   class Busy < StandardError; end
   class LockLost < StandardError; end
 
-  def self.bootstrap!(user:, session:)
+  def self.bootstrap!(user:, session:, track_activity: true)
     return unless user&.active? && session&.user_id == user.id
     return if session.shop_context_version.positive?
 
@@ -15,7 +15,7 @@ class ShopSelection
       User.transaction do
         user.lock!("FOR NO KEY UPDATE")
         current_session = Session.lock.find_by(id: session.id, user_id: user.id)
-        raise Pundit::NotAuthorizedError unless user.active? && current_session&.resume!
+        raise Pundit::NotAuthorizedError unless user.active? && current_session&.resume!(track_activity:)
 
         if current_session.shop_context_version.zero?
           shop_id = current_session.selected_shop_id || shops&.sole&.id

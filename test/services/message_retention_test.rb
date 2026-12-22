@@ -87,4 +87,39 @@ class MessageRetentionTest < ActiveSupport::TestCase
     assert_not Conversation.exists?(conversation.id)
     assert_equal [ 0, 0 ], MessageRetention.call(at: deadline)
   end
+
+  test "account closure does not restart message and attachment retention" do
+    Current.session = @outsider_session
+    conversation = ConversationWorkflow.create!(actor: @outsider, scope_kind: "direct", subject: "Retention", recipient: @member)
+    upload = ActionDispatch::Http::UploadedFile.new(tempfile: StringIO.new("%PDF-1.4\nretention"),
+      filename: "retention.pdf", type: "application/pdf")
+    message = MessageWorkflow.publish!(actor: @outsider, conversation:, body: "Retention",
+      idempotency_key: "closure-retention", uploads: [ upload ])
+    attachment = message.message_attachments.sole
+    blob = attachment.blob
+    attachment.update!(scan_status: "clean", scanned_at: Time.current)
+    MessageWorkflow.complete_scan!(message_id: message.id)
+    deadline = message.created_at + 24.months
+
+    travel 2.days do
+      assert_equal :closed, AccountClosure.call(user: @outsider, password: "password")
+    end
+    assert_equal deadline, MessageRetention.deadline_for(message.reload)
+    assert_equal [ 0, 0 ], MessageRetention.call(at: deadline - Rational(1, 1_000_000))
+    assert Message.exists?(message.id)
+    assert blob.service.exist?(blob.key)
+
+    hold = RetentionHold.create!(record_type: "Message", record_id: message.id, placed_by: @seller,
+      placed_at: Time.current, reason: "Synthetic dispute")
+    assert_equal [ 0, 1 ], MessageRetention.call(at: deadline)
+    assert blob.service.exist?(blob.key)
+    hold.update!(released_at: deadline)
+    perform_enqueued_jobs(only: PurgeMessageAttachmentBlobJob) do
+      assert_equal [ 1, 0 ], MessageRetention.call(at: deadline)
+    end
+    assert_not Message.exists?(message.id)
+    assert_not MessageAttachment.exists?(attachment.id)
+    assert_not ActiveStorage::Blob.exists?(blob.id)
+    assert_not blob.service.exist?(blob.key)
+  end
 end

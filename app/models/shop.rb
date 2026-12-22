@@ -47,6 +47,7 @@ class Shop < ApplicationRecord
   validates :postal_code, length: { maximum: 20 }
   validate :application_belongs_to_seller, on: :create
   before_validation :assign_municipality, if: -> { will_save_change_to_city? || will_save_change_to_postal_code? }
+  after_update_commit :project_billing_incidents_to_new_owner, if: :saved_change_to_user_id?
 
   def update_municipality!
     assign_municipality
@@ -84,6 +85,12 @@ class Shop < ApplicationRecord
   end
 
   private
+    def project_billing_incidents_to_new_owner
+      return unless BillingFeature.enabled? && ENV["BILLING_ISOLATED_TEST"] == "1"
+
+      BillingIncidentOwnerProjectionJob.perform_later(id)
+    end
+
     def assign_municipality
       candidates = city.present? && postal_code.present? ? Municipality.matching(city: city, postal_code: postal_code).limit(2).to_a : []
       self.municipality = candidates.one? ? candidates.first : nil

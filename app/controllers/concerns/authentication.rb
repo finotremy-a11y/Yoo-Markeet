@@ -32,7 +32,7 @@ module Authentication
       session = Session.includes(:user).find_by(id: cookies.signed[:session_id])
       return unless session
 
-      if session.resume!
+      if session.resume!(track_activity: track_session_activity?)
         session
       else
         cookies.delete(:session_id)
@@ -83,9 +83,10 @@ module Authentication
       return if controller_path == "sessions"
       return if controller_path == "moderation_reviews"
       return if controller_path == "personal_notifications"
+      return if controller_path == "conversation_read_receipts" && action_name == "create"
       return if request.get? && controller_path == "orders"
       if controller_path.in?(%w[conversations messages message_attachments])
-        return if controller_path == "conversations" && action_name.in?(%w[index show])
+        return if controller_path == "conversations" && action_name.in?(%w[index show refresh])
         return if controller_path == "messages" && action_name.in?(%w[create update])
         return if controller_path == "message_attachments" && request.get?
       end

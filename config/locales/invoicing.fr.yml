@@ -1,33 +1,418 @@
 fr:
+  billing_late_approval_required: "Échéance déjà dépassée — validation humaine et motif requis."
+  billing_prior_exercise_notice: "Remise d’un exercice antérieur : signaler ce cas au comptable."
+  billing_retry_simulations:
+    title: "Nouvelle demande de simulation — facture"
+    credit_title: "Nouvelle demande de simulation — avoir"
+    credit_reference: "Avoir n° %{credit} — facture d’origine n° %{invoice}"
+    notice: "Simulation uniquement : aucune mise en file, aucun appel au transport et aucun envoi. L’ancienne demande reste bloquée."
+    confirm_recipient: "Je confirme le destinataire synthétique affiché"
+    submit: "Créer la demande de simulation"
+    created: "Demande de simulation enregistrée. Aucun envoi ni mise en file."
+    invalid: "Simulation impossible : vérifiez les décisions, leur validité et les incidents."
+    start_review: "Ouvrir un nouveau réexamen d’admissibilité"
+    open: "Préparer une nouvelle demande de simulation"
+  billing_delivery_reconciliations:
+    title: "Rapprochement d’envoi — test"
+    open: "Examiner l’incident d’envoi"
+    notice: "Aucun nouvel envoi n’est autorisé. Une tâche déjà engagée peut rester incertaine."
+    evidence_help: "Une référence seule ne prouve rien. L’acceptation exige un événement prestataire synthétique compatible ; l’absence d’envoi exige un blocage local établi avant transport. Ne saisissez aucune preuve brute ni donnée sensible."
+    no_event: "Aucun événement sélectionné"
+    submit: "Enregistrer le rapprochement"
+    invalid: "Rapprochement impossible : vérifiez les éléments, les contradictions et l’état de l’incident."
+    accepted: "Acceptation prestataire constatée ; incident résolu. Aucun nouvel envoi n’est autorisé."
+    not_sent: "Blocage avant transport constaté ; incident résolu. Aucun nouvel envoi n’est autorisé."
+    indeterminate: "Résultat indéterminé enregistré ; incident ouvert et envoi bloqué."
+    fields:
+      outcome: "Conclusion"
+      event_id: "Événement prestataire synthétique"
+      evidence_reference: "Référence synthétique complémentaire, facultative"
+      attested: "J’atteste avoir examiné les éléments disponibles"
+    outcomes:
+      accepted: "Acceptation prestataire constatée"
+      not_sent: "Blocage local avant transport constaté"
+      indeterminate: "Résultat indéterminé"
+  billing_eligibility_decisions:
+    title: "Décision sur la déclaration — test"
+    open: "Examiner la dernière déclaration"
+    declaration: "Déclaration à examiner"
+    notice: "Cette décision ne prouve pas la conformité juridique et n’autorise aucun envoi."
+    evidence_help: "Pour approuver, indiquez une référence synthétique et la date de confirmation comptable. Ne saisissez aucun document ni donnée sensible."
+    submit: "Enregistrer la décision"
+    invalid: "Décision impossible : vérifiez les preuves, les dates et l’état de la demande."
+    approved: "Décision enregistrée et incident résolu. Aucun envoi n’est autorisé."
+    rejected: "Décision enregistrée. L’incident reste ouvert et aucun envoi n’est autorisé."
+    fields:
+      outcome: "Décision"
+      evidence_obtained_on: "Date d’obtention de la preuve déclarée"
+      accounting_evidence_reference: "Référence de confirmation comptable synthétique"
+      accounting_confirmed_on: "Date de confirmation comptable"
+      evidence_expires_on: "Date d’expiration de la preuve, si applicable"
+      attested: "J’atteste avoir vérifié les éléments nécessaires à ma décision"
+    outcomes:
+      approved: "Approuver la déclaration"
+      rejected: "Refuser la déclaration"
+  billing_eligibility_reviews:
+    title: "Déclaration de réexamen — test"
+    notice: "Cette déclaration est enregistrée sans valider les preuves, résoudre l’incident ou autoriser un envoi."
+    incident: "Incident n° %{id}"
+    recipient: "Destinataire synthétique : %{address}"
+    open: "Déclarer un réexamen"
+    select_shop: "Sélectionner cette boutique pour déclarer un réexamen"
+    choose: "Sélectionner"
+    evidence_help: "Saisissez uniquement une référence synthétique, sans document ni donnée sensible."
+    submit: "Enregistrer la déclaration"
+    submitting: "Enregistrement…"
+    back: "Retour aux notifications"
+    submitted: "Déclaration enregistrée, en attente de vérification. Aucun envoi n’est autorisé."
+    invalid: "Déclaration impossible : vérifiez les données et l’état de la demande."
+    fields:
+      issuer_category: "Catégorie déclarée de l’émetteur"
+      issuer_established: "Émetteur établi dans le périmètre du test"
+      recipient_kind: "Type de destinataire déclaré"
+      recipient_established: "Destinataire établi dans le périmètre du test"
+      recipient_taxable: "Destinataire déclaré assujetti"
+      operation: "Opération déclarée"
+      consent: "Accord du destinataire déclaré"
+      evidence: "Référence de preuve synthétique"
+      review_on: "Date du prochain réexamen"
+    choices:
+      micro: "Microentreprise"
+      sme: "Petite ou moyenne entreprise"
+      professional: "Professionnel"
+      domestic_goods: "Vente nationale de biens"
+      "true": "Oui"
+      "false": "Non"
+  billing_mailer:
+    synthetic_original:
+      subject: "TEST — document synthétique non valable"
+      body: "Document synthétique de test, non valable et réservé à la simulation."
+  billing_pdf:
+    specimen: SPÉCIMEN — TEST — NON VALABLE
+    synthetic_original: ORIGINAL SYNTHÉTIQUE — TEST — NON VALABLE
+    definitive_test_candidate: ÉPREUVE DE RENDU — TEST — NON VALABLE
+    incomplete: "Données à vérifier : adresse émetteur, adresse de facturation et mentions légales."
+    no_transmission: Représentation de test ; ne remplace pas la transmission électronique réglementaire.
+    issuer_reference: Référence émetteur
+    customer: Client
+    siren: SIREN
+    siret: SIRET
+    vat_number: Numéro de TVA
+    legal_form: Forme juridique
+    registration: Immatriculation
+    capital: Capital
+    capital_natures:
+      fixed: capital fixe
+      variable: capital variable
+    billing_address: Adresse de facturation
+    delivery_address: Adresse de remise confirmée
+    purchase_order_reference: Bon de commande acheteur
+    delivered_on: "Date de remise : %{date}"
+    operation_category: Catégorie des opérations
+    categories:
+      goods: Livraisons de biens
+      services: Prestations de services
+      mixed: Biens et prestations de services
+    vat_on_debits: Option pour le paiement de la taxe d’après les débits
+    due_on: "Date de règlement : %{date}"
+    payable_on_receipt: "Payable à réception"
+    late_issuance: "Facture émise après une échéance initiale."
+    original_invoice_deadlines: "Échéances de référence de la facture d’origine :"
+    initial_legal_due_on: "Date limite légale initiale : %{date}"
+    legal_deadline_before_issuance: "Date limite légale de paiement dépassée avant émission."
+    initial_contract_due_on: "Échéance contractuelle initiale : %{date}"
+    contract_deadline_before_issuance: "Échéance contractuelle dépassée avant émission."
+    legal_deadline_not_exceeded: "Plafond légal de paiement non dépassé à l’émission."
+    initial_due_on: "Échéance initiale retenue : %{date}"
+    discount_conditions: Conditions d’escompte
+    late_penalty_rate: Taux des pénalités de retard
+    recovery_indemnity: Indemnité forfaitaire pour frais de recouvrement
+    recovery_indemnity_late: Indemnité forfaitaire pour frais de recouvrement en cas de retard
+    no_discount: Néant
+    percentage_discount: "%{rate} % du %{base} pour un paiement au plus tard le %{date}"
+    discount_bases:
+      invoice_ht: total HT
+      invoice_ttc: total TTC
+    fixed_penalty: "%{rate} % par an"
+    ecb_penalty: Taux de refinancement de la BCE applicable au semestre majoré de 10 points
+    invoice: "Facture n° %{number}"
+    credit: "Avoir n° %{number}"
+    original_invoice: "Facture d’origine n° %{number}"
+    original_issue_date: "Date de la facture d’origine : %{date}"
+    original_issue_date_unknown: Date de la facture d’origine inconnue.
+    issue_date: "Date d’émission : %{date}"
+    delivery_note: "BL — identifiant %{id}"
+    fee: Frais
+    accessory_fee: "%{description} — frais accessoires"
+    continuation: "%{document} — Émetteur : %{issuer} — Client : %{customer}"
+    columns:
+      description: Désignation
+      unit_price: Prix U. HT
+      quantity: Quantité
+      discount: Remise
+      net: Total HT
+      tax: TVA
+      amount: Montant
+    rate_total: "TVA %{rate} % : base %{base} · taxe %{tax}"
+    tax_reference: "TVA %{rate} % — référence : %{reference}"
+    exemption: "Exonération de TVA — %{mention} (référence : %{reference})"
+    net_total: Total HT
+    tax_total: Total TVA
+    total: Total TTC
+    credit_total: Net à déduire TTC
+    credit_tax_adjustment: "Facture d’avoir rectificative (art. 272, 1 du CGI) — Montant de TVA rectifié : %{tax} (entraînant la régularisation correspondante de la taxe déduite par le client)."
+    credit_intention: "Modalité envisagée : %{intention}"
+    credit_intentions:
+      original_invoice: imputation sur la facture d’origine
+      next_invoice: imputation sur une prochaine facture
+      refund: remboursement
+    after_reduction: "Montants de la facture après réductions cumulées"
+    after_reduction_not_payment_balance: "Ces montants ne constituent pas un solde de paiement."
+    page: "Page <page> / <total> — SPÉCIMEN — TEST"
+    definitive_original_page: "Page <page> / <total>"
+    definitive_test_unmarked_page: "Page <page> / <total>"
+    synthetic_original_page: "Page <page> / <total> — ORIGINAL SYNTHÉTIQUE — TEST"
+    definitive_test_candidate_page: "Page <page> / <total> — ÉPREUVE DE RENDU — TEST"
   invoicing:
+    billing_legal_deadline_approval_required: "Échéance légale de paiement dépassée avant émission — validation humaine et motif requis."
+    billing_contractual_deadline_approval_required: "Échéance contractuelle dépassée avant émission ; plafonds légaux de paiement calculés non dépassés — validation humaine et motif requis."
+    billing_partial_credit_unavailable: "Avoir indisponible : une facture ne peut faire l’objet que d’un seul avoir total."
+    billing_prior_exercise_notice: "Remise d’un exercice antérieur : signaler ce cas au comptable."
+    b2c_followup:
+      title: "Suivi des remises — TEST"
+      notice: "Évaluation synthétique uniquement : elle ne crée pas de facture et devra être vérifiée à nouveau avant émission."
+      empty: "Aucune remise complète suivie."
+      not_evaluated: "Remise à évaluer."
+      last_result: "Dernière évaluation : %{result}. Elle peut ne plus refléter la situation actuelle."
+      document_present: "Un document est associé à cette commande ; son intégrité reste à vérifier avant consultation."
+      evaluated: "Évaluation TEST enregistrée. Aucune facture créée."
+      invalid: "Évaluation impossible : vérifiez la remise et recommencez."
+      unavailable: "Suivi TEST indisponible : les protections doivent être vérifiées."
+      submit: "Réévaluer sans créer de facture"
+      submitting: "Évaluation…"
+      results:
+        blocked: "bloquée"
+        eligible: "favorable sous réserve des contrôles à l’émission"
+        not_requested: "facture non demandée au retrait"
+      blockers:
+        customer_kind: "Qualité du client à établir."
+        sale_country: "Pays de vente à établir."
+        destination: "Destination ou remise à confirmer."
+        confirmation: "Confirmation de commande à vérifier."
+        handover: "Déclaration de remise à vérifier."
+        fiscal: "Données fiscales à vérifier."
+        issuer: "Émetteur à vérifier."
+        order_change: "Modification de commande à vérifier."
+        technical: "Contrôle technique ou données de commande à vérifier."
+        unsupported: "Situation non prise en charge par cet essai."
+    b2c_test_credit:
+      marker: "AVOIR — TEST — NON VALABLE"
+      notice: "Épreuve synthétique : ce document n’est pas un avoir réel."
+      title: "Avoir TEST n° %{number}"
+      invoice: "Facture TEST d’origine n° %{number}"
+      goods_returned: "Déclaration : tous les biens ont été repris."
+      goods_not_delivered: "Déclaration : aucun bien n’a été remis."
+      goods_returned_partial: "Déclaration : les biens indiqués ont été repris."
+      goods_not_delivered_partial: "Déclaration : les biens indiqués n’ont pas été remis."
+      item: "%{name} — quantité : %{quantity} — %{amount}"
+      fee: "Frais accessoires : %{amount}"
+      tax: "TVA %{rate} % : base %{base} — taxe %{tax}"
+      total: "Total TTC : %{amount}"
+    b2c_credit:
+      title: "Avoirs B2C — TEST"
+      notice: "Déclaration du vendeur, sans preuve externe. Un impayé seul ne justifie pas un avoir."
+      reason: "Motif déclaré"
+      goods_returned: "Tous les biens facturés ont été repris"
+      goods_not_delivered: "Aucun bien facturé n’a été remis"
+      total_goods: "Je déclare que ce motif concerne tous les biens facturés."
+      all_fees: "Je déclare annuler aussi tous les frais accessoires facturés."
+      submit: "Créer l’avoir total TEST"
+      download: "Télécharger l’avoir TEST — non valable"
+      customer_download: "Télécharger l’avoir TEST n° %{number} — non valable"
+      created: "Avoir total TEST créé. Aucune transmission."
+      invalid: "Avoir TEST impossible : vérifiez la facture et la déclaration."
+      event: "Déclaration de reprise ou de non-remise"
+      partial_quantity: "Quantité à régulariser"
+      fee_cents: "Frais à régulariser pour la TVA à %{rate} % (centimes)"
+      partial_attested: "Je confirme les quantités et frais à régulariser pour cette déclaration."
+      partial_submit: "Créer l’avoir partiel TEST"
+      partial_created: "Avoir partiel TEST créé. Aucune transmission."
+      partial_disabled: "La création d'avoirs partiels est indisponible."
+    b2c_test_invoice:
+      marker: "TEST — NON VALABLE"
+      notice: "Épreuve synthétique : ce document n’est pas une facture réelle."
+      title: "Facture TEST n° %{number}"
+      home_delivery: "Livraison à domicile"
+      pickup: "Retrait sur demande"
+      item: "%{name} — quantité : %{quantity} — %{amount}"
+      fee: "Frais accessoires : %{amount}"
+      tax: "TVA %{rate} % : base %{base} — taxe %{tax}"
+      total: "Total TTC : %{amount}"
+    b2c_invoice:
+      title: "Facture B2C — TEST"
+      notice: "Essai synthétique non valable ; aucune facture réelle ni transmission."
+      pickup_requested: "Si la demande n’a pas été enregistrée à la commande, je déclare que le client a demandé une facture pour ce retrait."
+      submit: "Créer la facture TEST"
+      download: "Télécharger la facture TEST — non valable"
+      created: "Facture TEST créée. Aucune transmission."
+      invalid: "Facture TEST impossible : vérifiez la remise et les faits nécessaires."
+    b2c_handover:
+      title: "Remise des biens — TEST"
+      notice: "Déclaration du vendeur, pas une preuve externe. Saisissez les quantités réellement remises ; laissez vide toute ligne non remise. Cette déclaration ne suit aucun paiement."
+      quantity: "quantité réellement remise (déclaration)"
+      attested: "Je déclare exacts les produits et les quantités réellement remis indiqués."
+      submit: "Enregistrer la remise TEST"
+      recorded_at: "Déclaration enregistrée le %{time}."
+      withdraw_attested: "Je retire cette déclaration. Ce retrait ne modifie aucun document déjà émis."
+      withdraw: "Retirer la déclaration"
+      created: "Déclaration de remise TEST enregistrée."
+      created_with_invoice: "Remise et facture TEST enregistrées. Aucune transmission."
+      invoice_pending: "Remise TEST enregistrée ; la facture TEST reste à traiter par le propriétaire."
+      withdrawn: "Déclaration retirée. Aucune nouvelle remise n’a été déclarée."
+      reason: "Motif de la correction"
+      goods_returned: "Marchandise reprise"
+      goods_not_delivered: "Marchandise non remise"
+      correction_attested: "Je déclare exacts le motif et les quantités indiqués."
+      correct: "Enregistrer la correction TEST"
+      corrected: "Correction TEST enregistrée sans modifier la déclaration initiale."
+      corrected_with_invoice: "Correction et facture TEST enregistrées. Aucune transmission."
+      credit_required: "La facture reste inchangée. Un avoir adapté est nécessaire ; il n’est pas créé ici."
+      invalid: "Déclaration impossible : vérifiez la commande et son état."
+      too_many_items: "La déclaration est indisponible lorsque les produits occupent plusieurs pages."
+    b2c_checkout_test_notice: Données de facturation expérimentales — TEST uniquement, sans facture ni transmission.
+    b2c_confirmation_not_invoice: Confirmation de commande de test, distincte d'une facture.
+    b2c_confirmation_link: Télécharger la confirmation de commande TEST — document non valable
+    b2c_confirmation_title: "Confirmation de commande TEST n° %{number}"
+    b2c_confirmation_item: "%{name} — quantité : %{quantity} — %{amount}"
+    b2c_confirmation_slot: "Créneau : %{starts_at} – %{ends_at}"
+    b2c_confirmation_subtotal: "Sous-total : %{amount}"
+    b2c_confirmation_fee: "Frais : %{amount}"
+    b2c_confirmation_total: "Total de la commande : %{amount}"
+    b2c_checkout:
+      delivery_destination:
+        label: "Destination de la livraison"
+        home: "À mon domicile"
+        other: "Autre destination"
+        not_applicable: "Sans objet (retrait)"
+        unknown: "Non précisé"
+      customer_kind:
+        label: Qualité du client déclarée
+        consumer: Particulier
+        professional: Professionnel
+        unknown: Non renseignée
+      sale_country:
+        label: Pays de l'opération déclaré
+        france: France
+        other: Autre pays
+        unknown: Non renseigné
+      invoice_request:
+        label: Demande de facture
+        requested: Je demande une facture
+        not_requested: Je ne demande pas de facture
+        unknown: Non renseignée
     title: Préparation de facturation
     list: Brouillons de facturation
+    list_test_notice: "TEST — Cette liste présente des brouillons, pas des factures émises. Elle ne suit ni leur envoi ni leur paiement."
+    list_test_unavailable: "Suivi TEST indisponible : l'environnement isolé doit être vérifié."
+    list_customer: Nom du client
+    list_month: Mois des bons
+    list_filter: Filtrer les brouillons
+    list_empty: Aucun brouillon ne correspond à ces filtres.
     prepare: Préparer la facturation mensuelle
     reference: "Préparation interne %{id}"
     version_reference: "Préparation interne %{id} · version %{version}"
     note_reference: "Bon de livraison interne %{id}"
-    month: Mois des remises effectives (heure de Paris)
-    period: "Mois des remises : %{month}"
-    filter: Afficher les bons disponibles
-    selection_notice: Seuls les bons effectivement remis pendant ce mois et non utilisés par une autre préparation active sont proposés. Les tarifs et destinataires historiques sont conservés ; aucun envoi automatique ni émission fiscale.
-    page_selection: La sélection manuelle porte sur cette page. Pour regrouper toutes les pages, utilisez le bouton de préparation du mois complet.
+    month: Mois de la date enregistrée du bon (heure de Paris)
+    period: "Mois de la date enregistrée des bons : %{month}"
+    filter: Afficher les bons du mois
+    selection_notice: La date enregistrée du bon ne constitue pas une preuve de livraison. Les bons indisponibles ou incomplets ne peuvent pas être sélectionnés. Aucun envoi automatique ni émission fiscale.
+    delivery_proof_unverified: "Preuve matérielle de livraison : non vérifiée dans ce parcours. La date du bon et la confirmation des modalités ne la prouvent pas. L’émission réelle reste fermée."
+    source_fiscal_notice: Aucun calcul de TVA ni contrôle de conformité fiscale n'est effectué ici.
+    selection_summary: Sélection manuelle mémorisée
+    selection_saved:
+      one: "%{count} bon mémorisé au dernier affichage."
+      other: "%{count} bons mémorisés au dernier affichage."
+    selection_page_notice: Actualisez la sélection après avoir modifié les cases, puis vérifiez l'aperçu avant de préparer.
+    selection_updated_review: Sélection actualisée. Vérifiez son aperçu avant de préparer le brouillon.
+    month_preview: Aperçu des bons éligibles du mois entier
+    preview_month: Examiner les bons éligibles du mois entier
+    prepare_reviewed_month: Préparer les bons examinés du mois entier
+    selection_total: "Total commercial %{basis} de la sélection : %{amount} — sans calcul de TVA."
+    selection_total_unavailable: "Total non consolidable :"
+    selection_total_errors:
+      unknown_basis: Au moins une base de prix est absente ou inconnue.
+      mixed_price_bases: Les prix HT et TTC sont mélangés et ne peuvent pas être additionnés.
+      invalid_sources: Au moins une source est incomplète, incompatible ou indisponible.
+    update_selection: Actualiser la sélection de cette page
+    selection_unavailable: Ce bon n'est plus éligible. Retirez-le de la sélection avant de préparer.
+    remove_selection: Retirer ce bon de la sélection
+    remove_selection_note: "Retirer le bon %{id} de la sélection"
+    current_page: "Bons de la page %{page} sur %{pages}"
+    previous_page: Page précédente
+    next_page: Page suivante
+    month_selection_notice: L'aperçu du mois entier remplace la sélection manuelle et retient les bons éligibles de toutes les pages. Les autres restent signalés dans la liste. Une même préparation ne peut pas mélanger des prix HT et TTC.
     prepare_selected: Préparer les bons sélectionnés
-    prepare_month: Préparer tous les bons disponibles du mois
-    no_notes: Aucun bon disponible pour ce mois.
+    prepare_month: Préparer les bons éligibles du mois entier
+    no_notes: Aucun bon à afficher pour ce mois.
     inspect_note: Consulter le bon source
+    recorded_note_date: "Date enregistrée du bon : %{date}"
+    source_details: Examiner les lignes et les montants du bon
+    source_unit_price: Prix unitaire
+    source_line_total: Montant de la ligne
+    source_price_bases:
+      ht: HT
+      ttc: TTC
+      unknown: Base de prix non renseignée
+    source_totals:
+      subtotal_cents: Sous-total source
+      fee_cents: Frais source
+      total_cents: Total source
+    source_errors:
+      incomplete_source: Contenu du bon indisponible.
+      customer_mismatch: Le client du bon, de la commande ou de son contenu est incohérent.
+      missing_confirmation: Confirmation des modalités absente, incomplète ou incohérente ; elle ne constitue pas une preuve de livraison.
+      delivery_proof_unverified: La preuve signée de livraison complète est absente, contestée ou non vérifiée.
+      delivery_proof_wrong_month: La date de remise vérifiée ne correspond pas au mois de préparation.
+      confirmation_mismatch: La confirmation des modalités du bon ne correspond pas à celle de la commande.
+      incomplete_lines: Des informations de ligne sont absentes ou invalides.
+      duplicate_lines: Une ligne source est présente plusieurs fois.
+      source_items_mismatch: Les lignes du bon ne correspondent pas aux lignes de la commande.
+      source_lines_mismatch: Des quantités ou prix du bon ne correspondent pas aux lignes de la commande.
+      source_totals_mismatch: Les montants du bon ne correspondent pas à ceux de la commande.
+      unknown_price_basis: La base HT ou TTC d'au moins une ligne est absente ou invalide.
+      mixed_price_bases: Les prix HT et TTC ne peuvent pas être regroupés dans cette préparation.
+      inconsistent_line_amount: Le montant d'au moins une ligne ne correspond pas à sa quantité et à son prix.
+      incomplete_totals: Des montants du bon sont absents ou invalides.
+      inconsistent_totals: Les montants des lignes, frais et total du bon sont incohérents.
+      fee_attachment_unverified: Le rattachement des frais aux lignes principales n'est pas établi.
+      already_selected: Ce bon appartient déjà à une préparation active.
+      already_billed: Ce bon est déjà associé à un document de facturation.
+      no_eligible_notes: Aucun bon éligible ne peut être préparé pour ce mois.
     prepared: Préparation enregistrée sans émission de facture.
     already_included: Un bon sélectionné appartient déjà à une préparation active. Rechargez les disponibilités.
     invalid_selection: Sélection invalide ou obsolète. Vérifiez le mois, le client et les bons disponibles.
     invalid_transition: Opération impossible pour cette préparation ou clé de génération invalide.
+    billing_invalid: Opération impossible. Vérifiez les données et les montants avant une nouvelle tentative.
+    billing_unavailable: La facturation est indisponible. Aucune opération n’a été enregistrée.
+    billing_storage_unavailable: Résultat indisponible. Conservez la même clé et les mêmes données pour toute nouvelle tentative ; contactez le support si le problème persiste.
+    test_original_invoice: Consulter la facture de test — document non valable
+    credits: Avoirs
+    credit_reference: "Avoir n° %{number}"
+    credit_invoice_reference: "Facture d’origine n° %{number}"
+    credit_issue_date: "Date d’émission : %{date}"
+    credit_unknown_issue_date: Date d’émission inconnue.
+    credit_net: Montant HT
+    credit_tax: TVA
+    credit_total: Montant TTC
     generate: Générer une nouvelle version brouillon
     generated: Version brouillon générée. Aucune facture émise.
     versions: Versions générées
     sources: Bons sources sélectionnés
     masked_sources: Certaines informations ne sont pas accessibles. Les totaux globaux ne sont pas affichés.
     abandon: Abandonner explicitement la préparation
-    abandon_notice: L’abandon libère les bons pour une nouvelle préparation. Il ne supprime ni les versions précédentes ni les documents sources.
-    abandoned: Préparation abandonnée ; sélection libérée, documents conservés.
-    abandoned_notice: Cette préparation est abandonnée. Ses versions sont uniquement des archives de travail ; les bons peuvent figurer dans une nouvelle préparation.
+    abandon_notice: L’abandon libère les bons non facturés pour une nouvelle préparation. Il ne supprime ni les versions précédentes ni les documents sources.
+    abandoned: Préparation abandonnée ; bons non facturés libérés, documents conservés.
+    abandoned_notice: Cette préparation est abandonnée. Ses versions sont uniquement des archives de travail ; seuls les bons non facturés peuvent figurer dans une nouvelle préparation.
     privacy_notice: La permission de facturation est indépendante. Vous ne voyez jamais les préparations contenant les commandes d’un autre compte personnel.
     pdf_notice: Document de travail uniquement, sans valeur de facture émise, ni numérotation fiscale, ni calcul de taxes validé. Chaque version remplace la précédente pour le travail en cours, sans créer une seconde facturation.
     pdf_page: "Page <page> / <total> — BROUILLON — NON ÉMIS"

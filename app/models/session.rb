@@ -3,6 +3,7 @@
 # Table name: sessions
 #
 #  id                   :bigint           not null, primary key
+#  admin_moderation_generation :bigint    default(0), not null
 #  last_activity_at     :datetime
 #  mfa_verified_at      :datetime
 #  restricted           :boolean          default(FALSE), not null
@@ -30,7 +31,7 @@ class Session < ApplicationRecord
 
   belongs_to :user
 
-  def resume!(at: Time.current)
+  def resume!(at: Time.current, track_activity: true)
     with_lock do
       ShopSelection.verify_locked_context!(self)
       last_activity = last_activity_at || created_at
@@ -45,7 +46,7 @@ class Session < ApplicationRecord
         destroy!
         false
       else
-        update!(last_activity_at: at) if user.platform_admin? && at > last_activity
+        update!(last_activity_at: at) if track_activity && user.platform_admin? && at > last_activity
         true
       end
     end

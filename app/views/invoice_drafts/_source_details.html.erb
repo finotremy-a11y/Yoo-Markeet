@@ -1,0 +1,33 @@
+<details class="space-y-2" <%= "open" if local_assigns[:expanded] %>>
+  <summary class="cursor-pointer font-semibold"><%= t("invoicing.source_details") %></summary>
+  <% if snapshot.is_a?(Hash) %>
+    <% if snapshot["items"].is_a?(Array) && snapshot["items"].any? %>
+      <% snapshot["items"].each do |item| %>
+        <% if InvoiceDraftSourceCheck.displayable_item?(item) %>
+          <p class="break-words">
+            <%= item.fetch("product_name") %> · <%= ExactQuantity.format(item.fetch("quantity")) %> <%= UnitOfMeasure.label(item.fetch("unit_code")) %> ·
+            <%= t("invoicing.source_unit_price") %> <%= Money.new(item.fetch("unit_price_cents"), "EUR").format %> ·
+            <%= t("invoicing.source_line_total") %> <%= Money.new(item.fetch("line_total_cents"), "EUR").format %>
+            <% basis = item["price_basis"] %>
+            (<%= t("invoicing.source_price_bases.#{%w[ht ttc].include?(basis) ? basis : "unknown"}") %>)
+          </p>
+        <% else %>
+          <p><%= t("invoicing.source_errors.incomplete_lines") %></p>
+        <% end %>
+      <% end %>
+    <% else %>
+      <p><%= t("invoicing.source_errors.incomplete_lines") %></p>
+    <% end %>
+    <% amounts = %w[subtotal_cents fee_cents total_cents] %>
+    <% amounts.each do |key| %>
+      <% if InvoiceDraftSourceCheck.cents?(snapshot[key]) %>
+        <p><%= t("invoicing.source_totals.#{key}") %> : <%= Money.new(snapshot.fetch(key), "EUR").format %></p>
+      <% end %>
+    <% end %>
+    <% unless amounts.all? { |key| InvoiceDraftSourceCheck.cents?(snapshot[key]) } %>
+      <p><%= t("invoicing.source_errors.incomplete_totals") %></p>
+    <% end %>
+  <% else %>
+    <p><%= t("invoicing.source_errors.incomplete_source") %></p>
+  <% end %>
+</details>

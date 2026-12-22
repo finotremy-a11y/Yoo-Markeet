@@ -114,6 +114,24 @@ class FiscalAccountingReportTest < ActiveSupport::TestCase
     assert_equal [ :subtotal_cents, 100, 101 ], [ error.field, error.expected, error.actual ]
   end
 
+  test "refuses unallocatable fees during commercial validation and confirmation" do
+    items = %w[5.5 10].each_with_index.map do |rate, index|
+      fiscal = ProductPricing.fiscal_snapshot(price_cents: 0, price_basis: "ht",
+        gross_unit_ht_cents: 0, discount_unit_ht_cents: 0, discount_percent: nil,
+        tax_rate_percent: BigDecimal(rate), tax_treatment: "taxable", tax_legal_reference: nil)
+      { "product_id" => index + 1, "quantity" => "1", "unit_price_cents" => 0, "line_total_cents" => 0,
+        "price_basis" => "ht", "tax_rate_percent" => BigDecimal(rate).to_s("F"),
+        "tax_treatment" => "taxable", "price_rule" => { "fiscal" => fiscal } }
+    end
+    summary = { "items" => items, "subtotal_cents" => 0, "fee_cents" => 100,
+      "fee_price_basis" => "ht", "total_cents" => 100 }
+
+    [ :validate_commercial_summary!, :confirmation ].each do |method|
+      error = assert_raises(FiscalAccountingReport::Invalid) { FiscalAccountingReport.public_send(method, summary:) }
+      assert_equal :zero_fee_allocation_bases, error.code
+    end
+  end
+
   test "rejects TTC differences by rate even when they cancel in the document total" do
     items = [ [ 4, 3, "20" ], [ 4, 3, "20" ], [ 9, 9, "5.5" ], [ 9, 9, "5.5" ] ]
       .each_with_index.map do |(price, gross, rate), index|

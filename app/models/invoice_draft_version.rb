@@ -29,7 +29,7 @@ class InvoiceDraftVersion < ApplicationRecord
   validates :number, numericality: { only_integer: true, greater_than: 0 }
   validates :snapshot, :generation_key, presence: true
 
-  def self.redact_source!(note:, at:)
+  def self.redact_source!(note:, at:, detached_source_ids: [])
     draft_ids = InvoiceDraftDelivery.where(shop_id: note.shop_id, delivery_note_id: note.id).select(:invoice_draft_id)
     where(shop_id: note.shop_id, invoice_draft_id: draft_ids).find_each do |version|
       snapshot = version.snapshot.deep_dup
@@ -45,7 +45,7 @@ class InvoiceDraftVersion < ApplicationRecord
       )
     end
     InvoiceDraft.where(shop_id: note.shop_id, id: draft_ids).find_each do |draft|
-      next if draft.delivery_notes.where(anonymized_at: nil).exists?
+      next if draft.delivery_notes.where(anonymized_at: nil).where.not(id: detached_source_ids).exists?
 
       InvoiceDraft.where(id: draft.id, shop_id: note.shop_id).update_all(professional_customer_id: nil)
     end

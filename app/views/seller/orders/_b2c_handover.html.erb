@@ -1,0 +1,83 @@
+<section class="mx-auto mt-4 w-full max-w-3xl space-y-3 rounded-3xl bg-white p-6">
+  <h2 class="font-serif text-2xl"><%= t("invoicing.b2c_handover.title") %></h2>
+  <p><%= t("invoicing.b2c_handover.notice") %></p>
+  <% if tip&.action == "invalidate" %>
+    <p><%= t("invoicing.b2c_handover.withdrawn") %></p>
+    <% if items_pagy.pages == 1 && items.any? %>
+      <%= shop_context_form_with url: seller_order_b2c_handover_path(order), method: :patch do |form| %>
+        <%= hidden_field_tag "billing_b2c_handover[request_key]", SecureRandom.uuid %>
+        <%= hidden_field_tag "billing_b2c_handover[event_id]", tip.id %>
+        <% if billed %>
+          <%= label_tag "handover_reason", t("invoicing.b2c_handover.reason") %>
+          <%= select_tag "billing_b2c_handover[reason]", options_for_select([
+            [t("invoicing.b2c_handover.goods_returned"), "goods_returned"],
+            [t("invoicing.b2c_handover.goods_not_delivered"), "goods_not_delivered"]
+          ]), id: "handover_reason" %>
+          <p><%= t("invoicing.b2c_handover.credit_required") %></p>
+        <% else %>
+          <%= hidden_field_tag "billing_b2c_handover[reason]", "attestation_error" %>
+        <% end %>
+        <% items.each do |item| %>
+          <%= hidden_field_tag "billing_b2c_handover[items][][order_item_id]", item.id %>
+          <%= label_tag "handover_correction_#{item.id}", "#{item.product_name} — #{t('invoicing.b2c_handover.quantity')}" %>
+          <% prior_quantity = tip.original_event&.items&.find { |line| line["order_item_id"] == item.id }&.fetch("quantity", nil) %>
+          <%= text_field_tag "billing_b2c_handover[items][][quantity]", billed ? nil : prior_quantity,
+            id: "handover_correction_#{item.id}", inputmode: "decimal" %>
+        <% end %>
+        <%= check_box_tag "billing_b2c_handover[attested]", "1", false, required: true, id: "handover_correction_attested" %>
+        <%= label_tag "handover_correction_attested", t("invoicing.b2c_handover.correction_attested") %>
+        <%= form.submit t("invoicing.b2c_handover.correct"), class: "block min-h-11 rounded-full border border-emerald-900 px-5 py-2" %>
+      <% end %>
+    <% else %>
+      <p><%= t("invoicing.b2c_handover.too_many_items") %></p>
+    <% end %>
+  <% elsif handover %>
+    <p><%= t("invoicing.b2c_handover.recorded_at", time: l(handover.occurred_at.in_time_zone("Paris"), format: :short)) %></p>
+    <%= shop_context_form_with url: seller_order_b2c_handover_path(order), method: :delete do |form| %>
+      <%= hidden_field_tag "billing_b2c_handover[request_key]", SecureRandom.uuid %>
+      <%= hidden_field_tag "billing_b2c_handover[event_id]", handover.id %>
+      <%= check_box_tag "billing_b2c_handover[attested]", "1", false, required: true, id: "handover_withdraw_attested" %>
+      <%= label_tag "handover_withdraw_attested", t("invoicing.b2c_handover.withdraw_attested") %>
+      <%= form.submit t("invoicing.b2c_handover.withdraw"), class: "block min-h-11 rounded-full border border-emerald-900 px-5 py-2" %>
+    <% end %>
+  <% elsif tip&.action == "amend" %>
+    <p><%= t("invoicing.b2c_handover.credit_required") %></p>
+    <% if billed && items_pagy.pages == 1 && items.any? %>
+      <%= shop_context_form_with url: seller_order_b2c_handover_path(order), method: :patch do |form| %>
+        <%= hidden_field_tag "billing_b2c_handover[request_key]", SecureRandom.uuid %>
+        <%= hidden_field_tag "billing_b2c_handover[event_id]", tip.id %>
+        <%= label_tag "handover_reason", t("invoicing.b2c_handover.reason") %>
+        <%= select_tag "billing_b2c_handover[reason]", options_for_select([
+          [t("invoicing.b2c_handover.goods_returned"), "goods_returned"],
+          [t("invoicing.b2c_handover.goods_not_delivered"), "goods_not_delivered"]
+        ]), id: "handover_reason" %>
+        <% items.each do |item| %>
+          <%= hidden_field_tag "billing_b2c_handover[items][][order_item_id]", item.id %>
+          <%= label_tag "handover_successive_#{item.id}", "#{item.product_name} — #{t('invoicing.b2c_handover.quantity')}" %>
+          <%= text_field_tag "billing_b2c_handover[items][][quantity]", nil,
+            id: "handover_successive_#{item.id}", inputmode: "decimal" %>
+        <% end %>
+        <%= check_box_tag "billing_b2c_handover[attested]", "1", false, required: true, id: "handover_successive_attested" %>
+        <%= label_tag "handover_successive_attested", t("invoicing.b2c_handover.correction_attested") %>
+        <%= form.submit t("invoicing.b2c_handover.correct"), class: "block min-h-11 rounded-full border border-emerald-900 px-5 py-2" %>
+      <% end %>
+    <% end %>
+  <% elsif %w[ready in_delivery].include?(order.status) %>
+    <% if items_pagy.pages == 1 && items.any? %>
+      <%= shop_context_form_with url: seller_order_b2c_handover_path(order) do |form| %>
+        <%= hidden_field_tag "billing_b2c_handover[request_key]", SecureRandom.uuid %>
+        <% items.each do |item| %>
+          <%= hidden_field_tag "billing_b2c_handover[items][][order_item_id]", item.id %>
+          <%= label_tag "handover_quantity_#{item.id}", "#{item.product_name} — #{t('invoicing.b2c_handover.quantity')}" %>
+          <%= text_field_tag "billing_b2c_handover[items][][quantity]", item.quantity.to_s("F"),
+            id: "handover_quantity_#{item.id}", inputmode: "decimal" %>
+        <% end %>
+        <%= check_box_tag "billing_b2c_handover[attested]", "1", false, required: true, id: "handover_attested" %>
+        <%= label_tag "handover_attested", t("invoicing.b2c_handover.attested") %>
+        <%= form.submit t("invoicing.b2c_handover.submit"), class: "block min-h-11 rounded-full bg-emerald-900 px-5 py-2 text-white" %>
+      <% end %>
+    <% else %>
+      <p><%= t("invoicing.b2c_handover.too_many_items") %></p>
+    <% end %>
+  <% end %>
+</section>

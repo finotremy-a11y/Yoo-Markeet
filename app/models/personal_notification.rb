@@ -103,6 +103,9 @@ class PersonalNotification < ApplicationRecord
     end
     return MessagePolicy.new(actor, source.message).show? if message_notification_id
     return CommunicationPolicy.new(actor, source.communication).show? if communication_recipient_id
+    if service_notification_event_id && source.kind == "billing_incident"
+      return BillingFeature.enabled? && source.billing_incident&.readable_by?(actor)
+    end
 
     true
   end

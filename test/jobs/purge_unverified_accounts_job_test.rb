@@ -1,4 +1,5 @@
 require "test_helper"
+require "timeout"
 
 class PurgeUnverifiedAccountsJobTest < ActiveJob::TestCase
   test "an outbox intention retains an expired unverified account" do
@@ -153,5 +154,88 @@ class PurgeUnverifiedAccountsJobTest < ActiveJob::TestCase
       assert_empty ProductFavorite.where(user_id: user.id)
       assert_empty ShopFollow.where(user_id: user.id)
     end
+  end
+
+  class PurgeUnverifiedAccountsConcurrencyTest < ActiveJob::TestCase
+    self.use_transactional_tests = false
+    self.fixture_table_names = []
+    parallelize(workers: 1)
+
+    test "purge waiting on an account preserves a verification committed first" do
+      assert_operator ActiveRecord::Base.connection_pool.size, :>=, 2
+      deadline = 5.minutes.from_now
+      user = User.create!(email_address: "purge-race-#{SecureRandom.hex(6)}@example.test",
+        password: "password", unverified_account_expires_at: deadline)
+      worker = nil
+      backend_pid = Queue.new
+      connection = ActiveRecord::Base.connection
+
+      User.transaction do
+        user.lock!
+        user.update!(email_verified_at: Time.current, unverified_account_expires_at: nil)
+        blocker_pid = Integer(connection.select_value("SELECT pg_backend_pid()"))
+        worker = Thread.new do
+          ActiveRecord::Base.connection_pool.with_connection do |worker_connection|
+            backend_pid << Integer(worker_connection.select_value("SELECT pg_backend_pid()"))
+            PurgeUnverifiedAccountsJob.perform_now(at: deadline)
+          end
+        end
+        wait_for_blocker(connection, blocker_pid, Timeout.timeout(10) { backend_pid.pop })
+      end
+
+      Timeout.timeout(30) { worker.value }
+      assert user.reload.email_verified?
+      assert_nil user.unverified_account_expires_at
+    ensure
+      worker&.join(30)
+      user&.delete
+    end
+
+    test "verification waiting on an account cannot update it after purge commits" do
+      assert_operator ActiveRecord::Base.connection_pool.size, :>=, 2
+      deadline = 5.minutes.from_now
+      user = User.create!(email_address: "purge-race-#{SecureRandom.hex(6)}@example.test",
+        password: "password", unverified_account_expires_at: deadline)
+      worker = nil
+      backend_pid = Queue.new
+      connection = ActiveRecord::Base.connection
+
+      User.transaction do
+        user.lock!
+        PurgeUnverifiedAccountsJob.perform_now(at: deadline)
+        blocker_pid = Integer(connection.select_value("SELECT pg_backend_pid()"))
+        worker = Thread.new do
+          ActiveRecord::Base.connection_pool.with_connection do |worker_connection|
+            stale_user = User.find(user.id)
+            backend_pid << Integer(worker_connection.select_value("SELECT pg_backend_pid()"))
+            begin
+              stale_user.with_lock do
+                stale_user.update!(email_verified_at: Time.current, unverified_account_expires_at: nil)
+              end
+              :verified
+            rescue ActiveRecord::RecordNotFound
+              :deleted
+            end
+          end
+        end
+        wait_for_blocker(connection, blocker_pid, Timeout.timeout(10) { backend_pid.pop })
+      end
+
+      assert_equal :deleted, Timeout.timeout(30) { worker.value }
+      assert_not User.exists?(user.id)
+    ensure
+      worker&.join(30)
+      user&.delete if user&.persisted?
+    end
+
+    private
+      def wait_for_blocker(connection, blocker_pid, worker_pid)
+        sql = ActiveRecord::Base.sanitize_sql_array([ "SELECT ? = ANY(pg_blocking_pids(?))", blocker_pid, worker_pid ])
+        Timeout.timeout(10) do
+          connection.uncached do
+            sleep 0.02 until connection.select_value(sql)
+          end
+        end
+      end
   end
 end

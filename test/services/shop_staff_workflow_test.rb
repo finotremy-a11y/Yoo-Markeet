@@ -68,6 +68,103 @@ class ShopStaffWorkflowTest < ActiveSupport::TestCase
     assert_nil ShopAccess.for(user: @staff, shop: @shop)
   end
 
+  test "staff invitation after purge is accepted once by the verified address" do
+    invitation, token, replacement = invitation_after_account_purge
+    membership = accept(replacement, token)
+
+    ActsAsTenant.with_tenant(@shop) do
+      assert_equal replacement.id, membership.user_id
+      assert_equal %w[catalog], membership.permission_keys
+      assert invitation.reload.accepted_at
+      assert_raises(ShopStaffWorkflow::InvalidAction) { accept(replacement, token) }
+      assert_equal 1, ShopStaffMembership.where(user: replacement).count
+    end
+  end
+
+  test "staff invitation after purge refuses another address and an invalid token" do
+    invitation, token, replacement = invitation_after_account_purge
+    assert_raises(Pundit::NotAuthorizedError) { accept(@other, token) }
+    assert_raises(ShopStaffWorkflow::InvalidAction) { accept(replacement, "invalid-token") }
+
+    ActsAsTenant.with_tenant(@shop) do
+      assert invitation.reload.usable?
+      assert_not ShopStaffMembership.exists?(user: [ replacement, @other ])
+    end
+  end
+
+  test "staff invitation after purge expires at its deadline" do
+    invitation, token, replacement = invitation_after_account_purge
+    travel_to(invitation.expires_at, with_usec: true) do
+      assert_raises(ShopStaffWorkflow::InvalidAction) { accept(replacement, token) }
+    end
+
+    ActsAsTenant.with_tenant(@shop) do
+      assert_nil invitation.reload.accepted_at
+      assert_not ShopStaffMembership.exists?(user: replacement)
+    end
+  end
+
+  test "staff invitation after purge refuses a withdrawn delegated permission" do
+    manager = add_member(@manager, %w[staff catalog])
+    invitation, token, replacement = invitation_after_account_purge(issuer: @manager)
+    as(@owner) { workflow(@owner).update_permissions!(manager.id, %w[staff]) }
+
+    assert_raises(ShopStaffWorkflow::InvalidAction) { accept(replacement, token) }
+    ActsAsTenant.with_tenant(@shop) do
+      assert_nil invitation.reload.accepted_at
+      assert_not ShopStaffMembership.exists?(user: replacement)
+    end
+  end
+
+  test "staff invitation after purge refuses a revoked issuer" do
+    manager = add_member(@manager, %w[staff catalog])
+    invitation, token, replacement = invitation_after_account_purge(issuer: @manager)
+    as(@owner) { workflow(@owner).revoke!(manager.id) }
+
+    assert_raises(ShopStaffWorkflow::InvalidAction) { accept(replacement, token) }
+    ActsAsTenant.with_tenant(@shop) do
+      assert_nil invitation.reload.accepted_at
+      assert_not ShopStaffMembership.exists?(user: replacement)
+    end
+  end
+
+  test "staff invitation after purge remains isolated between shops" do
+    other_owner = verified_user("other-owner@example.com")
+    other_shop = create_shop(other_owner, "Autre ferme")
+    other_invitation = other_token = nil
+    invitation, token, replacement = invitation_after_account_purge do |email|
+      other_invitation = as(other_owner) do
+        ShopStaffWorkflow.new(actor: other_owner, shop: other_shop).invite!(email:, permissions: %w[stock])
+      end
+      other_token = ActionMailer::Base.deliveries.last.body.to_s[/token=([\w-]+)/, 1]
+    end
+
+    first_membership = accept(replacement, token)
+    ActsAsTenant.with_tenant(@shop) do
+      assert_equal %w[catalog], first_membership.permission_keys
+      assert invitation.reload.accepted_at
+    end
+    ActsAsTenant.with_tenant(other_shop) do
+      assert other_invitation.reload.usable?
+      assert_not ShopStaffMembership.exists?(user: replacement)
+    end
+    assert_nil ShopAccess.for(user: replacement, shop: other_shop)
+    second_membership = accept(replacement, other_token)
+    ActsAsTenant.with_tenant(other_shop) { assert_equal %w[stock], second_membership.permission_keys }
+    ActsAsTenant.with_tenant(@shop) { assert_equal %w[catalog], first_membership.reload.permission_keys }
+  end
+
+  test "staff invitation after purge refuses a closed shop" do
+    invitation, token, replacement = invitation_after_account_purge
+    @shop.update_columns(closed_at: Time.current)
+
+    assert_raises(ShopStaffWorkflow::InvalidAction) { accept(replacement, token) }
+    ActsAsTenant.with_tenant(@shop) do
+      assert_nil invitation.reload.accepted_at
+      assert_not ShopStaffMembership.exists?(user: replacement)
+    end
+  end
+
   test "an invitation is usable until seven days and refused at expiry" do
     travel_to Time.current.change(usec: 0)
     invitation, token = invite(@owner, @staff.email_address, %w[catalog])
@@ -203,6 +300,24 @@ class ShopStaffWorkflowTest < ActiveSupport::TestCase
   end
 
   private
+    def invitation_after_account_purge(issuer: @owner)
+      email = "staff-purge-#{SecureRandom.hex(6)}@example.test"
+      assert_not User.exists?(email_address: email)
+      invitation, token = invite(issuer, email, %w[catalog])
+      yield email if block_given?
+      original = User.create!(email_address: email, password: "password-long-enough",
+        unverified_account_expires_at: 1.second.ago)
+      assert_raises(Pundit::NotAuthorizedError) { accept(original, token) }
+
+      PurgeUnverifiedAccountsJob.perform_now
+      assert_not User.exists?(original.id)
+      ActsAsTenant.with_tenant(@shop) { assert invitation.reload.usable? }
+      replacement = User.create!(email_address: email, password: "password-long-enough")
+      assert_raises(Pundit::NotAuthorizedError) { accept(replacement, token) }
+      replacement.update!(email_verified_at: Time.current)
+      [ invitation, token, replacement ]
+    end
+
     def create_shop(user, name)
       application = SellerApplication.create!(user:, status: "accepted")
       user.update!(seller: true)

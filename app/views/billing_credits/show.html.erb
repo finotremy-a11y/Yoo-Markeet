@@ -1,0 +1,25 @@
+<section class="mx-auto w-full max-w-3xl space-y-4 rounded-3xl bg-white p-6">
+  <h1 class="font-serif text-3xl"><%= t("invoicing.credit_reference", number: @credit.number) %></h1>
+  <p><%= t("invoicing.credit_invoice_reference", number: @credit.original_invoice.number) %></p>
+  <% if @credit.issued_on %>
+    <p><%= t("invoicing.credit_issue_date", date: l(@credit.issued_on)) %></p>
+  <% else %>
+    <p><%= t("invoicing.credit_unknown_issue_date") %></p>
+  <% end %>
+  <% @lines.each do |line| %>
+    <% item = line.data.fetch("item") %>
+    <article class="break-words rounded-2xl border p-4">
+      <p><%= item.fetch("product_name") %> · <%= ExactQuantity.format(line.quantity.to_s("F")) %> <%= UnitOfMeasure.label(item.fetch("unit_code")) %></p>
+      <p><%= Money.new(line.commercial_cents, "EUR").format %></p>
+    </article>
+  <% end %>
+  <% if @lines_pagy.pages > 1 %><nav aria-label="<%= t("pagination.label") %>"><%== @lines_pagy.series_nav %></nav><% end %>
+  <% @fees.each do |fee| %>
+    <p><%= t("orders.fee") %> : <%= Money.new(fee.commercial_cents, "EUR").format %></p>
+  <% end %>
+  <% if @fees_pagy.pages > 1 %><nav aria-label="<%= t("pagination.label") %>"><%== @fees_pagy.series_nav %></nav><% end %>
+  <% totals = @credit.fiscal_snapshot.fetch("totals") %>
+  <p><%= t("invoicing.credit_net") %> : <%= Money.new(totals.fetch("base_cents"), "EUR").format %></p>
+  <p><%= t("invoicing.credit_tax") %> : <%= Money.new(totals.fetch("tax_cents"), "EUR").format %></p>
+  <p><%= t("invoicing.credit_total") %> : <%= Money.new(totals.fetch("total_cents"), "EUR").format %></p>
+</section>

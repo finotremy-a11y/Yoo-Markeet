@@ -20,6 +20,9 @@
 # private_export_cleanup_monitor:
 #   class: PrivateExportCleanupMonitorJob
 #   schedule: every 5 minutes
+# billing_incident_monitor:
+#   class: BillingIncidentMonitorJob
+#   schedule: every day at 3am
 
 production:
   clear_solid_queue_finished_jobs:

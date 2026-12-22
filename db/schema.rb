@@ -10,8 +10,9 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_10_120000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_16_130000) do
   # These are extensions that must be enabled in order to support this database
+  enable_extension "btree_gist"
   enable_extension "pg_catalog.plpgsql"
 
   create_table "account_assistance_requests", force: :cascade do |t|
@@ -91,12 +92,483 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_10_120000) do
     t.index ["blob_id", "variation_digest"], name: "index_active_storage_variant_records_uniqueness", unique: true
   end
 
+  create_table "admin_support_realtime_grants", force: :cascade do |t|
+    t.bigint "session_id", null: false
+    t.bigint "conversation_id", null: false
+    t.bigint "generation", null: false
+    t.datetime "expires_at", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["conversation_id"], name: "index_admin_support_realtime_grants_on_conversation_id"
+    t.index ["expires_at"], name: "index_admin_support_realtime_grants_on_expires_at"
+    t.index ["session_id", "conversation_id"], name: "index_admin_support_realtime_grants_on_session_and_conversation", unique: true
+    t.index ["session_id"], name: "index_admin_support_realtime_grants_on_session_id"
+  end
+
   create_table "anonymized_moderation_decisions", force: :cascade do |t|
     t.string "category", null: false
     t.string "decision", null: false
     t.integer "occurred_year", null: false
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
+  end
+
+  create_table "billing_accounting_period_events", force: :cascade do |t|
+    t.bigint "shop_id", null: false
+    t.bigint "billing_accounting_period_id", null: false
+    t.bigint "actor_id", null: false
+    t.string "action", null: false
+    t.date "previous_closed_on"
+    t.date "closed_on", null: false
+    t.string "reason", null: false
+    t.string "evidence_reference", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["actor_id"], name: "index_billing_accounting_period_events_on_actor_id"
+    t.index ["billing_accounting_period_id", "shop_id"], name: "index_billing_period_event_period"
+    t.index ["shop_id"], name: "index_billing_accounting_period_events_on_shop_id"
+    t.check_constraint "(action::text = ANY (ARRAY['close'::character varying, 'correct'::character varying]::text[])) AND length(TRIM(BOTH FROM reason)) > 0 AND length(TRIM(BOTH FROM evidence_reference)) > 0", name: "billing_period_event_content"
+  end
+
+  create_table "billing_accounting_periods", force: :cascade do |t|
+    t.bigint "shop_id", null: false
+    t.bigint "billing_issuer_id", null: false
+    t.date "starts_on", null: false
+    t.date "closed_on"
+    t.datetime "confirmed_at"
+    t.bigint "confirmed_by_id"
+    t.string "evidence_reference"
+    t.string "change_reason"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["billing_issuer_id", "starts_on"], name: "index_billing_period_start", unique: true
+    t.index ["confirmed_by_id"], name: "index_billing_accounting_periods_on_confirmed_by_id"
+    t.index ["id", "shop_id"], name: "index_billing_period_identity", unique: true
+    t.index ["shop_id"], name: "index_billing_accounting_periods_on_shop_id"
+    t.check_constraint "closed_on IS NULL AND confirmed_at IS NULL AND confirmed_by_id IS NULL AND evidence_reference IS NULL OR closed_on IS NOT NULL AND closed_on >= starts_on AND confirmed_at IS NOT NULL AND confirmed_by_id IS NOT NULL AND evidence_reference IS NOT NULL AND length(TRIM(BOTH FROM evidence_reference)) > 0 AND change_reason IS NOT NULL AND length(TRIM(BOTH FROM change_reason)) > 0", name: "billing_period_closure"
+    t.exclusion_constraint "billing_issuer_id WITH =, daterange(starts_on, closed_on, '[]'::text) WITH &&", where: "closed_on IS NOT NULL", using: :gist, name: "billing_period_no_overlap"
+  end
+
+  create_table "billing_credit_fees", force: :cascade do |t|
+    t.bigint "shop_id", null: false
+    t.bigint "billing_document_id", null: false
+    t.bigint "original_invoice_id", null: false
+    t.bigint "billing_invoice_fee_id", null: false
+    t.string "document_kind", default: "credit", null: false
+    t.bigint "base_cents", null: false
+    t.bigint "commercial_cents", null: false
+    t.jsonb "data", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["billing_document_id", "billing_invoice_fee_id"], name: "index_billing_credit_fee_unique", unique: true
+    t.index ["billing_document_id", "shop_id", "original_invoice_id", "document_kind"], name: "index_billing_credit_fee_document_fk"
+    t.index ["billing_invoice_fee_id", "shop_id", "original_invoice_id"], name: "index_billing_credit_fee_original_fk"
+    t.index ["shop_id"], name: "index_billing_credit_fees_on_shop_id"
+    t.check_constraint "document_kind::text = 'credit'::text AND base_cents >= 0 AND commercial_cents >= 0 AND (base_cents > 0 OR commercial_cents > 0) AND jsonb_typeof(data) = 'object'::text", name: "billing_credit_fee_content"
+  end
+
+  create_table "billing_credit_lines", force: :cascade do |t|
+    t.bigint "shop_id", null: false
+    t.bigint "billing_document_id", null: false
+    t.bigint "original_invoice_id", null: false
+    t.bigint "billing_invoice_line_id", null: false
+    t.string "document_kind", default: "credit", null: false
+    t.decimal "quantity", null: false
+    t.bigint "base_cents", null: false
+    t.bigint "commercial_cents", null: false
+    t.jsonb "data", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["billing_document_id", "billing_invoice_line_id"], name: "index_billing_credit_line_unique", unique: true
+    t.index ["billing_document_id", "shop_id", "original_invoice_id", "document_kind"], name: "index_billing_credit_line_document_fk"
+    t.index ["billing_invoice_line_id", "shop_id", "original_invoice_id"], name: "index_billing_credit_line_original_fk"
+    t.index ["shop_id"], name: "index_billing_credit_lines_on_shop_id"
+    t.check_constraint "document_kind::text = 'credit'::text AND quantity > 0::numeric AND quantity <= 1000000000::numeric AND quantity = trunc(quantity, 3) AND base_cents >= 0 AND commercial_cents >= 0 AND jsonb_typeof(data) = 'object'::text", name: "billing_credit_line_content"
+  end
+
+  create_table "billing_delivery_observations", force: :cascade do |t|
+    t.bigint "shop_id", null: false
+    t.bigint "billing_email_delivery_id", null: false
+    t.string "kind", null: false
+    t.string "source_key", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["shop_id", "billing_email_delivery_id", "kind", "source_key"], name: "index_billing_observations_on_source", unique: true
+    t.index ["shop_id"], name: "index_billing_delivery_observations_on_shop_id"
+    t.check_constraint "kind::text = ANY (ARRAY['job_failed'::character varying, 'delivery_uncertain'::character varying]::text[])", name: "billing_observations_kind"
+  end
+
+  create_table "billing_delivery_reconciliations", force: :cascade do |t|
+    t.bigint "shop_id", null: false
+    t.bigint "billing_incident_id", null: false
+    t.bigint "billing_email_delivery_id", null: false
+    t.bigint "billing_email_delivery_event_id"
+    t.bigint "actor_id", null: false
+    t.string "outcome", null: false
+    t.string "evidence_reference", limit: 200
+    t.bigint "observation_watermark", null: false
+    t.uuid "request_key", null: false
+    t.datetime "decided_at", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["actor_id"], name: "index_billing_delivery_reconciliations_on_actor_id"
+    t.index ["id", "shop_id", "billing_email_delivery_id"], name: "index_billing_reconciliations_delivery_identity", unique: true
+    t.index ["shop_id", "billing_email_delivery_id", "decided_at", "id"], name: "index_billing_reconciliations_on_delivery"
+    t.index ["shop_id", "request_key"], name: "index_billing_reconciliations_on_request", unique: true
+    t.index ["shop_id"], name: "index_billing_delivery_reconciliations_on_shop_id"
+    t.check_constraint "observation_watermark >= 0", name: "billing_reconciliations_watermark"
+    t.check_constraint "outcome::text = ANY (ARRAY['accepted'::character varying, 'not_sent'::character varying, 'indeterminate'::character varying]::text[])", name: "billing_reconciliations_outcome"
+  end
+
+  create_table "billing_document_deliveries", force: :cascade do |t|
+    t.bigint "shop_id", null: false
+    t.bigint "billing_document_id", null: false
+    t.bigint "delivery_note_id", null: false
+    t.string "document_kind", default: "invoice", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["billing_document_id", "shop_id", "delivery_note_id"], name: "index_billing_delivery_identity", unique: true
+    t.index ["billing_document_id", "shop_id", "document_kind"], name: "index_billing_delivery_document_fk"
+    t.index ["shop_id", "delivery_note_id"], name: "index_billing_one_invoice_per_note", unique: true
+    t.index ["shop_id"], name: "index_billing_document_deliveries_on_shop_id"
+    t.check_constraint "document_kind::text = 'invoice'::text", name: "billing_delivery_invoice_only"
+  end
+
+  create_table "billing_document_files", force: :cascade do |t|
+    t.bigint "shop_id", null: false
+    t.bigint "billing_document_id", null: false
+    t.string "kind", null: false
+    t.string "media_type", null: false
+    t.binary "content", null: false
+    t.bigint "byte_size", null: false
+    t.string "sha256", null: false
+    t.datetime "created_at", null: false
+    t.index ["billing_document_id", "kind"], name: "index_billing_file_kind", unique: true
+    t.index ["billing_document_id", "shop_id"], name: "index_billing_file_document_fk"
+    t.index ["billing_document_id"], name: "index_billing_document_single_original_file", unique: true, where: "((kind)::text = ANY (ARRAY[('original_pdf'::character varying)::text, ('synthetic_original_pdf'::character varying)::text, ('definitive_original_pdf'::character varying)::text]))"
+    t.index ["id", "shop_id", "billing_document_id"], name: "index_billing_document_files_identity", unique: true
+    t.index ["shop_id"], name: "index_billing_document_files_on_shop_id"
+    t.check_constraint "((kind::text = ANY (ARRAY['specimen_pdf'::character varying::text, 'original_pdf'::character varying::text, 'synthetic_original_pdf'::character varying::text, 'definitive_original_pdf'::character varying::text])) AND media_type::text = 'application/pdf'::text OR kind::text = 'synthetic_payload'::text AND media_type::text = 'application/octet-stream'::text) AND byte_size >= 1 AND byte_size <= 10485760 AND byte_size = octet_length(content) AND sha256::text = encode(sha256(content), 'hex'::text)", name: "billing_document_file_content"
+  end
+
+  create_table "billing_documents", force: :cascade do |t|
+    t.bigint "shop_id", null: false
+    t.bigint "billing_issuer_id", null: false
+    t.bigint "invoice_draft_id"
+    t.bigint "invoice_draft_version_id"
+    t.bigint "original_invoice_id"
+    t.string "original_kind"
+    t.string "kind", null: false
+    t.bigint "number", null: false
+    t.uuid "request_key", null: false
+    t.bigint "amount_cents", null: false
+    t.jsonb "snapshot", null: false
+    t.jsonb "fiscal_snapshot", null: false
+    t.jsonb "issuer_snapshot", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.date "issued_on"
+    t.jsonb "legal_snapshot"
+    t.index ["billing_issuer_id", "issued_on"], name: "index_billing_document_period"
+    t.index ["billing_issuer_id", "number"], name: "index_billing_documents_on_billing_issuer_id_and_number", unique: true
+    t.index ["billing_issuer_id"], name: "index_billing_documents_on_billing_issuer_id"
+    t.index ["id", "shop_id", "kind"], name: "index_billing_documents_kind_identity", unique: true
+    t.index ["id", "shop_id", "original_invoice_id", "kind"], name: "index_billing_credit_identity", unique: true
+    t.index ["id", "shop_id"], name: "index_billing_documents_on_id_and_shop_id", unique: true
+    t.index ["invoice_draft_id", "shop_id"], name: "index_billing_documents_draft_fk"
+    t.index ["invoice_draft_version_id", "shop_id", "invoice_draft_id"], name: "index_billing_documents_version_fk"
+    t.index ["original_invoice_id", "shop_id", "original_kind"], name: "index_billing_documents_original_fk"
+    t.index ["shop_id", "invoice_draft_id"], name: "index_billing_one_invoice_per_draft", unique: true, where: "((kind)::text = 'invoice'::text)"
+    t.index ["shop_id", "request_key"], name: "index_billing_documents_on_shop_id_and_request_key", unique: true
+    t.index ["shop_id"], name: "index_billing_documents_on_shop_id"
+    t.check_constraint "number > 0 AND amount_cents > 0 AND jsonb_typeof(snapshot) = 'object'::text AND jsonb_typeof(fiscal_snapshot) = 'object'::text AND jsonb_typeof(issuer_snapshot) = 'object'::text AND (kind::text = 'invoice'::text AND invoice_draft_id IS NOT NULL AND invoice_draft_version_id IS NOT NULL AND original_invoice_id IS NULL AND original_kind IS NULL OR kind::text = 'credit'::text AND invoice_draft_id IS NULL AND invoice_draft_version_id IS NULL AND original_invoice_id IS NOT NULL AND original_kind IS NOT NULL AND original_kind::text = 'invoice'::text)", name: "billing_documents_content"
+  end
+
+  add_check_constraint "billing_documents", "issued_on IS NOT NULL", name: "billing_document_issued_on", validate: false
+  add_check_constraint "billing_documents", "legal_snapshot IS NOT NULL AND jsonb_typeof(legal_snapshot) = 'object'::text", name: "billing_document_legal_snapshot", validate: false
+
+  create_table "billing_eligibility_decisions", force: :cascade do |t|
+    t.bigint "shop_id", null: false
+    t.bigint "billing_incident_id", null: false
+    t.bigint "billing_eligibility_review_id", null: false
+    t.bigint "actor_id", null: false
+    t.string "outcome", null: false
+    t.date "evidence_obtained_on", null: false
+    t.string "accounting_evidence_reference", limit: 200
+    t.date "accounting_confirmed_on"
+    t.date "evidence_expires_on"
+    t.uuid "request_key", null: false
+    t.datetime "decided_at", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["actor_id"], name: "index_billing_eligibility_decisions_on_actor_id"
+    t.index ["id", "shop_id", "billing_incident_id"], name: "index_billing_eligibility_decisions_identity", unique: true
+    t.index ["shop_id", "billing_incident_id", "decided_at", "id"], name: "index_billing_decisions_on_incident"
+    t.index ["shop_id", "request_key"], name: "index_billing_decisions_on_request", unique: true
+    t.index ["shop_id"], name: "index_billing_eligibility_decisions_on_shop_id"
+    t.check_constraint "outcome::text <> 'approved'::text OR accounting_evidence_reference IS NOT NULL AND length(btrim(accounting_evidence_reference::text)) > 0 AND accounting_confirmed_on IS NOT NULL", name: "billing_decisions_approval_evidence"
+    t.check_constraint "outcome::text = ANY (ARRAY['approved'::character varying, 'rejected'::character varying]::text[])", name: "billing_decisions_outcome"
+  end
+
+  create_table "billing_eligibility_reviews", force: :cascade do |t|
+    t.bigint "shop_id", null: false
+    t.bigint "billing_incident_id", null: false
+    t.bigint "actor_id", null: false
+    t.jsonb "declaration", null: false
+    t.uuid "request_key", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.string "recipient_digest", limit: 64
+    t.index ["actor_id"], name: "index_billing_eligibility_reviews_on_actor_id"
+    t.index ["id", "shop_id", "billing_incident_id"], name: "index_billing_reviews_on_identity", unique: true
+    t.index ["shop_id", "billing_incident_id", "created_at", "id"], name: "index_billing_eligibility_reviews_on_incident"
+    t.index ["shop_id", "request_key"], name: "index_billing_eligibility_reviews_on_request", unique: true
+    t.index ["shop_id"], name: "index_billing_eligibility_reviews_on_shop_id"
+    t.check_constraint "jsonb_typeof(declaration) = 'object'::text", name: "billing_eligibility_reviews_declaration"
+    t.check_constraint "recipient_digest IS NULL OR recipient_digest::text ~ '^[0-9a-f]{64}$'::text", name: "billing_review_recipient_digest"
+  end
+
+  create_table "billing_email_channel_evaluations", force: :cascade do |t|
+    t.bigint "shop_id", null: false
+    t.bigint "billing_document_id", null: false
+    t.bigint "billing_email_delivery_id", null: false
+    t.bigint "professional_customer_id", null: false
+    t.bigint "professional_contact_id", null: false
+    t.bigint "billing_email_consent_event_id"
+    t.string "recipient_digest", limit: 64, null: false
+    t.string "stage", null: false
+    t.string "decision", null: false
+    t.string "reason_code"
+    t.string "policy_version", null: false
+    t.date "issuer_deadline_on"
+    t.datetime "evaluated_at", null: false
+    t.datetime "created_at", null: false
+    t.index ["billing_email_delivery_id", "stage"], name: "index_billing_email_channel_evaluations_step", unique: true
+    t.index ["shop_id", "evaluated_at"], name: "index_billing_email_channel_evaluations_history"
+    t.check_constraint "decision::text = 'allowed'::text AND reason_code IS NULL AND billing_email_consent_event_id IS NOT NULL OR decision::text = 'blocked'::text AND reason_code IS NOT NULL AND length(TRIM(BOTH FROM reason_code)) > 0", name: "billing_email_channel_evaluation_decision"
+    t.check_constraint "recipient_digest::text ~ '^[0-9a-f]{64}$'::text", name: "billing_email_channel_evaluation_digest"
+    t.check_constraint "stage IN ('request', 'pre_transport')", name: "billing_email_channel_evaluation_stage"
+  end
+
+  create_table "billing_email_consent_events", force: :cascade do |t|
+    t.bigint "shop_id", null: false
+    t.bigint "professional_customer_id", null: false
+    t.bigint "professional_contact_id", null: false
+    t.string "recipient_digest", limit: 64, null: false
+    t.string "document_scope", null: false
+    t.string "event_type", null: false
+    t.datetime "effective_at", null: false
+    t.string "validity_kind"
+    t.datetime "valid_until"
+    t.datetime "consented_at"
+    t.string "consent_text_version"
+    t.string "evidence_reference"
+    t.datetime "evidence_verified_at"
+    t.bigint "evidence_verified_by_id"
+    t.bigint "recorded_by_id", null: false
+    t.uuid "request_key", null: false
+    t.datetime "created_at", null: false
+    t.index ["id", "shop_id", "professional_customer_id", "professional_contact_id", "recipient_digest"], name: "index_billing_email_consent_events_identity", unique: true
+    t.index ["shop_id", "professional_contact_id", "recipient_digest", "document_scope", "effective_at", "id"], name: "index_billing_email_consent_events_history"
+    t.index ["shop_id", "request_key"], name: "index_billing_email_consent_events_request", unique: true
+    t.check_constraint "document_scope IN ('invoice', 'credit', 'invoice_and_credit')", name: "billing_email_consent_scope"
+    t.check_constraint "event_type::text = 'granted'::text AND consented_at IS NOT NULL AND consented_at <= effective_at AND consent_text_version IS NOT NULL AND length(TRIM(BOTH FROM consent_text_version)) > 0 AND evidence_reference IS NOT NULL AND length(TRIM(BOTH FROM evidence_reference)) > 0 AND evidence_verified_at IS NOT NULL AND evidence_verified_by_id IS NOT NULL AND evidence_verified_at >= consented_at AND (validity_kind::text = 'no_expiry'::text AND valid_until IS NULL OR validity_kind::text = 'expires'::text AND valid_until > consented_at) OR event_type::text = 'withdrawn'::text AND consented_at IS NULL AND validity_kind IS NULL AND valid_until IS NULL AND consent_text_version IS NULL AND evidence_reference IS NULL AND evidence_verified_at IS NULL AND evidence_verified_by_id IS NULL", name: "billing_email_consent_event_details"
+    t.check_constraint "event_type IN ('granted', 'withdrawn')", name: "billing_email_consent_event_type"
+    t.check_constraint "recipient_digest::text ~ '^[0-9a-f]{64}$'::text", name: "billing_email_consent_digest"
+  end
+
+  create_table "billing_email_deliveries", force: :cascade do |t|
+    t.bigint "shop_id", null: false
+    t.bigint "billing_document_id", null: false
+    t.bigint "billing_document_file_id", null: false
+    t.bigint "professional_customer_id", null: false
+    t.bigint "professional_contact_id", null: false
+    t.bigint "actor_id", null: false
+    t.uuid "request_key", null: false
+    t.string "recipient_digest", limit: 64, null: false
+    t.jsonb "eligibility", null: false
+    t.string "status", default: "pending", null: false
+    t.datetime "attempted_at"
+    t.string "last_error_code", limit: 100
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.bigint "request_session_id"
+    t.bigint "shop_context_version"
+    t.datetime "recipient_confirmed_at"
+    t.uuid "correlation_id"
+    t.string "resend_email_id", limit: 255
+    t.index ["actor_id"], name: "index_billing_email_deliveries_on_actor_id"
+    t.index ["billing_document_file_id", "shop_id", "billing_document_id"], name: "index_billing_email_deliveries_file_fk"
+    t.index ["billing_document_id", "shop_id"], name: "index_billing_email_deliveries_document_fk"
+    t.index ["correlation_id"], name: "index_billing_email_deliveries_on_correlation_id", unique: true
+    t.index ["id", "shop_id", "billing_document_id"], name: "index_billing_email_deliveries_document_identity", unique: true
+    t.index ["id", "shop_id"], name: "index_billing_email_deliveries_on_id_and_shop_id", unique: true
+    t.index ["professional_contact_id", "shop_id", "professional_customer_id"], name: "index_billing_email_deliveries_contact_fk"
+    t.index ["professional_customer_id", "shop_id"], name: "index_billing_email_deliveries_customer_fk"
+    t.index ["request_session_id"], name: "index_billing_email_deliveries_on_request_session_id"
+    t.index ["resend_email_id"], name: "index_billing_email_deliveries_on_resend_email_id", unique: true
+    t.index ["shop_id", "request_key"], name: "index_billing_email_deliveries_request", unique: true
+    t.index ["shop_id", "status"], name: "index_billing_email_deliveries_on_shop_id_and_status"
+    t.index ["shop_id"], name: "index_billing_email_deliveries_on_shop_id"
+    t.check_constraint "correlation_id IS NULL AND request_session_id IS NULL AND shop_context_version IS NULL AND recipient_confirmed_at IS NULL AND resend_email_id IS NULL OR correlation_id IS NOT NULL AND shop_context_version IS NOT NULL AND recipient_confirmed_at IS NOT NULL", name: "billing_email_resend_identity"
+    t.check_constraint "jsonb_typeof(eligibility) = 'object'::text", name: "billing_email_deliveries_eligibility"
+    t.check_constraint "recipient_digest::text ~ '^[0-9a-f]{64}$'::text", name: "billing_email_deliveries_recipient_digest"
+    t.check_constraint "status::text = ANY (ARRAY['pending'::character varying::text, 'simulating'::character varying::text, 'simulated_accepted'::character varying::text, 'simulated_unknown'::character varying::text, 'simulated_failed'::character varying::text, 'blocked'::character varying::text])", name: "billing_email_deliveries_status"
+  end
+
+  create_table "billing_email_delivery_events", force: :cascade do |t|
+    t.bigint "shop_id", null: false
+    t.bigint "billing_email_delivery_id", null: false
+    t.string "provider_event_id", limit: 255, null: false
+    t.string "provider_email_id", limit: 255, null: false
+    t.string "event_type", limit: 30, null: false
+    t.string "payload_digest", limit: 64, null: false
+    t.datetime "occurred_at", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["billing_email_delivery_id", "shop_id"], name: "index_billing_email_events_delivery"
+    t.index ["id", "shop_id", "billing_email_delivery_id"], name: "index_billing_email_events_on_identity", unique: true
+    t.index ["provider_event_id"], name: "index_billing_email_delivery_events_on_provider_event_id", unique: true
+    t.index ["shop_id"], name: "index_billing_email_delivery_events_on_shop_id"
+    t.check_constraint "event_type::text = ANY (ARRAY['email.sent'::character varying::text, 'email.delivered'::character varying::text, 'email.opened'::character varying::text, 'email.bounced'::character varying::text, 'email.failed'::character varying::text])", name: "billing_email_events_type"
+    t.check_constraint "payload_digest::text ~ '^[0-9a-f]{64}$'::text", name: "billing_email_events_payload_digest"
+  end
+
+  create_table "billing_execution_authorizations", force: :cascade do |t|
+    t.bigint "shop_id", null: false
+    t.bigint "billing_document_id", null: false
+    t.bigint "billing_email_delivery_id", null: false
+    t.bigint "predecessor_delivery_id"
+    t.datetime "created_at", null: false
+    t.index ["billing_email_delivery_id"], name: "index_billing_execution_authorizations_delivery", unique: true
+    t.index ["id", "shop_id", "billing_document_id", "billing_email_delivery_id"], name: "index_billing_execution_authorizations_full_identity", unique: true
+    t.index ["id", "shop_id", "billing_document_id"], name: "index_billing_execution_authorizations_identity", unique: true
+    t.index ["predecessor_delivery_id"], name: "index_billing_execution_authorizations_predecessor", unique: true
+    t.index ["shop_id"], name: "index_billing_execution_authorizations_on_shop_id"
+    t.check_constraint "predecessor_delivery_id IS NULL OR predecessor_delivery_id <> billing_email_delivery_id", name: "billing_execution_distinct_predecessor"
+  end
+
+  create_table "billing_execution_eligibility_evidences", force: :cascade do |t|
+    t.bigint "shop_id", null: false
+    t.bigint "billing_document_id", null: false
+    t.bigint "billing_execution_authorization_id", null: false
+    t.bigint "billing_email_delivery_id", null: false
+    t.bigint "billing_incident_id", null: false
+    t.bigint "billing_eligibility_decision_id", null: false
+    t.datetime "created_at", null: false
+    t.index ["billing_eligibility_decision_id"], name: "index_billing_execution_eligibility_decision"
+    t.index ["billing_email_delivery_id"], name: "index_billing_execution_eligibility_delivery"
+    t.index ["billing_execution_authorization_id", "billing_incident_id"], name: "index_billing_execution_eligibility_incident", unique: true
+    t.index ["billing_incident_id"], name: "index_billing_execution_eligibility_incident_fk"
+    t.index ["shop_id"], name: "index_billing_execution_eligibility_evidences_on_shop_id"
+  end
+
+  create_table "billing_execution_evidences", force: :cascade do |t|
+    t.bigint "shop_id", null: false
+    t.bigint "billing_document_id", null: false
+    t.bigint "billing_execution_authorization_id", null: false
+    t.bigint "billing_email_delivery_id", null: false
+    t.bigint "billing_delivery_reconciliation_id", null: false
+    t.datetime "created_at", null: false
+    t.index ["billing_delivery_reconciliation_id"], name: "index_billing_execution_evidences_reconciliation"
+    t.index ["billing_email_delivery_id"], name: "index_billing_execution_evidences_delivery"
+    t.index ["billing_execution_authorization_id", "billing_delivery_reconciliation_id"], name: "index_billing_execution_evidence_decision", unique: true
+    t.index ["shop_id"], name: "index_billing_execution_evidences_on_shop_id"
+  end
+
+  create_table "billing_incidents", force: :cascade do |t|
+    t.bigint "shop_id", null: false
+    t.bigint "billing_email_delivery_id"
+    t.bigint "billing_issuer_id"
+    t.string "kind", null: false
+    t.datetime "opened_at", null: false
+    t.datetime "resolved_at"
+    t.bigint "resolved_by_id"
+    t.string "resolution_reason", limit: 500
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["billing_email_delivery_id", "shop_id"], name: "index_billing_incidents_delivery_fk"
+    t.index ["id", "shop_id", "billing_email_delivery_id"], name: "index_billing_incidents_on_delivery_identity", unique: true
+    t.index ["id", "shop_id"], name: "index_billing_incidents_on_id_and_shop_id", unique: true
+    t.index ["resolved_by_id"], name: "index_billing_incidents_on_resolved_by_id"
+    t.index ["shop_id", "billing_issuer_id"], name: "index_billing_incidents_issuer_fk"
+    t.index ["shop_id", "kind", "billing_email_delivery_id"], name: "index_billing_incidents_open_delivery", unique: true, where: "((resolved_at IS NULL) AND (billing_email_delivery_id IS NOT NULL))"
+    t.index ["shop_id", "kind", "billing_issuer_id"], name: "index_billing_incidents_open_issuer", unique: true, where: "((resolved_at IS NULL) AND (billing_issuer_id IS NOT NULL))"
+    t.index ["shop_id"], name: "index_billing_incidents_on_shop_id"
+    t.check_constraint "(kind::text = ANY (ARRAY['eligibility_expired'::character varying, 'delivery_uncertain'::character varying, 'job_failed'::character varying]::text[])) AND billing_email_delivery_id IS NOT NULL AND billing_issuer_id IS NULL OR kind::text = 'accounting_closure_unknown'::text AND billing_issuer_id IS NOT NULL AND billing_email_delivery_id IS NULL", name: "billing_incidents_source"
+    t.check_constraint "resolved_at IS NULL AND resolved_by_id IS NULL AND resolution_reason IS NULL OR resolved_at IS NOT NULL AND resolution_reason IS NOT NULL AND length(TRIM(BOTH FROM resolution_reason)) > 0", name: "billing_incidents_resolution"
+  end
+
+  create_table "billing_invoice_fees", force: :cascade do |t|
+    t.bigint "shop_id", null: false
+    t.bigint "billing_document_id", null: false
+    t.bigint "delivery_note_id", null: false
+    t.bigint "actor_id", null: false
+    t.string "allocation_key", null: false
+    t.bigint "base_cents", null: false
+    t.bigint "commercial_cents", null: false
+    t.jsonb "data", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["actor_id"], name: "index_billing_invoice_fees_on_actor_id"
+    t.index ["billing_document_id", "delivery_note_id", "allocation_key"], name: "index_billing_invoice_fee_allocation", unique: true
+    t.index ["billing_document_id", "shop_id", "delivery_note_id"], name: "index_billing_invoice_fee_delivery_fk"
+    t.index ["id", "shop_id", "billing_document_id"], name: "index_billing_invoice_fee_identity", unique: true
+    t.index ["shop_id"], name: "index_billing_invoice_fees_on_shop_id"
+    t.check_constraint "base_cents >= 0 AND commercial_cents >= 0 AND (base_cents > 0 OR commercial_cents > 0) AND allocation_key::text ~ '[^[:space:]]'::text AND jsonb_typeof(data) = 'object'::text", name: "billing_invoice_fee_content"
+  end
+
+  create_table "billing_invoice_lines", force: :cascade do |t|
+    t.bigint "shop_id", null: false
+    t.bigint "billing_document_id", null: false
+    t.bigint "delivery_note_id", null: false
+    t.bigint "source_item_id", null: false
+    t.decimal "quantity", null: false
+    t.bigint "base_cents", null: false
+    t.bigint "commercial_cents", null: false
+    t.jsonb "data", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["billing_document_id", "delivery_note_id", "source_item_id"], name: "index_billing_invoice_line_source", unique: true
+    t.index ["billing_document_id", "shop_id", "delivery_note_id"], name: "index_billing_invoice_line_delivery_fk"
+    t.index ["id", "shop_id", "billing_document_id"], name: "index_billing_invoice_line_identity", unique: true
+    t.index ["shop_id"], name: "index_billing_invoice_lines_on_shop_id"
+    t.check_constraint "quantity > 0::numeric AND quantity <= 1000000000::numeric AND quantity = trunc(quantity, 3) AND base_cents >= 0 AND commercial_cents >= 0 AND jsonb_typeof(data) = 'object'::text", name: "billing_invoice_line_content"
+  end
+
+  create_table "billing_issuer_shops", force: :cascade do |t|
+    t.bigint "shop_id", null: false
+    t.bigint "billing_issuer_id", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["billing_issuer_id"], name: "index_billing_issuer_shops_on_billing_issuer_id"
+    t.index ["shop_id", "billing_issuer_id"], name: "index_billing_issuer_shop_identity", unique: true
+    t.index ["shop_id"], name: "index_billing_issuer_shop_unique", unique: true
+    t.index ["shop_id"], name: "index_billing_issuer_shops_on_shop_id"
+  end
+
+  create_table "billing_issuers", force: :cascade do |t|
+    t.bigint "shop_id", null: false
+    t.string "legal_reference", null: false
+    t.jsonb "legal_identity", null: false
+    t.bigint "next_number", default: 1, null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["id", "shop_id"], name: "index_billing_issuer_owner_identity", unique: true
+    t.index ["legal_reference"], name: "index_billing_issuers_on_legal_reference", unique: true
+    t.index ["shop_id"], name: "index_billing_issuers_on_shop_id"
+    t.check_constraint "length(TRIM(BOTH FROM legal_reference)) > 0 AND jsonb_typeof(legal_identity) = 'object'::text AND legal_identity <> '{}'::jsonb AND next_number > 0", name: "billing_issuers_content"
+  end
+
+  create_table "billing_local_simulations", force: :cascade do |t|
+    t.bigint "shop_id", null: false
+    t.bigint "billing_document_id", null: false
+    t.bigint "billing_email_delivery_id", null: false
+    t.bigint "billing_execution_authorization_id", null: false
+    t.datetime "created_at", null: false
+    t.index ["billing_email_delivery_id"], name: "index_billing_local_simulations_delivery", unique: true
+    t.index ["billing_execution_authorization_id"], name: "index_billing_local_simulations_authorization", unique: true
+    t.index ["shop_id"], name: "index_billing_local_simulations_on_shop_id"
   end
 
   create_table "cart_items", force: :cascade do |t|
@@ -323,6 +795,17 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_10_120000) do
     t.check_constraint "(scope_kind::text = ANY (ARRAY['direct'::character varying::text, 'support'::character varying::text])) AND shop_id IS NULL AND group_id IS NULL AND order_id IS NULL OR scope_kind::text = 'shop'::text AND shop_id IS NOT NULL AND group_id IS NULL OR scope_kind::text = 'group'::text AND shop_id IS NOT NULL AND group_id IS NOT NULL AND order_id IS NULL", name: "conversations_scope_check"
     t.check_constraint "(status::text = ANY (ARRAY['open'::character varying::text, 'closed'::character varying::text])) AND (status::text = 'closed'::text) = (closed_at IS NOT NULL)", name: "conversations_status_check"
     t.check_constraint "length(subject::text) >= 1 AND length(subject::text) <= 200 AND revision >= 0", name: "conversations_subject_check"
+  end
+
+  create_table "delivery_note_buyer_attributions", force: :cascade do |t|
+    t.bigint "shop_id", null: false
+    t.bigint "delivery_note_id", null: false
+    t.bigint "user_id", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["shop_id", "delivery_note_id"], name: "index_delivery_note_buyer_unique", unique: true
+    t.index ["shop_id"], name: "index_delivery_note_buyer_attributions_on_shop_id"
+    t.index ["user_id"], name: "index_delivery_note_buyer_attributions_on_user_id"
   end
 
   create_table "delivery_notes", force: :cascade do |t|
@@ -1151,7 +1634,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_10_120000) do
     t.index ["user_id", "source_key"], name: "index_personal_notifications_on_user_id_and_source_key", unique: true
     t.index ["user_id"], name: "index_personal_notifications_on_user_id"
     t.check_constraint "num_nonnulls(order_notification_id, group_notification_id, message_notification_id, service_notification_event_id, security_event_id, moderation_event_id, communication_recipient_id) = 1", name: "personal_notifications_one_source"
-    t.check_constraint "order_notification_id IS NOT NULL AND source_key::text = ('order_notification:'::text || order_notification_id::text) AND (kind::text = ANY (ARRAY['order'::character varying::text, 'delivery'::character varying::text, 'billing'::character varying::text])) OR group_notification_id IS NOT NULL AND source_key::text = ('group_notification:'::text || group_notification_id::text) AND kind::text = 'group'::text OR message_notification_id IS NOT NULL AND source_key::text = ('message_notification:'::text || message_notification_id::text) AND (kind::text = ANY (ARRAY['message'::character varying::text, 'attachment_failure'::character varying::text])) OR service_notification_event_id IS NOT NULL AND source_key::text = ('service_notification_event:'::text || service_notification_event_id::text) AND (kind::text = ANY (ARRAY['account'::character varying::text, 'security'::character varying::text, 'stock'::character varying::text])) OR security_event_id IS NOT NULL AND source_key::text = ('security_event:'::text || security_event_id::text) AND kind::text = 'security'::text OR moderation_event_id IS NOT NULL AND source_key::text = ('moderation_event:'::text || moderation_event_id::text) AND kind::text = 'moderation_decision'::text OR communication_recipient_id IS NOT NULL AND source_key::text = ('communication_recipient:'::text || communication_recipient_id::text) AND kind::text = 'communication'::text", name: "personal_notifications_source_identity"
+    t.check_constraint "order_notification_id IS NOT NULL AND source_key::text = ('order_notification:'::text || order_notification_id::text) AND (kind::text = ANY (ARRAY['order'::character varying, 'delivery'::character varying, 'billing'::character varying]::text[])) OR group_notification_id IS NOT NULL AND source_key::text = ('group_notification:'::text || group_notification_id::text) AND kind::text = 'group'::text OR message_notification_id IS NOT NULL AND source_key::text = ('message_notification:'::text || message_notification_id::text) AND (kind::text = ANY (ARRAY['message'::character varying, 'attachment_failure'::character varying]::text[])) OR service_notification_event_id IS NOT NULL AND source_key::text = ('service_notification_event:'::text || service_notification_event_id::text) AND (kind::text = ANY (ARRAY['account'::character varying, 'security'::character varying, 'stock'::character varying, 'billing'::character varying]::text[])) OR security_event_id IS NOT NULL AND source_key::text = ('security_event:'::text || security_event_id::text) AND kind::text = 'security'::text OR moderation_event_id IS NOT NULL AND source_key::text = ('moderation_event:'::text || moderation_event_id::text) AND kind::text = 'moderation_decision'::text OR communication_recipient_id IS NOT NULL AND source_key::text = ('communication_recipient:'::text || communication_recipient_id::text) AND kind::text = 'communication'::text", name: "personal_notifications_source_identity"
   end
 
   create_table "platform_admin_access_logs", force: :cascade do |t|
@@ -2002,13 +2485,18 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_10_120000) do
     t.string "last_error_code"
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
+    t.bigint "shop_id"
+    t.bigint "billing_incident_id"
+    t.index ["billing_incident_id", "shop_id"], name: "index_service_events_billing_incident_fk"
+    t.index ["billing_incident_id", "user_id"], name: "index_service_events_billing_incident_recipient", unique: true, where: "(billing_incident_id IS NOT NULL)"
     t.index ["email_status", "id"], name: "index_service_notification_events_on_email_status_and_id"
     t.index ["event_key"], name: "index_service_notification_events_on_event_key", unique: true
     t.index ["product_inventory_id"], name: "index_service_notification_events_on_product_inventory_id"
     t.index ["user_id"], name: "index_service_notification_events_on_user_id"
     t.check_constraint "(email_status::text = ANY (ARRAY['not_applicable'::character varying::text, 'pending'::character varying::text, 'sending'::character varying::text, 'sent'::character varying::text, 'failed'::character varying::text, 'suppressed'::character varying::text, 'unknown'::character varying::text])) AND email_attempts >= 0", name: "service_notification_events_delivery"
+    t.check_constraint "kind::text = 'billing_incident'::text AND billing_incident_id IS NOT NULL AND shop_id IS NOT NULL OR kind::text <> 'billing_incident'::text AND billing_incident_id IS NULL AND shop_id IS NULL", name: "service_notification_events_billing_source"
     t.check_constraint "kind::text = 'stock_low'::text AND product_inventory_id IS NOT NULL AND email_status::text <> 'not_applicable'::text OR kind::text = 'password_changed'::text AND product_inventory_id IS NULL AND email_status::text <> 'not_applicable'::text OR (kind::text <> ALL (ARRAY['stock_low'::character varying::text, 'password_changed'::character varying::text])) AND product_inventory_id IS NULL AND email_status::text = 'not_applicable'::text", name: "service_notification_events_source"
-    t.check_constraint "kind::text = ANY (ARRAY['email_verification_requested'::character varying::text, 'email_change_requested'::character varying::text, 'secondary_email_requested'::character varying::text, 'password_reset_requested'::character varying::text, 'password_changed'::character varying::text, 'stock_low'::character varying::text])", name: "service_notification_events_kind"
+    t.check_constraint "kind::text = ANY (ARRAY['email_verification_requested'::character varying, 'email_change_requested'::character varying, 'secondary_email_requested'::character varying, 'password_reset_requested'::character varying, 'password_changed'::character varying, 'stock_low'::character varying, 'billing_incident'::character varying]::text[])", name: "service_notification_events_kind"
   end
 
   create_table "sessions", force: :cascade do |t|
@@ -2021,6 +2509,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_10_120000) do
     t.boolean "restricted", default: false, null: false
     t.bigint "selected_shop_id"
     t.bigint "shop_context_version", default: 0, null: false
+    t.bigint "admin_moderation_generation", default: 0, null: false
     t.index ["selected_shop_id"], name: "index_sessions_on_selected_shop_id"
     t.index ["user_id"], name: "index_sessions_on_user_id"
     t.check_constraint "shop_context_version >= 0", name: "sessions_shop_context_version_check"
@@ -2483,6 +2972,89 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_10_120000) do
   add_foreign_key "account_mail_deliveries", "users"
   add_foreign_key "active_storage_attachments", "active_storage_blobs", column: "blob_id"
   add_foreign_key "active_storage_variant_records", "active_storage_blobs", column: "blob_id"
+  add_foreign_key "admin_support_realtime_grants", "conversations", on_delete: :cascade
+  add_foreign_key "admin_support_realtime_grants", "sessions", on_delete: :cascade
+  add_foreign_key "billing_accounting_period_events", "billing_accounting_periods", column: ["billing_accounting_period_id", "shop_id"], primary_key: ["id", "shop_id"], name: "billing_period_event_fk"
+  add_foreign_key "billing_accounting_period_events", "shops"
+  add_foreign_key "billing_accounting_period_events", "users", column: "actor_id"
+  add_foreign_key "billing_accounting_periods", "billing_issuers", column: ["billing_issuer_id", "shop_id"], primary_key: ["id", "shop_id"], name: "billing_period_issuer_fk"
+  add_foreign_key "billing_accounting_periods", "shops"
+  add_foreign_key "billing_accounting_periods", "users", column: "confirmed_by_id"
+  add_foreign_key "billing_credit_fees", "billing_documents", column: ["billing_document_id", "shop_id", "original_invoice_id", "document_kind"], primary_key: ["id", "shop_id", "original_invoice_id", "kind"], name: "fk_billing_credit_fee_document"
+  add_foreign_key "billing_credit_fees", "billing_invoice_fees", column: ["billing_invoice_fee_id", "shop_id", "original_invoice_id"], primary_key: ["id", "shop_id", "billing_document_id"], name: "fk_billing_credit_fee_original"
+  add_foreign_key "billing_credit_fees", "shops"
+  add_foreign_key "billing_credit_lines", "billing_documents", column: ["billing_document_id", "shop_id", "original_invoice_id", "document_kind"], primary_key: ["id", "shop_id", "original_invoice_id", "kind"], name: "fk_billing_credit_line_document"
+  add_foreign_key "billing_credit_lines", "billing_invoice_lines", column: ["billing_invoice_line_id", "shop_id", "original_invoice_id"], primary_key: ["id", "shop_id", "billing_document_id"], name: "fk_billing_credit_line_original"
+  add_foreign_key "billing_credit_lines", "shops"
+  add_foreign_key "billing_delivery_observations", "billing_email_deliveries", column: ["billing_email_delivery_id", "shop_id"], primary_key: ["id", "shop_id"], name: "fk_billing_observations_delivery"
+  add_foreign_key "billing_delivery_observations", "shops"
+  add_foreign_key "billing_delivery_reconciliations", "billing_email_delivery_events", column: ["billing_email_delivery_event_id", "shop_id", "billing_email_delivery_id"], primary_key: ["id", "shop_id", "billing_email_delivery_id"], name: "fk_billing_reconciliation_event"
+  add_foreign_key "billing_delivery_reconciliations", "billing_incidents", column: ["billing_incident_id", "shop_id", "billing_email_delivery_id"], primary_key: ["id", "shop_id", "billing_email_delivery_id"], name: "fk_billing_reconciliation_incident"
+  add_foreign_key "billing_delivery_reconciliations", "shops"
+  add_foreign_key "billing_delivery_reconciliations", "users", column: "actor_id"
+  add_foreign_key "billing_document_deliveries", "billing_documents", column: ["billing_document_id", "shop_id", "document_kind"], primary_key: ["id", "shop_id", "kind"], name: "fk_billing_delivery_document"
+  add_foreign_key "billing_document_deliveries", "delivery_notes", column: ["delivery_note_id", "shop_id"], primary_key: ["id", "shop_id"], name: "fk_billing_delivery_note"
+  add_foreign_key "billing_document_deliveries", "shops"
+  add_foreign_key "billing_document_files", "billing_documents", column: ["billing_document_id", "shop_id"], primary_key: ["id", "shop_id"]
+  add_foreign_key "billing_document_files", "shops"
+  add_foreign_key "billing_documents", "billing_documents", column: ["original_invoice_id", "shop_id", "original_kind"], primary_key: ["id", "shop_id", "kind"], name: "fk_billing_document_original"
+  add_foreign_key "billing_documents", "billing_issuer_shops", column: ["shop_id", "billing_issuer_id"], primary_key: ["shop_id", "billing_issuer_id"], name: "fk_billing_document_issuer_shop"
+  add_foreign_key "billing_documents", "billing_issuers"
+  add_foreign_key "billing_documents", "invoice_draft_versions", column: ["invoice_draft_version_id", "shop_id", "invoice_draft_id"], primary_key: ["id", "shop_id", "invoice_draft_id"], name: "fk_billing_document_version"
+  add_foreign_key "billing_documents", "invoice_drafts", column: ["invoice_draft_id", "shop_id"], primary_key: ["id", "shop_id"], name: "fk_billing_document_draft"
+  add_foreign_key "billing_documents", "shops"
+  add_foreign_key "billing_eligibility_decisions", "billing_eligibility_reviews", column: ["billing_eligibility_review_id", "shop_id", "billing_incident_id"], primary_key: ["id", "shop_id", "billing_incident_id"], name: "fk_billing_decision_review"
+  add_foreign_key "billing_eligibility_decisions", "shops"
+  add_foreign_key "billing_eligibility_decisions", "users", column: "actor_id"
+  add_foreign_key "billing_eligibility_reviews", "billing_incidents", column: ["billing_incident_id", "shop_id"], primary_key: ["id", "shop_id"], name: "fk_billing_eligibility_review_incident"
+  add_foreign_key "billing_eligibility_reviews", "shops"
+  add_foreign_key "billing_eligibility_reviews", "users", column: "actor_id"
+  add_foreign_key "billing_email_channel_evaluations", "billing_documents", column: ["billing_document_id", "shop_id"], primary_key: ["id", "shop_id"], name: "fk_billing_email_channel_evaluation_document"
+  add_foreign_key "billing_email_channel_evaluations", "billing_email_consent_events", column: ["billing_email_consent_event_id", "shop_id", "professional_customer_id", "professional_contact_id", "recipient_digest"], primary_key: ["id", "shop_id", "professional_customer_id", "professional_contact_id", "recipient_digest"], name: "fk_billing_email_channel_evaluation_consent"
+  add_foreign_key "billing_email_channel_evaluations", "billing_email_deliveries", name: "fk_billing_email_channel_evaluation_delivery"
+  add_foreign_key "billing_email_channel_evaluations", "professional_contacts", column: ["professional_contact_id", "shop_id", "professional_customer_id"], primary_key: ["id", "shop_id", "professional_customer_id"], name: "fk_billing_email_channel_evaluation_contact"
+  add_foreign_key "billing_email_channel_evaluations", "professional_customers", column: ["professional_customer_id", "shop_id"], primary_key: ["id", "shop_id"], name: "fk_billing_email_channel_evaluation_customer"
+  add_foreign_key "billing_email_channel_evaluations", "shops"
+  add_foreign_key "billing_email_consent_events", "professional_contacts", column: ["professional_contact_id", "shop_id", "professional_customer_id"], primary_key: ["id", "shop_id", "professional_customer_id"], name: "fk_billing_email_consent_contact"
+  add_foreign_key "billing_email_consent_events", "professional_customers", column: ["professional_customer_id", "shop_id"], primary_key: ["id", "shop_id"], name: "fk_billing_email_consent_customer"
+  add_foreign_key "billing_email_consent_events", "shops"
+  add_foreign_key "billing_email_consent_events", "users", column: "evidence_verified_by_id", name: "fk_billing_email_consent_verifier"
+  add_foreign_key "billing_email_consent_events", "users", column: "recorded_by_id"
+  add_foreign_key "billing_email_deliveries", "billing_document_files", column: ["billing_document_file_id", "shop_id", "billing_document_id"], primary_key: ["id", "shop_id", "billing_document_id"], name: "fk_billing_email_delivery_file"
+  add_foreign_key "billing_email_deliveries", "billing_documents", column: ["billing_document_id", "shop_id"], primary_key: ["id", "shop_id"], name: "fk_billing_email_delivery_document"
+  add_foreign_key "billing_email_deliveries", "professional_contacts", column: ["professional_contact_id", "shop_id", "professional_customer_id"], primary_key: ["id", "shop_id", "professional_customer_id"], name: "fk_billing_email_delivery_contact"
+  add_foreign_key "billing_email_deliveries", "professional_customers", column: ["professional_customer_id", "shop_id"], primary_key: ["id", "shop_id"], name: "fk_billing_email_delivery_customer"
+  add_foreign_key "billing_email_deliveries", "sessions", column: "request_session_id", on_delete: :nullify
+  add_foreign_key "billing_email_deliveries", "shops"
+  add_foreign_key "billing_email_deliveries", "users", column: "actor_id"
+  add_foreign_key "billing_email_delivery_events", "billing_email_deliveries", column: ["billing_email_delivery_id", "shop_id"], primary_key: ["id", "shop_id"], name: "fk_billing_email_event_delivery"
+  add_foreign_key "billing_email_delivery_events", "shops"
+  add_foreign_key "billing_execution_authorizations", "billing_email_deliveries", column: ["billing_email_delivery_id", "shop_id", "billing_document_id"], primary_key: ["id", "shop_id", "billing_document_id"], name: "fk_billing_execution_delivery"
+  add_foreign_key "billing_execution_authorizations", "billing_email_deliveries", column: ["predecessor_delivery_id", "shop_id", "billing_document_id"], primary_key: ["id", "shop_id", "billing_document_id"], name: "fk_billing_execution_predecessor"
+  add_foreign_key "billing_execution_authorizations", "shops"
+  add_foreign_key "billing_local_simulations", "billing_execution_authorizations", column: ["billing_execution_authorization_id", "shop_id", "billing_document_id", "billing_email_delivery_id"], primary_key: ["id", "shop_id", "billing_document_id", "billing_email_delivery_id"], name: "fk_billing_local_simulation_authorization"
+  add_foreign_key "billing_local_simulations", "shops"
+  add_foreign_key "billing_execution_eligibility_evidences", "billing_eligibility_decisions", column: ["billing_eligibility_decision_id", "shop_id", "billing_incident_id"], primary_key: ["id", "shop_id", "billing_incident_id"], name: "fk_billing_execution_eligibility_decision"
+  add_foreign_key "billing_execution_eligibility_evidences", "billing_email_deliveries", column: ["billing_email_delivery_id", "shop_id", "billing_document_id"], primary_key: ["id", "shop_id", "billing_document_id"], name: "fk_billing_execution_eligibility_delivery"
+  add_foreign_key "billing_execution_eligibility_evidences", "billing_execution_authorizations", column: ["billing_execution_authorization_id", "shop_id", "billing_document_id"], primary_key: ["id", "shop_id", "billing_document_id"], name: "fk_billing_execution_eligibility_auth"
+  add_foreign_key "billing_execution_eligibility_evidences", "billing_incidents", column: ["billing_incident_id", "shop_id", "billing_email_delivery_id"], primary_key: ["id", "shop_id", "billing_email_delivery_id"], name: "fk_billing_execution_eligibility_incident"
+  add_foreign_key "billing_execution_eligibility_evidences", "shops"
+  add_foreign_key "billing_execution_evidences", "billing_delivery_reconciliations", column: ["billing_delivery_reconciliation_id", "shop_id", "billing_email_delivery_id"], primary_key: ["id", "shop_id", "billing_email_delivery_id"], name: "fk_billing_execution_evidence_decision"
+  add_foreign_key "billing_execution_evidences", "billing_email_deliveries", column: ["billing_email_delivery_id", "shop_id", "billing_document_id"], primary_key: ["id", "shop_id", "billing_document_id"], name: "fk_billing_execution_evidence_delivery"
+  add_foreign_key "billing_execution_evidences", "billing_execution_authorizations", column: ["billing_execution_authorization_id", "shop_id", "billing_document_id"], primary_key: ["id", "shop_id", "billing_document_id"], name: "fk_billing_execution_evidence_authorization"
+  add_foreign_key "billing_execution_evidences", "shops"
+  add_foreign_key "billing_incidents", "billing_email_deliveries", column: ["billing_email_delivery_id", "shop_id"], primary_key: ["id", "shop_id"], name: "fk_billing_incidents_delivery"
+  add_foreign_key "billing_incidents", "billing_issuer_shops", column: ["shop_id", "billing_issuer_id"], primary_key: ["shop_id", "billing_issuer_id"], name: "fk_billing_incidents_issuer"
+  add_foreign_key "billing_incidents", "shops"
+  add_foreign_key "billing_incidents", "users", column: "resolved_by_id"
+  add_foreign_key "billing_invoice_fees", "billing_document_deliveries", column: ["billing_document_id", "shop_id", "delivery_note_id"], primary_key: ["billing_document_id", "shop_id", "delivery_note_id"], name: "fk_billing_invoice_fee_delivery"
+  add_foreign_key "billing_invoice_fees", "shops"
+  add_foreign_key "billing_invoice_fees", "users", column: "actor_id"
+  add_foreign_key "billing_invoice_lines", "billing_document_deliveries", column: ["billing_document_id", "shop_id", "delivery_note_id"], primary_key: ["billing_document_id", "shop_id", "delivery_note_id"], name: "fk_billing_invoice_line_delivery"
+  add_foreign_key "billing_invoice_lines", "shops"
+  add_foreign_key "billing_issuer_shops", "billing_issuers"
+  add_foreign_key "billing_issuer_shops", "shops"
+  add_foreign_key "billing_issuers", "shops"
   add_foreign_key "cart_items", "carts", column: ["cart_id", "shop_id"], primary_key: ["id", "shop_id"], on_delete: :cascade
   add_foreign_key "cart_items", "products", column: ["product_id", "shop_id"], primary_key: ["id", "shop_id"]
   add_foreign_key "cart_items", "shops"
@@ -2533,6 +3105,10 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_10_120000) do
   add_foreign_key "conversations", "orders", column: ["order_id", "shop_id"], primary_key: ["id", "shop_id"]
   add_foreign_key "conversations", "shops"
   add_foreign_key "conversations", "users", column: "created_by_id"
+  add_foreign_key "delivery_note_buyer_attributions", "billing_document_deliveries", column: ["shop_id", "delivery_note_id"], primary_key: ["shop_id", "delivery_note_id"], name: "delivery_note_buyer_billed_fk"
+  add_foreign_key "delivery_note_buyer_attributions", "delivery_notes", column: ["delivery_note_id", "shop_id"], primary_key: ["id", "shop_id"], name: "delivery_note_buyer_note_fk"
+  add_foreign_key "delivery_note_buyer_attributions", "shops"
+  add_foreign_key "delivery_note_buyer_attributions", "users"
   add_foreign_key "delivery_notes", "order_events", column: ["order_event_id", "shop_id", "order_id"], primary_key: ["id", "shop_id", "order_id"]
   add_foreign_key "delivery_notes", "orders", column: ["order_id", "shop_id"], primary_key: ["id", "shop_id"]
   add_foreign_key "delivery_notes", "professional_customers", column: ["professional_customer_id", "shop_id"], primary_key: ["id", "shop_id"]
@@ -2777,6 +3353,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_10_120000) do
   add_foreign_key "seller_professional_customer_exports", "sessions", on_delete: :nullify
   add_foreign_key "seller_professional_customer_exports", "shops"
   add_foreign_key "seller_professional_customer_exports", "users"
+  add_foreign_key "service_notification_events", "billing_incidents", column: ["billing_incident_id", "shop_id"], primary_key: ["id", "shop_id"], name: "fk_service_events_billing_incident"
   add_foreign_key "service_notification_events", "product_inventories", on_delete: :cascade
   add_foreign_key "service_notification_events", "users", on_delete: :cascade
   add_foreign_key "sessions", "shops", column: "selected_shop_id", on_delete: :nullify
@@ -2835,4 +3412,56 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_10_120000) do
   add_foreign_key "weekly_offer_targets", "weekly_offers", column: ["weekly_offer_id", "shop_id"], primary_key: ["id", "shop_id"]
   add_foreign_key "weekly_offers", "shops"
   add_foreign_key "weekly_offers", "users", column: "created_by_id"
+
+  execute "CREATE OR REPLACE FUNCTION public.prevent_billing_record_mutation()\n RETURNS trigger\n LANGUAGE plpgsql\nAS $function$\nBEGIN\n  RAISE EXCEPTION 'billing records are immutable' USING ERRCODE = '55000';\nEND;\n$function$\n"
+  execute "CREATE OR REPLACE FUNCTION public.prevent_billing_issuer_identity_change()\n RETURNS trigger\n LANGUAGE plpgsql\nAS $function$\nBEGIN\n  IF NEW.shop_id IS DISTINCT FROM OLD.shop_id OR NEW.legal_reference IS DISTINCT FROM OLD.legal_reference\n    OR NEW.legal_identity IS DISTINCT FROM OLD.legal_identity THEN\n    RAISE EXCEPTION 'billing issuer identity is immutable' USING ERRCODE = '55000';\n  END IF;\n  RETURN NEW;\nEND;\n$function$\n"
+  execute "CREATE OR REPLACE FUNCTION public.billing_accounting_period_history()\n RETURNS trigger\n LANGUAGE plpgsql\n SECURITY DEFINER\n SET search_path TO 'pg_catalog', 'public', 'pg_temp'\nAS $function$\nBEGIN\n  IF TG_OP = 'UPDATE' AND\n    (OLD.shop_id, OLD.billing_issuer_id, OLD.starts_on) IS DISTINCT FROM\n    (NEW.shop_id, NEW.billing_issuer_id, NEW.starts_on) THEN\n    RAISE EXCEPTION 'Accounting period identity cannot be changed' USING ERRCODE = '23514';\n  END IF;\n  IF TG_OP = 'UPDATE' AND OLD.closed_on IS NOT NULL AND NEW.closed_on IS NULL THEN\n    RAISE EXCEPTION 'Verified closure cannot be cleared' USING ERRCODE = '23514';\n  END IF;\n  IF NEW.closed_on IS NOT NULL AND (TG_OP = 'INSERT' OR\n    (OLD.closed_on, OLD.confirmed_at, OLD.confirmed_by_id, OLD.evidence_reference, OLD.change_reason)\n    IS DISTINCT FROM\n    (NEW.closed_on, NEW.confirmed_at, NEW.confirmed_by_id, NEW.evidence_reference, NEW.change_reason)) THEN\n    INSERT INTO public.billing_accounting_period_events\n      (shop_id, billing_accounting_period_id, actor_id, action, previous_closed_on,\n       closed_on, reason, evidence_reference, created_at, updated_at)\n    VALUES\n      (NEW.shop_id, NEW.id, NEW.confirmed_by_id, CASE WHEN TG_OP = 'INSERT' OR OLD.closed_on IS NULL\n        THEN 'close' ELSE 'correct' END, CASE WHEN TG_OP = 'INSERT' THEN NULL ELSE OLD.closed_on END,\n       NEW.closed_on, NEW.change_reason, NEW.evidence_reference, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP);\n  END IF;\n  RETURN NEW;\nEND;\n$function$\n"
+  execute "CREATE OR REPLACE FUNCTION public.guard_delivery_note_buyer_attribution()\n RETURNS trigger\n LANGUAGE plpgsql\nAS $function$\nDECLARE source_user_id bigint;\nBEGIN\n  IF TG_OP = 'UPDATE' THEN\n    RAISE EXCEPTION 'Attribution is immutable' USING ERRCODE = '55000';\n  END IF;\n  SELECT o.user_id INTO source_user_id FROM delivery_notes n\n  JOIN orders o ON o.id = n.order_id AND o.shop_id = n.shop_id\n  WHERE n.id = NEW.delivery_note_id AND n.shop_id = NEW.shop_id FOR SHARE OF o;\n  IF source_user_id IS NULL OR source_user_id <> NEW.user_id THEN\n    RAISE EXCEPTION 'Attribution does not match the source buyer' USING ERRCODE = '23514';\n  END IF;\n  RETURN NEW;\nEND;\n$function$\n"
+  execute "DO $$\nBEGIN\n  IF NOT EXISTS (\n    SELECT 1 FROM pg_catalog.pg_roles\n    WHERE rolname = 'billing_history_writer' AND NOT rolcanlogin AND NOT rolsuper\n      AND NOT rolcreatedb AND NOT rolcreaterole AND NOT rolinherit\n      AND NOT rolreplication AND NOT rolbypassrls\n  ) THEN\n    RAISE EXCEPTION 'A restricted billing_history_writer role must be provisioned first';\n  END IF;\nEND;\n$$;\n"
+  execute "REVOKE INSERT, UPDATE, DELETE ON billing_accounting_period_events FROM PUBLIC"
+  execute "REVOKE DELETE ON delivery_note_buyer_attributions FROM PUBLIC"
+  execute "GRANT USAGE ON SCHEMA public TO billing_history_writer"
+  execute "GRANT INSERT ON billing_accounting_period_events TO billing_history_writer"
+  execute "GRANT USAGE, SELECT ON SEQUENCE billing_accounting_period_events_id_seq TO billing_history_writer"
+  execute "ALTER FUNCTION billing_accounting_period_history() OWNER TO billing_history_writer"
+  execute "CREATE TRIGGER billing_document_files_immutable BEFORE DELETE OR UPDATE ON public.billing_document_files FOR EACH ROW EXECUTE FUNCTION prevent_billing_record_mutation()"
+  execute "CREATE TRIGGER billing_delivery_observations_immutable BEFORE DELETE OR UPDATE ON public.billing_delivery_observations FOR EACH ROW EXECUTE FUNCTION prevent_billing_record_mutation()"
+  execute "CREATE TRIGGER billing_delivery_reconciliations_immutable BEFORE DELETE OR UPDATE ON public.billing_delivery_reconciliations FOR EACH ROW EXECUTE FUNCTION prevent_billing_record_mutation()"
+  execute "CREATE TRIGGER billing_execution_authorizations_immutable BEFORE DELETE OR UPDATE ON public.billing_execution_authorizations FOR EACH ROW EXECUTE FUNCTION prevent_billing_record_mutation()"
+  execute "CREATE TRIGGER billing_execution_eligibility_evidences_immutable BEFORE DELETE OR UPDATE ON public.billing_execution_eligibility_evidences FOR EACH ROW EXECUTE FUNCTION prevent_billing_record_mutation()"
+  execute "CREATE TRIGGER billing_execution_evidences_immutable BEFORE DELETE OR UPDATE ON public.billing_execution_evidences FOR EACH ROW EXECUTE FUNCTION prevent_billing_record_mutation()"
+  execute "CREATE TRIGGER billing_local_simulations_immutable BEFORE DELETE OR UPDATE ON public.billing_local_simulations FOR EACH ROW EXECUTE FUNCTION prevent_billing_record_mutation()"
+  execute "CREATE TRIGGER billing_eligibility_decisions_immutable BEFORE DELETE OR UPDATE ON public.billing_eligibility_decisions FOR EACH ROW EXECUTE FUNCTION prevent_billing_record_mutation()"
+  execute "CREATE TRIGGER billing_eligibility_reviews_immutable BEFORE DELETE OR UPDATE ON public.billing_eligibility_reviews FOR EACH ROW EXECUTE FUNCTION prevent_billing_record_mutation()"
+  execute "CREATE TRIGGER billing_documents_immutable BEFORE DELETE OR UPDATE ON public.billing_documents FOR EACH ROW EXECUTE FUNCTION prevent_billing_record_mutation()"
+  execute "CREATE TRIGGER billing_document_deliveries_immutable BEFORE DELETE OR UPDATE ON public.billing_document_deliveries FOR EACH ROW EXECUTE FUNCTION prevent_billing_record_mutation()"
+  execute "CREATE TRIGGER billing_invoice_lines_immutable BEFORE DELETE OR UPDATE ON public.billing_invoice_lines FOR EACH ROW EXECUTE FUNCTION prevent_billing_record_mutation()"
+  execute "CREATE TRIGGER billing_credit_lines_immutable BEFORE DELETE OR UPDATE ON public.billing_credit_lines FOR EACH ROW EXECUTE FUNCTION prevent_billing_record_mutation()"
+  execute "CREATE TRIGGER billing_invoice_fees_immutable BEFORE DELETE OR UPDATE ON public.billing_invoice_fees FOR EACH ROW EXECUTE FUNCTION prevent_billing_record_mutation()"
+  execute "CREATE TRIGGER billing_credit_fees_immutable BEFORE DELETE OR UPDATE ON public.billing_credit_fees FOR EACH ROW EXECUTE FUNCTION prevent_billing_record_mutation()"
+  execute "CREATE TRIGGER billing_issuer_identity_immutable BEFORE UPDATE ON public.billing_issuers FOR EACH ROW EXECUTE FUNCTION prevent_billing_issuer_identity_change()"
+  execute "CREATE TRIGGER billing_accounting_period_history AFTER INSERT OR UPDATE ON public.billing_accounting_periods FOR EACH ROW EXECUTE FUNCTION billing_accounting_period_history()"
+  execute "CREATE TRIGGER delivery_note_buyer_attribution_guard BEFORE INSERT OR UPDATE ON public.delivery_note_buyer_attributions FOR EACH ROW EXECUTE FUNCTION guard_delivery_note_buyer_attribution()"
+  execute <<~SQL
+    CREATE FUNCTION public.validate_billing_email_channel_evaluation_identity() RETURNS trigger
+    LANGUAGE plpgsql
+    AS $function$
+    DECLARE delivery_row record;
+    BEGIN
+      SELECT shop_id, billing_document_id, professional_customer_id, professional_contact_id, recipient_digest
+        INTO delivery_row FROM public.billing_email_deliveries WHERE id = NEW.billing_email_delivery_id;
+      IF NOT FOUND OR delivery_row.shop_id <> NEW.shop_id OR
+          delivery_row.billing_document_id <> NEW.billing_document_id OR
+          delivery_row.professional_customer_id <> NEW.professional_customer_id OR
+          delivery_row.professional_contact_id <> NEW.professional_contact_id OR
+          delivery_row.recipient_digest <> NEW.recipient_digest THEN
+        RAISE EXCEPTION 'billing email channel evaluation identity mismatch' USING ERRCODE = '23503';
+      END IF;
+      RETURN NEW;
+    END;
+    $function$
+  SQL
+  execute "CREATE TRIGGER billing_email_consent_events_immutable BEFORE UPDATE OR DELETE ON public.billing_email_consent_events FOR EACH ROW EXECUTE FUNCTION prevent_billing_record_mutation()"
+  execute "CREATE TRIGGER billing_email_channel_evaluations_immutable BEFORE UPDATE OR DELETE ON public.billing_email_channel_evaluations FOR EACH ROW EXECUTE FUNCTION prevent_billing_record_mutation()"
+  execute "CREATE TRIGGER billing_email_channel_evaluation_identity BEFORE INSERT ON public.billing_email_channel_evaluations FOR EACH ROW EXECUTE FUNCTION validate_billing_email_channel_evaluation_identity()"
 end

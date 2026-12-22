@@ -14,6 +14,7 @@ class InvoiceDraftConcurrencyTest < ActiveSupport::TestCase
       deliver_professional_order(order)
       @note = order.reload.delivery_note
     end
+
     @month = @note.delivered_at.in_time_zone("Paris").strftime("%Y-%m")
     Current.reset
   end
@@ -279,5 +280,223 @@ class InvoiceDraftConcurrencyTest < ActiveSupport::TestCase
       threads.map { |thread| Timeout.timeout(30) { thread.value } }
     ensure
       threads&.each { |thread| thread.join(30) }
+    end
+end
+
+class InvoiceDraftV1ConcurrencyTest < ActiveSupport::TestCase
+  include ProfessionalScenarioHelper
+  self.use_transactional_tests = false
+
+  setup do
+    @original_seller = users(:one).seller?
+    build_professional_scenario
+    ActsAsTenant.with_tenant(@shop) do
+      order = submit_professional_order
+      deliver_professional_order(order)
+      @note = order.reload.delivery_note
+    end
+    @month = @note.delivered_at.in_time_zone("Paris").strftime("%Y-%m")
+    Current.reset
+  end
+
+  teardown do
+    Current.reset
+    ActsAsTenant.without_tenant do
+      [
+        InvoiceDraftEvent, InvoiceDraftVersion, InvoiceDraftDelivery, InvoiceDraft, DeliveryNote,
+        OrderEvent, OrderFulfillmentProposal, OrderPriceProposal, OrderCancellationRequest, OrderItem, Order,
+        StockMovement, StockReservation, ProductInventory, CartItem, Cart,
+        ProfessionalCustomerEvent, ProfessionalCustomerAccess, ProfessionalContact, ProfessionalAddress, ProfessionalCustomer,
+        FulfillmentSlot, FulfillmentPoint, ProductPriceRule, Product
+      ].each { |model| model.where(shop_id: @shop.id).delete_all }
+      @shop.delete
+    end
+    @seller_session.destroy!
+    @buyer_session.destroy!
+    @shop.seller_application.delete
+    @seller.update!(seller: @original_seller)
+  end
+
+  test "eligible note reservation is unique and abandonment releases it" do
+    with_seller do
+      assert_empty InvoiceDraftSourceCheck.note_reasons(@note)
+      draft = InvoiceDraftWorkflow.prepare!(actor: @seller, customer_id: @customer.id, month: @month,
+        note_ids: [ @note.id ], key: "v1-reserve")
+      assert_equal 1, InvoiceDraftDelivery.where(delivery_note: @note, released_at: nil).count
+      assert_raises(InvoiceDraftWorkflow::AlreadyIncluded) do
+        InvoiceDraftWorkflow.prepare!(actor: @seller, customer_id: @customer.id, month: @month,
+          note_ids: [ @note.id ], key: "v1-duplicate")
+      end
+      InvoiceDraftWorkflow.abandon!(actor: @seller, draft_id: draft.id)
+      assert_equal 0, InvoiceDraftDelivery.where(delivery_note: @note, released_at: nil).count
+      replacement = InvoiceDraftWorkflow.prepare!(actor: @seller, customer_id: @customer.id, month: @month,
+        note_ids: [ @note.id ], key: "v1-replacement")
+      assert_equal [ @note.id ], replacement.delivery_notes.pluck(:id)
+    end
+  end
+
+  test "eligible note rejects an unauthorized buyer without reserving it" do
+    Current.session = @buyer_session
+    ActsAsTenant.with_tenant(@shop) do
+      assert_empty InvoiceDraftSourceCheck.note_reasons(@note)
+      assert_raises(Pundit::NotAuthorizedError) do
+        InvoiceDraftWorkflow.prepare!(actor: @buyer, customer_id: @customer.id, month: @month,
+          note_ids: [ @note.id ], key: "v1-unauthorized")
+      end
+      assert_empty InvoiceDraft.all
+      assert_empty InvoiceDraftDelivery.all
+    end
+  ensure
+    Current.reset
+  end
+
+  test "failure while recording preparation rolls back the eligible note reservation" do
+    with_seller do
+      assert_empty InvoiceDraftSourceCheck.note_reasons(@note)
+      fail_event = -> { throw :abort if action == "prepare" }
+      InvoiceDraftEvent.set_callback(:create, :before, fail_event)
+      begin
+        assert_raises(ActiveRecord::RecordNotSaved) do
+          InvoiceDraftWorkflow.prepare!(actor: @seller, customer_id: @customer.id, month: @month,
+            note_ids: [ @note.id ], key: "v1-failed")
+        end
+      ensure
+        InvoiceDraftEvent.skip_callback(:create, :before, fail_event)
+      end
+      assert_empty InvoiceDraft.all
+      assert_empty InvoiceDraftDelivery.all
+      assert_empty InvoiceDraftEvent.all
+    end
+  end
+
+  test "concurrent eligible preparations reserve a delivery at most once" do
+    assert_empty ActsAsTenant.with_tenant(@shop) { InvoiceDraftSourceCheck.note_reasons(@note) }
+    results = race do |index|
+      InvoiceDraftWorkflow.prepare!(actor: @seller, customer_id: @customer.id, month: @month,
+        note_ids: [ @note.id ], key: "v1-race-#{index}")
+      :prepared
+    rescue InvoiceDraftWorkflow::AlreadyIncluded
+      :already_included
+    end
+    assert_equal [ :already_included, :prepared ], results.sort
+    ActsAsTenant.with_tenant(@shop) do
+      assert_equal 1, InvoiceDraft.count
+      assert_equal 1, InvoiceDraftDelivery.where(delivery_note: @note, released_at: nil).count
+      assert_equal [ "prepare" ], InvoiceDraftEvent.pluck(:action)
+    end
+  end
+
+  test "monthly and manual preparations serialize with an observed postgres blocker" do
+    worker = nil
+    details = nil
+    pids = Queue.new
+    result = nil
+    ActsAsTenant.with_tenant(@shop) do
+      Current.session = @seller_session
+      ActiveRecord::Base.transaction do
+        connection = ActiveRecord::Base.connection
+        blocker_pid = connection.select_value("SELECT pg_backend_pid()").to_i
+        assert_equal "billing_app", connection.select_value("SELECT current_user")
+        first = InvoiceDraftWorkflow.prepare!(actor: @seller, customer_id: @customer.id, month: @month,
+          note_ids: [], key: "v1-lock-month", all_available: true, expected_note_ids: [ @note.id ])
+        assert_equal [ @note.id ], first.delivery_notes.pluck(:id)
+        worker = Thread.new do
+          ActiveRecord::Base.connection_pool.with_connection do |other|
+            Current.session = Session.find(@seller_session.id)
+            ActsAsTenant.with_tenant(Shop.find(@shop.id)) do
+              actor = User.find(@seller.id)
+              pids << [ other.select_value("SELECT pg_backend_pid()").to_i, other.select_value("SELECT current_user") ]
+              begin
+                InvoiceDraftWorkflow.prepare!(actor: actor, customer_id: @customer.id, month: @month,
+                  note_ids: [ @note.id ], key: "v1-lock-manual")
+                :prepared
+              rescue InvoiceDraftWorkflow::AlreadyIncluded
+                :already_included
+              end
+            end
+          ensure
+            Current.reset
+          end
+        end
+        worker_pid, worker_role = Timeout.timeout(10) { pids.pop }
+        assert_not_equal blocker_pid, worker_pid
+        assert_equal "billing_app", worker_role
+        sql = ActiveRecord::Base.sanitize_sql_array([ <<~SQL, blocker_pid, worker_pid ])
+          SELECT state, wait_event_type, wait_event, query, ? = ANY(pg_blocking_pids(pid)) AS blocked_by_owner
+          FROM pg_stat_activity WHERE pid = ?
+        SQL
+        Timeout.timeout(10) do
+          ActiveRecord::Base.uncached do
+            loop do
+              connection.execute("SELECT pg_stat_clear_snapshot()")
+              details = connection.select_one(sql)
+              break if details && details["state"] == "active" &&
+                details["wait_event_type"] == "Lock" && details["blocked_by_owner"]
+
+              sleep 0.02
+            end
+          end
+        end
+        assert_equal "transactionid", details.fetch("wait_event")
+        assert_includes details.fetch("query"), '"users"'
+        assert_includes details.fetch("query"), "FOR NO KEY UPDATE"
+      end
+      result = Timeout.timeout(30) { worker.value }
+      assert_equal :already_included, result
+      assert_equal 1, InvoiceDraft.count
+      assert_equal 1, InvoiceDraftDelivery.where(delivery_note: @note, released_at: nil).count
+      assert_equal "month", InvoiceDraft.sole.selection_mode
+      assert_equal [ "prepare" ], InvoiceDraftEvent.pluck(:action)
+      assert_equal 0, BillingDocument.count
+    end
+  ensure
+    worker&.join(30)
+    Current.reset
+  end
+
+  private
+    def with_seller
+      Current.session = @seller_session
+      ActsAsTenant.with_tenant(@shop) { yield }
+    ensure
+      Current.reset
+    end
+
+    def race
+      ready, start = Queue.new, Queue.new
+      threads = 2.times.map do |index|
+        Thread.new do
+          ActiveRecord::Base.connection_pool.with_connection do
+            Current.session = Session.find(@seller_session.id)
+            ActsAsTenant.with_tenant(Shop.find(@shop.id)) do
+              ready << true
+              Timeout.timeout(10) { start.pop }
+              yield index
+            end
+          ensure
+            Current.reset
+          end
+        end
+      end
+      2.times { Timeout.timeout(10) { ready.pop } }
+      2.times { start << true }
+      threads.map { |thread| Timeout.timeout(30) { thread.value } }
+    ensure
+      threads&.each { |thread| thread.join(30) }
+    end
+
+    def build_professional_scenario
+      super
+      ActsAsTenant.with_tenant(@shop) do
+        @product.update!(tax_rate_percent: BigDecimal("5.5"), tax_treatment: "taxable")
+        @product.price_rules.active.each { |rule| rule.update!(superseded_at: Time.current) }
+        [ [ nil, 200 ], [ "professional", 151 ] ].each do |customer_type, price|
+          @product.price_rules.create!(shop: @shop, created_by: @seller, customer_type: customer_type,
+            price_cents: price, price_basis: "ht", gross_unit_ht_cents: price)
+        end
+        point = FulfillmentPoint.create!(name: "Ferme sans frais", mode: "pickup", location: "Cour", fee_cents: 0)
+        @slot = point.fulfillment_slots.create!(shop: @shop, starts_at: 2.days.from_now,
+          ends_at: 2.days.from_now + 1.hour, closes_at: 1.day.from_now, capacity: 10)
+      end
     end
 end

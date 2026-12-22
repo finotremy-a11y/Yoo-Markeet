@@ -67,6 +67,31 @@ class GroupWorkflowTest < ActiveSupport::TestCase
     assert_empty group.group_memberships
   end
 
+  test "a pre-registration invitation survives account purge and requires its verified address once" do
+    email = "pre-registration-#{SecureRandom.hex(6)}@example.test"
+    assert_not User.exists?(email_address: email)
+    group = create_group(email:)
+    invitation = group.group_invitations.sole
+    token = delivered_token
+    original = User.create!(email_address: email, password: "password",
+      unverified_account_expires_at: 1.second.ago)
+    Current.session = original.sessions.create!
+
+    assert_raises(Pundit::NotAuthorizedError) { GroupWorkflow.accept_invitation!(actor: original, token:) }
+    PurgeUnverifiedAccountsJob.perform_now
+    assert_not User.exists?(original.id)
+    assert invitation.reload.usable?
+
+    Current.session = @invitee_session
+    assert_raises(Pundit::NotAuthorizedError) { GroupWorkflow.accept_invitation!(actor: @invitee, token:) }
+    assert_empty group.group_memberships
+    replacement = User.create!(email_address: email, password: "password", email_verified_at: Time.current)
+    Current.session = replacement.sessions.create!
+    assert GroupWorkflow.accept_invitation!(actor: replacement, token:)
+    assert_equal [ [ replacement.id, "primary", "active" ] ], group.group_memberships.pluck(:user_id, :role, :status)
+    assert_raises(GroupWorkflow::InvalidAction) { GroupWorkflow.accept_invitation!(actor: replacement, token:) }
+  end
+
   test "a principal invitation cannot be accepted at its 24-hour expiry boundary" do
     group = create_group
     invitation = group.group_invitations.sole

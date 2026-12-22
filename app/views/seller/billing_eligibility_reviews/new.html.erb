@@ -1,0 +1,46 @@
+<section class="mx-auto w-full max-w-3xl space-y-4 rounded-3xl bg-white p-4 shadow-sm sm:p-8">
+  <h1 class="font-serif text-3xl"><%= t("billing_eligibility_reviews.title") %></h1>
+  <p><%= t("billing_eligibility_reviews.notice") %></p>
+  <p><%= t("billing_eligibility_reviews.incident", id: @incident.id) %></p>
+  <p><%= t("billing_eligibility_reviews.recipient", address: @recipient_email) %></p>
+  <% if @latest_review %>
+    <%= link_to t("billing_eligibility_decisions.open"),
+        new_seller_billing_incident_eligibility_review_decision_path(@incident, @latest_review), class: "inline-block underline" %>
+  <% end %>
+  <%= shop_context_form_with scope: :billing_eligibility_review,
+      url: seller_billing_incident_eligibility_reviews_path(@incident), class: "space-y-4" do |form| %>
+    <%= form.hidden_field :request_key, value: @request_key %>
+    <%= form.hidden_field :recipient_digest, value: @recipient_digest %>
+    <%= form.fields_for :declaration do |declaration| %>
+      <% %w[issuer_category issuer_established recipient_kind recipient_established recipient_taxable operation consent].each do |field| %>
+        <div>
+          <%= declaration.label field, t("billing_eligibility_reviews.fields.#{field}") %>
+          <% choices = case field
+             when "issuer_category" then %w[micro sme]
+             when "recipient_kind" then %w[professional]
+             when "operation" then %w[domestic_goods]
+             else %w[true false]
+             end %>
+          <%= declaration.select field,
+              choices.map { |value| [t("billing_eligibility_reviews.choices.#{value}"), value] },
+              { include_blank: t("billing_eligibility_reviews.choose"), selected: @declaration[field] },
+              required: true, class: "block min-h-11 w-full rounded-xl border p-3" %>
+        </div>
+      <% end %>
+      <div>
+        <%= declaration.label :evidence, t("billing_eligibility_reviews.fields.evidence") %>
+        <p id="billing-review-evidence-help" class="text-sm"><%= t("billing_eligibility_reviews.evidence_help") %></p>
+        <%= declaration.text_field :evidence, value: @declaration["evidence"], required: true, maxlength: 200,
+            aria: { describedby: "billing-review-evidence-help" }, class: "block min-h-11 w-full rounded-xl border p-3" %>
+      </div>
+      <div>
+        <%= declaration.label :review_on, t("billing_eligibility_reviews.fields.review_on") %>
+        <%= declaration.date_field :review_on, value: @declaration["review_on"], required: true,
+            class: "block min-h-11 w-full rounded-xl border p-3" %>
+      </div>
+    <% end %>
+    <%= form.submit t("billing_eligibility_reviews.submit"), data: { turbo_submits_with: t("billing_eligibility_reviews.submitting") },
+        class: "min-h-11 rounded-full bg-emerald-900 px-5 py-2 text-white" %>
+  <% end %>
+  <%= link_to t("billing_eligibility_reviews.back"), personal_notifications_path, class: "inline-block underline" %>
+</section>

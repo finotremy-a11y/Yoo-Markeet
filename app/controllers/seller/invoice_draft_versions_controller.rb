@@ -8,6 +8,8 @@ module Seller
       authorize draft, :update?
       version = InvoiceDraftWorkflow.generate!(actor: Current.user, draft_id: draft.id, key: params[:generation_key])
       redirect_to invoice_draft_version_path(draft, version), notice: t("invoicing.generated")
+    rescue InvoiceDraftWorkflow::InvalidSource => error
+      redirect_to invoice_draft_path(draft), alert: t("invoicing.source_errors.#{error.reason}")
     rescue InvoiceDraftWorkflow::InvalidSelection, InvoiceDraftWorkflow::InvalidTransition
       redirect_to invoice_draft_path(draft), alert: t("invoicing.invalid_transition")
     rescue DraftDocumentPdf::UnsupportedCharacter

@@ -1,0 +1,39 @@
+<section class="mx-auto w-full max-w-3xl space-y-4 rounded-3xl bg-white p-4 shadow-sm sm:p-8">
+  <h1 class="font-serif text-3xl"><%= t(@delivery.billing_document.kind == "credit" ?
+      "billing_retry_simulations.credit_title" : "billing_retry_simulations.title") %></h1>
+  <p><%= t("billing_retry_simulations.notice") %></p>
+  <% if @delivery.billing_document.kind == "credit" %>
+    <p><%= t("billing_retry_simulations.credit_reference", credit: @delivery.billing_document.number,
+        invoice: @delivery.billing_document.original_invoice.number) %></p>
+  <% end %>
+  <p><%= t("personal_notifications.billing_delivery_reference", id: @delivery.id) %></p>
+  <p><%= t("billing_eligibility_reviews.recipient", address: @recipient_email) %></p>
+  <dl>
+    <% @eligibility.each do |field, value| %>
+      <div class="mt-2">
+        <dt class="font-semibold"><%= t("billing_eligibility_reviews.fields.#{field}") %></dt>
+        <dd><%= %w[issuer_category issuer_established recipient_kind recipient_established recipient_taxable operation consent].include?(field) ?
+            t("billing_eligibility_reviews.choices.#{value}") : value %></dd>
+      </div>
+    <% end %>
+  </dl>
+  <%= shop_context_form_with scope: :billing_retry_simulation,
+      url: seller_billing_incident_retry_simulation_path(@incident), class: "space-y-4" do |form| %>
+    <%= form.hidden_field :request_key, value: @request_key %>
+    <%= form.hidden_field :recipient_digest, value: @recipient_digest %>
+    <%= form.fields_for :eligibility do |fields| %>
+      <% @eligibility.each do |key, value| %>
+        <%= fields.hidden_field key, value: value.to_s %>
+      <% end %>
+    <% end %>
+    <div>
+      <%= form.label :recipient_confirmed, t("billing_retry_simulations.confirm_recipient") %>
+      <%= form.select :recipient_confirmed, %w[true false].map { |value| [t("billing_eligibility_reviews.choices.#{value}"), value] },
+          { include_blank: t("billing_eligibility_reviews.choose") }, required: true,
+          class: "block min-h-11 w-full rounded-xl border p-3" %>
+    </div>
+    <%= form.submit t("billing_retry_simulations.submit"), data: { turbo_submits_with: t("billing_eligibility_reviews.submitting") },
+        class: "min-h-11 rounded-full bg-emerald-900 px-5 py-2 text-white" %>
+  <% end %>
+  <%= link_to t("billing_eligibility_reviews.back"), personal_notifications_path, class: "inline-block underline" %>
+</section>

@@ -52,10 +52,7 @@ class FiscalFeeAllocation
 
         weights = rates.transform_values { |group| group.fetch(:gross) }
         method = :gross
-        if weights.values.sum.zero?
-          method = :fallback_20
-          weights = { BigDecimal("20") => 1 }
-        end
+        raise Invalid.new(:zero_fee_allocation_bases) if weights.values.sum.zero?
       end
     end
 
@@ -67,11 +64,7 @@ class FiscalFeeAllocation
     {
       method: method,
       rates: shares.sort.map do |rate, amount|
-        qualifications = if method == :fallback_20
-          [ { tax_treatment: "taxable", tax_legal_reference: nil } ]
-        else
-          rates.fetch(rate).fetch(:qualifications)
-        end
+        qualifications = rates.fetch(rate).fetch(:qualifications)
         { tax_rate_percent: rate, fee_ht_cents: amount, qualifications: qualifications,
           qualification_required: amount.positive? && (rate.zero? || qualifications.size != 1) }
       end

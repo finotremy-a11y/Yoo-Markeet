@@ -42,6 +42,77 @@ class MessageAttachmentsControllerTest < ActionDispatch::IntegrationTest
     assert_response :not_found
   end
 
+  test "account closure revokes its access while preserving messages and clean files for the recipient" do
+    @attachment.update!(scan_status: "clean", scanned_at: Time.current)
+    MessageWorkflow.complete_scan!(message_id: @message.id)
+    original_address = @author.email_address
+    sign_in_as(@author)
+    get message_attachment_path(@attachment)
+    assert_response :success
+
+    delete account_path, params: { current_password: "password" }
+    assert_redirected_to root_path
+    assert @author.reload.account_closed_at?
+    assert_empty @author.sessions
+    get conversation_path(@conversation)
+    assert_redirected_to new_session_path
+    get message_attachment_path(@attachment)
+    assert_redirected_to new_session_path
+
+    sign_in_as(@recipient)
+    get conversation_path(@conversation)
+    assert_response :success
+    assert_includes response.body, I18n.t("accounts.closed_display_name")
+    assert_includes response.body, "Files"
+    assert_not_includes response.body, original_address
+    assert_select "a[href=?]", message_attachment_path(@attachment)
+    get message_attachment_path(@attachment)
+    assert_response :success
+    assert_equal "%PDF-1.4\nsample", response.body
+
+    sign_in_as(@outsider)
+    get conversation_path(@conversation)
+    assert_response :not_found
+    get message_attachment_path(@attachment)
+    assert_response :not_found
+  end
+
+  test "recipient closure invalidates old sessions while the author keeps the message and file" do
+    @attachment.update!(scan_status: "clean", scanned_at: Time.current)
+    MessageWorkflow.complete_scan!(message_id: @message.id)
+    sign_in_as(@recipient)
+    old_cookie = cookies["session_id"]
+    assert old_cookie.present?
+    get message_attachment_path(@attachment)
+    assert_response :success
+
+    delete account_path, params: { current_password: "password" }
+    assert_redirected_to root_path
+    assert @recipient.reload.account_closed_at?
+    assert_empty @recipient.sessions
+    cookies["session_id"] = old_cookie
+    get conversation_path(@conversation)
+    assert_redirected_to new_session_path
+    cookies["session_id"] = old_cookie
+    get message_attachment_path(@attachment)
+    assert_redirected_to new_session_path
+
+    sign_in_as(@author)
+    get conversation_path(@conversation)
+    assert_response :success
+    assert_includes response.body, "Files"
+    assert_select "a[href=?]", message_attachment_path(@attachment)
+    get message_attachment_path(@attachment)
+    assert_response :success
+    assert_equal "%PDF-1.4\nsample", response.body
+
+    sign_in_as(@outsider)
+    get conversation_path(@conversation)
+    assert_response :not_found
+    get message_attachment_path(@attachment)
+    assert_response :not_found
+  end
+
   %w[left removed].each do |departure|
     test "group messages and files remain revoked after #{departure} and reentry without affecting other groups or orders" do
       build_group_order_scenario

@@ -1,0 +1,26 @@
+<section class="mx-auto w-full max-w-3xl rounded-3xl bg-white p-6 shadow-sm sm:p-8">
+  <h1 class="font-serif text-3xl font-semibold text-emerald-950"><%= t("invoicing.b2c_followup.title") %></h1>
+  <p class="mt-4"><%= t("invoicing.b2c_followup.notice") %></p>
+  <% if @followups.empty? %><p class="mt-4"><%= t("invoicing.b2c_followup.empty") %></p><% end %>
+  <div class="mt-4 space-y-3">
+    <% @followups.each do |followup| %>
+      <% evaluation = @evaluations[followup.id] %>
+      <article class="rounded-2xl border border-slate-200 p-4">
+        <h2 class="font-semibold"><%= t("orders.number", number: followup.order_id) %></h2>
+        <% if @document_order_ids.include?(followup.order_id) %>
+          <p><%= t("invoicing.b2c_followup.document_present") %></p>
+        <% end %>
+        <% if evaluation %>
+          <p><%= t("invoicing.b2c_followup.last_result", result: t("invoicing.b2c_followup.results.#{evaluation.result}")) %></p>
+          <% evaluation.blocker_codes.each do |code| %>
+            <p><%= t("invoicing.b2c_followup.blockers.#{code}") %></p>
+          <% end %>
+        <% else %>
+          <p><%= t("invoicing.b2c_followup.not_evaluated") %></p>
+        <% end %>
+        <%= link_to t("orders.view"), seller_order_path(followup.order_id), class: "mt-2 inline-block font-semibold text-emerald-900 underline" %>
+      </article>
+    <% end %>
+  </div>
+  <% if @pagy.pages > 1 %><nav aria-label="<%= t("pagination.label") %>" class="mt-6"><%== @pagy.series_nav %></nav><% end %>
+</section>

@@ -37,14 +37,13 @@ class FiscalDocumentTotalsTest < ActiveSupport::TestCase
     assert_equal 11, result.fetch(:totals).fetch(:total_cents)
   end
 
-  test "applies the 20 percent fallback without assigning it to products" do
+  test "refuses unallocatable fees without producing totals" do
     entries = [
       entry("5", 0, gross: 0).merge(source_id: 1, quantity: "1", gross_unit_ht_cents: 0, discount_percent: BigDecimal("0")),
       entry("10", 0, gross: 0).merge(source_id: 2, quantity: "1", gross_unit_ht_cents: 0, discount_amount_cents: 0)
     ]
-    result = FiscalDocumentTotals.call(entries: entries, fee_cents: 100)
-    assert_equal [ 100, 20, 120 ], result.fetch(:totals).values_at(:base_cents, :tax_cents, :total_cents)
-    assert_equal :fallback_20, result.fetch(:allocation).fetch(:method)
+    error = assert_raises(FiscalFeeAllocation::Invalid) { FiscalDocumentTotals.call(entries:, fee_cents: 100) }
+    assert_equal :zero_fee_allocation_bases, error.code
   end
 
   test "retains gross unit price and discount metadata for zero price lines" do

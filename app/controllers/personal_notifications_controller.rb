@@ -3,7 +3,9 @@ class PersonalNotificationsController < ApplicationController
 
   def index
     notifications = policy_scope(PersonalNotification)
-      .includes(:order_notification, :group_notification, :service_notification_event,
+      .includes(:order_notification, :group_notification,
+        { service_notification_event: { billing_incident: [ :shop,
+          { billing_email_delivery: [ :billing_email_delivery_events, :billing_local_simulation ] } ] } },
         :security_event, :moderation_event, message_notification: :message,
         communication_recipient: :communication)
       .order(created_at: :desc, id: :desc)

@@ -40,6 +40,7 @@ class DraftDocumentPdf
     text(@title, style: :bold, size: 16)
     text(I18n.t("invoicing.period", month: @totals.fetch("month")[0, 7])) if @totals["month"]
     text(I18n.t("invoicing.pdf_notice"))
+    text(I18n.t("invoicing.delivery_proof_unverified"))
     text(I18n.t("invoicing.masked_sources")) if @masked
     @deliveries.each { |delivery| render_delivery(delivery) }
     @pdf.move_down(12)

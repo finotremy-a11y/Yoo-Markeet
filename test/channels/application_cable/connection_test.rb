@@ -19,6 +19,13 @@ class ApplicationCable::ConnectionTest < ActionCable::Connection::TestCase
 
     assert_reject_connection { connect }
   end
+
+  test "expired signed sessions cannot establish a connection" do
+    session = users(:one).sessions.create!(created_at: 31.days.ago)
+    cookies.signed[:session_id] = session.id
+
+    assert_reject_connection { connect }
+  end
 end
 
 class ActionCableWebSocketCompatibilityTest < ActiveSupport::TestCase

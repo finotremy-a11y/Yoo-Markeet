@@ -1,6 +1,7 @@
 Rails.application.routes.draw do
   if Rails.env.test?
     post "/twilio/sms/status", to: "twilio_sms_callbacks#create", as: :twilio_sms_status_callback
+    post "/billing/resend/events", to: "billing_resend_events#create", as: :billing_resend_events
   end
   resource :session
   resource :registration, only: %i[new create]
@@ -8,6 +9,9 @@ Rails.application.routes.draw do
   resource :shop_selection, only: %i[show update]
   resources :conversations, only: %i[index new create show] do
     post :access, on: :collection
+    get :refresh, on: :member
+    resource :read_receipt, only: :create, controller: :conversation_read_receipts
+    resource :admin_support_realtime_grant, only: :create, controller: :admin_support_realtime_grants
     resources :messages, only: :create
     resource :closure, only: :create, controller: :conversation_closures
   end
@@ -44,7 +48,13 @@ Rails.application.routes.draw do
   resources :invoice_drafts, only: %i[index show] do
     resources :versions, only: :show, controller: :invoice_draft_versions
   end
+  resources :billing_credits, only: :show
   resources :orders, only: %i[index show create] do
+    if Rails.env.test?
+      resource :b2c_confirmation, only: :show, controller: :billing_b2c_order_confirmations
+      get :b2c_invoice, to: "billing_b2c_customer_documents#invoice"
+      get "b2c_credits/:id", to: "billing_b2c_customer_documents#credit", as: :b2c_credit
+    end
     resources :group_delivery_responses, only: :create
     resource :cancellation_request, only: :create, controller: :order_cancellation_requests
     resources :price_proposals, only: [] do
@@ -160,6 +170,16 @@ Rails.application.routes.draw do
     resources :seller_document_requirements, only: %i[index create update]
   end
   namespace :seller do
+    if Rails.env.test?
+      resources :billing_incidents, only: [] do
+        resource :delivery_reconciliation, only: %i[new create], controller: :billing_delivery_reconciliations
+        resource :retry_simulation, only: %i[new create], controller: :billing_retry_simulations
+        resource :eligibility_review_cycle, only: :create, controller: :billing_eligibility_review_cycles
+        resources :eligibility_reviews, only: %i[new create], controller: :billing_eligibility_reviews do
+          resource :decision, only: %i[new create], controller: :billing_eligibility_decisions
+        end
+      end
+    end
     resources :staff_members, only: %i[index edit update destroy]
     resources :staff_invitations, only: %i[create destroy]
     resources :staff_events, only: :index
@@ -185,12 +205,26 @@ Rails.application.routes.draw do
     end
     resources :invoice_drafts, only: [] do
       resources :versions, only: :create, controller: :invoice_draft_versions
+      resources :billing_invoices, only: :create
       resource :abandonment, only: :create, controller: :invoice_draft_abandonments
     end
+    resources :billing_invoices, only: :show do
+      resources :credits, only: :create, controller: :billing_credits
+    end
+    resources :b2c_followups, only: :index, controller: :billing_b2c_followups if Rails.env.test?
     resources :orders, only: %i[index show] do
+      if Rails.env.test?
+        resource :b2c_confirmation, only: :show, controller: :billing_b2c_order_confirmations
+        resource :b2c_handover, only: %i[create update destroy], controller: :billing_b2c_handovers
+        resource :b2c_followup, only: :create, controller: :billing_b2c_followups
+        resource :b2c_invoice, only: %i[create show], controller: :billing_b2c_invoices
+        resource :b2c_credit, only: %i[create show], controller: :billing_b2c_credits
+        resources :b2c_credits, only: :show, controller: :billing_b2c_credits
+      end
       resources :events, only: :create, controller: :order_events
     end
     resources :order_exports, only: %i[new create show]
+    resource :billing_synthetic_export, only: :create if Rails.env.test?
     resources :export_requests, only: :show
     resource :indicator_export, only: :create
     resources :professional_customer_exports, only: %i[new create show]
@@ -241,6 +275,7 @@ Rails.application.routes.draw do
   # Reveal health status on /up that returns 200 if the app boots with no exceptions, otherwise 500.
   # Can be used by load balancers and uptime monitors to verify that the app is live.
   get "up" => "rails/health#show", as: :rails_health_check
+  get "internal/admin-support-schema-readiness" => "admin_support_schema_readiness#show"
 
   # Render dynamic PWA files from app/views/pwa/* (remember to link manifest in application.html.erb)
   # get "manifest" => "rails/pwa#manifest", as: :pwa_manifest

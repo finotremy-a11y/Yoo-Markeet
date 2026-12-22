@@ -4,6 +4,9 @@
 # and recreated between test runs. Don't rely on the data there!
 
 Rails.application.configure do
+  config.x.shop_conversation_cable_enabled = true
+  config.x.message_visibility_read_mode = "visible"
+  config.x.admin_support_realtime_enabled = true
   # Settings specified here will take precedence over those in config/application.rb.
 
   # While tests run files are not watched, reloading is not necessary.
@@ -14,6 +17,8 @@ Rails.application.configure do
   # recommended that you enable it in continuous integration systems to ensure eager
   # loading is working properly before deploying your code.
   config.eager_load = ENV["CI"].present?
+
+  config.active_record.dump_schema_after_migration = false if ENV["BILLING_ISOLATED_TEST"] == "1"
 
   # Configure public file server for tests with cache-control for performance.
   config.public_file_server.headers = { "cache-control" => "public, max-age=3600" }

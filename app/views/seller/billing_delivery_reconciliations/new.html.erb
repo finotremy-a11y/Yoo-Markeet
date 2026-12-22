@@ -1,0 +1,46 @@
+<section class="mx-auto w-full max-w-3xl space-y-4 rounded-3xl bg-white p-4 shadow-sm sm:p-8">
+  <h1 class="font-serif text-3xl"><%= t("billing_delivery_reconciliations.title") %></h1>
+  <p><%= t("billing_delivery_reconciliations.notice") %></p>
+  <p><%= t("billing_eligibility_reviews.incident", id: @incident.id) %></p>
+  <p><%= billing_delivery_status(@incident.billing_email_delivery) %></p>
+  <%= shop_context_form_with scope: :billing_delivery_reconciliation,
+      url: seller_billing_incident_delivery_reconciliation_path(@incident), class: "space-y-4" do |form| %>
+    <%= form.hidden_field :request_key, value: @request_key %>
+    <div>
+      <%= form.label :outcome, t("billing_delivery_reconciliations.fields.outcome") %>
+      <%= form.select :outcome, %w[accepted not_sent indeterminate].map { |value| [t("billing_delivery_reconciliations.outcomes.#{value}"), value] },
+          { include_blank: t("billing_eligibility_reviews.choose"), selected: @values["outcome"] },
+          required: true, class: "block min-h-11 w-full rounded-xl border p-3" %>
+    </div>
+    <div>
+      <%= form.label :event_id, t("billing_delivery_reconciliations.fields.event_id") %>
+      <%= form.select :event_id, @events.map { |event|
+            kind = t("personal_notifications.billing_provider_events.#{event.event_type.delete_prefix('email.')}")
+            date = l(event.occurred_at.in_time_zone("Paris"), format: :short)
+            label = if @incident.billing_email_delivery.billing_local_simulation
+              t("personal_notifications.billing_unexpected_provider_event", kind:, date:)
+            else
+              "#{kind} — #{date}"
+            end
+            [ label, event.id ]
+          },
+          { include_blank: t("billing_delivery_reconciliations.no_event"), selected: @values["event_id"] },
+          class: "block min-h-11 w-full rounded-xl border p-3" %>
+    </div>
+    <div>
+      <%= form.label :evidence_reference, t("billing_delivery_reconciliations.fields.evidence_reference") %>
+      <%= form.text_field :evidence_reference, value: @values["evidence_reference"], maxlength: 200,
+          class: "block min-h-11 w-full rounded-xl border p-3" %>
+    </div>
+    <p><%= t("billing_delivery_reconciliations.evidence_help") %></p>
+    <div>
+      <%= form.label :attested, t("billing_delivery_reconciliations.fields.attested") %>
+      <%= form.select :attested, %w[true false].map { |value| [t("billing_eligibility_reviews.choices.#{value}"), value] },
+          { include_blank: t("billing_eligibility_reviews.choose"), selected: @values["attested"] },
+          required: true, class: "block min-h-11 w-full rounded-xl border p-3" %>
+    </div>
+    <%= form.submit t("billing_delivery_reconciliations.submit"), data: { turbo_submits_with: t("billing_eligibility_reviews.submitting") },
+        class: "min-h-11 rounded-full bg-emerald-900 px-5 py-2 text-white" %>
+  <% end %>
+  <%= link_to t("billing_eligibility_reviews.back"), personal_notifications_path, class: "inline-block underline" %>
+</section>

@@ -37,15 +37,18 @@ class FiscalFeeAllocationTest < ActiveSupport::TestCase
     assert_equal({ "5.5" => 1, "20.0" => 4 }, shares(result))
   end
 
-  test "uses the specific 20 percent fallback only when all gross bases are known to be zero" do
-    result = FiscalFeeAllocation.call(fee_cents: 10, entries: [
+  test "refuses unallocatable fees when all gross bases are zero" do
+    entries = [
       entry("5.5", 0, gross: 0), entry("10", 0, gross: 0)
-    ])
-    assert_equal :fallback_20, result.fetch(:method)
-    assert_equal({ "20.0" => 10 }, shares(result))
-    assert_not result.fetch(:rates).first.fetch(:qualification_required)
-    assert_equal [ { tax_treatment: "taxable", tax_legal_reference: nil } ],
-      result.fetch(:rates).first.fetch(:qualifications)
+    ]
+    error = assert_raises(FiscalFeeAllocation::Invalid) { FiscalFeeAllocation.call(fee_cents: 10, entries:) }
+    assert_equal :zero_fee_allocation_bases, error.code
+    result = FiscalFeeAllocation.call(fee_cents: 0, entries:)
+    assert_equal({ "5.5" => 0, "10.0" => 0 }, shares(result))
+    error = assert_raises(FiscalFeeAllocation::Invalid) do
+      FiscalFeeAllocation.call(fee_cents: 10, entries: [ entries.first.merge(tax_rate_percent: nil), entries.last ])
+    end
+    assert_equal :invalid_rate, error.code
   end
 
   test "does not infer unknown gross bases or fiscal qualifications" do

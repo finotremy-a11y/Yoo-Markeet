@@ -1,0 +1,24 @@
+<section class="mx-auto mt-4 w-full max-w-3xl space-y-3 rounded-3xl bg-white p-6">
+  <h2 class="font-serif text-2xl"><%= t("invoicing.b2c_credit.title") %></h2>
+  <p><%= t("invoicing.b2c_credit.notice") %></p>
+  <% credits.each do |credit| %>
+    <%= link_to t("invoicing.b2c_credit.customer_download", number: credit.number),
+      seller_order_b2c_credit_path(order, credit), class: "block min-h-11 underline" %>
+  <% end %>
+  <% if credits_pagy.pages > 1 %><nav aria-label="<%= t("pagination.label") %>"><%== credits_pagy.series_nav %></nav><% end %>
+  <% if credits_pagy.count == 0 %>
+    <%= shop_context_form_with url: seller_order_b2c_credit_path(order) do |form| %>
+      <%= hidden_field_tag "billing_b2c_credit[request_key]", SecureRandom.uuid %>
+      <%= label_tag "b2c_credit_reason", t("invoicing.b2c_credit.reason") %>
+      <%= select_tag "billing_b2c_credit[reason]", options_for_select([
+        [t("invoicing.b2c_credit.goods_returned"), "goods_returned"],
+        [t("invoicing.b2c_credit.goods_not_delivered"), "goods_not_delivered"]
+      ]), id: "b2c_credit_reason", class: "block w-full" %>
+      <%= check_box_tag "billing_b2c_credit[total_goods]", "1", false, required: true, id: "b2c_credit_goods" %>
+      <%= label_tag "b2c_credit_goods", t("invoicing.b2c_credit.total_goods") %>
+      <%= check_box_tag "billing_b2c_credit[all_fees]", "1", false, required: true, id: "b2c_credit_fees" %>
+      <%= label_tag "b2c_credit_fees", t("invoicing.b2c_credit.all_fees") %>
+      <%= form.submit t("invoicing.b2c_credit.submit"), class: "block min-h-11 rounded-full bg-emerald-900 px-5 py-2 text-white" %>
+    <% end %>
+  <% end %>
+</section>

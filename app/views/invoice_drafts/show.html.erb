@@ -4,7 +4,12 @@
   <p><%= t("invoicing.period", month: @draft.month.strftime("%Y-%m")) %></p>
   <p><%= t("invoicing.states.#{@draft.status}") %></p>
   <p><%= t("invoicing.pdf_notice") %></p>
+  <p role="status"><%= t("invoicing.delivery_proof_unverified") %></p>
   <% if @draft.abandoned? %><p role="status"><%= t("invoicing.abandoned_notice") %></p><% end %>
+  <% if @test_invoice %>
+    <p><%= link_to t("invoicing.test_original_invoice"), seller_billing_invoice_path(@test_invoice),
+      class: "inline-flex min-h-11 items-center underline" %></p>
+  <% end %>
   <% if policy(@draft).update? && !@draft.abandoned? %>
     <%= button_to t("invoicing.generate"), seller_invoice_draft_versions_path(@draft),
       params: { generation_key: SecureRandom.uuid }, class: "min-h-11 rounded-full bg-emerald-900 px-5 py-2 text-white" %>
@@ -16,13 +21,22 @@
     <p><%= link_to t("invoicing.version_reference", id: @draft.id, version: version.number), invoice_draft_version_path(@draft, version), class: "inline-flex min-h-11 items-center underline" %> · <%= l(version.created_at.in_time_zone("Paris"), format: :short) %></p>
   <% end %>
   <% if @versions_pagy.pages > 1 %><nav aria-label="<%= t("pagination.label") %>"><%== @versions_pagy.series_nav %></nav><% end %>
+  <% if @credits&.any? %>
+    <h2 class="font-serif text-2xl"><%= t("invoicing.credits") %></h2>
+    <% @credits.each do |credit| %>
+      <p><%= link_to t("invoicing.credit_reference", number: credit.number), billing_credit_path(credit), class: "inline-flex min-h-11 items-center underline" %></p>
+    <% end %>
+    <% if @credits_pagy.pages > 1 %><nav aria-label="<%= t("pagination.label") %>"><%== @credits_pagy.series_nav %></nav><% end %>
+  <% end %>
   <h2 class="font-serif text-2xl"><%= t("invoicing.sources") %></h2>
+  <p><%= t("invoicing.source_fiscal_notice") %></p>
   <% if @masked_sources %><p role="status"><%= t("invoicing.masked_sources") %></p><% end %>
   <% @notes.each do |note| %>
-    <p>
-      <%= t("invoicing.note_reference", id: note.id) %> · <%= Money.new(note.snapshot.fetch("total_cents"), "EUR").format %>
+    <article class="space-y-2 rounded-2xl border p-4">
+      <p><%= t("invoicing.note_reference", id: note.id) %></p>
+      <%= render "invoice_drafts/source_details", snapshot: note.snapshot %>
       <%= link_to t("invoicing.inspect_note"), delivery_note_path(note), class: "inline-flex min-h-11 items-center underline" %>
-    </p>
+    </article>
   <% end %>
   <% if @notes_pagy.pages > 1 %><nav aria-label="<%= t("pagination.label") %>"><%== @notes_pagy.series_nav %></nav><% end %>
   <h2 class="font-serif text-2xl"><%= t("orders.history") %></h2>

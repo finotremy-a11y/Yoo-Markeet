@@ -5,6 +5,7 @@ class CheckoutsController < ApplicationController
   before_action :load_cart
 
   def new
+    @b2c_checkout_test = BillingB2cCheckoutContext.available?
     ActsAsTenant.with_tenant(@cart.shop) do
       slots = policy_scope(FulfillmentSlot, policy_scope_class: AvailableFulfillmentSlotPolicy::Scope)
         .includes(:fulfillment_point).order(:starts_at, :id)
@@ -24,7 +25,14 @@ class CheckoutsController < ApplicationController
       @preview = if params[:review_token].present?
         OrderSubmission.review!(actor: Current.user, cart_id: @cart.id, slot_id: params[:slot_id], token: params[:review_token])
       else
-        OrderSubmission.prepare!(actor: Current.user, cart_id: @cart.id, slot_id: params[:slot_id])
+        context = params[:b2c_document_context]
+        if context
+          raise ActionController::BadRequest unless context.is_a?(ActionController::Parameters) &&
+            (context.keys - BillingB2cCheckoutContext::VALUES.keys).empty?
+
+          context = context.permit(*BillingB2cCheckoutContext::VALUES.keys).to_h
+        end
+        OrderSubmission.prepare!(actor: Current.user, cart_id: @cart.id, slot_id: params[:slot_id], b2c_context: context)
       end
     end
     items = @preview.fetch(:summary).fetch("items")

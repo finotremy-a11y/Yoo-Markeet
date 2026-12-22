@@ -478,6 +478,9 @@ fr:
       name: Nom professionnel
       reference: Référence
       created_at: Date de création
+  seller_billing_synthetic_export:
+    invalid: "Export synthétique impossible : vérifiez la période et les données des documents."
+    rate_limited: "Trop de demandes d’export. Réessayez plus tard."
   seller_export_request:
     title: État de la demande d’export
     saturated: "Génération refusée : un export est déjà en cours pour cette boutique ou tous les créneaux sont occupés. Réessayez ultérieurement."

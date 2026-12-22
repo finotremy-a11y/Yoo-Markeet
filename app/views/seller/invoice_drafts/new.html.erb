@@ -3,30 +3,101 @@
   <p class="font-bold"><%= t("professionals.draft_notice") %></p>
   <p class="break-words"><%= @customer.name %></p>
   <p><%= t("invoicing.selection_notice") %></p>
+  <p role="status"><%= t("invoicing.delivery_proof_unverified") %></p>
+  <p><%= t("invoicing.source_fiscal_notice") %></p>
   <%= shop_context_form_with url: new_seller_professional_customer_invoice_draft_path(@customer), method: :get, class: "space-y-3" do |form| %>
     <%= form.label :month, t("invoicing.month"), class: "block font-semibold" %>
     <%= form.month_field :month, value: @month, required: true, class: "block w-full rounded-xl border p-3" %>
     <%= form.submit t("invoicing.filter"), class: "min-h-11 rounded-full border border-emerald-900 px-5 py-2" %>
   <% end %>
-  <%= shop_context_form_with url: seller_professional_customer_invoice_drafts_path(@customer), scope: :invoice_draft, class: "space-y-3" do |form| %>
+  <%= shop_context_form_with url: seller_professional_customer_invoice_drafts_path(@customer), scope: :invoice_draft,
+    data: { turbo: false }, class: "space-y-3" do |form| %>
     <%= form.hidden_field :month, value: @month %>
     <%= form.hidden_field :preparation_key, value: SecureRandom.uuid %>
+    <%= form.hidden_field :current_page, value: @pagy.page %>
+    <%= form.hidden_field :reviewed, value: "1" %>
+    <h2 class="font-serif text-2xl"><%= t(@month_preview ? "invoicing.month_preview" : "invoicing.selection_summary") %></h2>
+    <p><%= t("invoicing.selection_saved", count: @selected_notes.size) %></p>
+    <p><%= t("invoicing.selection_page_notice") %></p>
+    <%= button_tag t("invoicing.update_selection"), name: "invoice_draft[target_page]", value: @pagy.page,
+      class: "min-h-11 rounded-full border px-5 py-2" %>
+    <% @selected_notes.each do |note| %>
+      <%= hidden_field_tag "invoice_draft[reviewed_note_ids][]", note.id, id: nil %>
+      <% reasons = @note_reasons.fetch(note.id) %>
+      <% if @notes.none? { |visible| visible.id == note.id } || reasons.any? %>
+        <%= hidden_field_tag "invoice_draft[delivery_note_ids][]", note.id, id: nil %>
+      <% end %>
+      <div class="space-y-1 rounded-xl border p-3">
+        <p><%= t("invoicing.note_reference", id: note.id) %></p>
+        <%= render "invoice_drafts/source_details", snapshot: note.snapshot, expanded: true %>
+        <% if reasons.any? %>
+          <p class="font-semibold text-red-800"><%= t("invoicing.selection_unavailable") %></p>
+          <ul class="list-inside list-disc text-red-800">
+            <% reasons.each do |reason| %><li><%= t("invoicing.source_errors.#{reason}") %></li><% end %>
+          </ul>
+        <% end %>
+        <%= button_tag t("invoicing.remove_selection"), name: "invoice_draft[remove_id]", value: note.id,
+          aria: { label: t("invoicing.remove_selection_note", id: note.id) },
+          class: "min-h-11 underline" %>
+      </div>
+    <% end %>
+    <% if @selected_notes.any? %>
+      <% if @selection_summary.errors.any? %>
+        <p class="font-semibold"><%= t("invoicing.selection_total_unavailable") %></p>
+        <ul class="list-inside list-disc">
+          <% @selection_summary.errors.each do |reason| %><li><%= t("invoicing.selection_total_errors.#{reason}") %></li><% end %>
+        </ul>
+      <% else %>
+        <p class="font-semibold"><%= t("invoicing.selection_total",
+          basis: t("invoicing.source_price_bases.#{@selection_summary.basis}"),
+          amount: Money.new(@selection_summary.amount_cents, "EUR").format) %></p>
+      <% end %>
+    <% end %>
+    <h2 class="font-serif text-2xl"><%= t("invoicing.current_page", page: @pagy.page, pages: @pagy.pages) %></h2>
     <% @notes.each do |note| %>
+      <% reasons = @note_reasons.fetch(note.id) %>
       <article class="space-y-2 rounded-2xl border p-4">
         <div class="flex items-center gap-3">
-          <%= check_box_tag "invoice_draft[delivery_note_ids][]", note.id, false, id: "note_#{note.id}" %>
+          <%= check_box_tag "invoice_draft[delivery_note_ids][]", note.id, @selected_ids.include?(note.id),
+            id: "note_#{note.id}", disabled: reasons.any? %>
           <%= label_tag "note_#{note.id}", t("invoicing.note_reference", id: note.id) %>
         </div>
-        <p><%= l(note.delivered_at.in_time_zone("Paris"), format: :short) %> · <%= Money.new(note.snapshot.fetch("total_cents"), "EUR").format %></p>
-        <%= link_to t("invoicing.inspect_note"), delivery_note_path(note), class: "inline-flex min-h-11 items-center underline" %>
+        <p><%= t("invoicing.recorded_note_date", date: l(note.delivered_at.in_time_zone("Paris"), format: :short)) %></p>
+        <% if reasons.any? %>
+          <ul class="list-inside list-disc text-red-800">
+            <% reasons.each do |reason| %><li><%= t("invoicing.source_errors.#{reason}") %></li><% end %>
+          </ul>
+        <% end %>
+        <%= render "invoice_drafts/source_details", snapshot: note.snapshot %>
+        <% if (reasons & %i[incomplete_source incomplete_lines incomplete_totals missing_confirmation]).empty? %>
+          <%= link_to t("invoicing.inspect_note"), delivery_note_path(note), class: "inline-flex min-h-11 items-center underline" %>
+        <% end %>
       </article>
     <% end %>
     <% if @notes.empty? %><p><%= t("invoicing.no_notes") %></p><% end %>
-    <p><%= t("invoicing.page_selection") %></p>
-    <%= form.submit t("invoicing.prepare_selected"), class: "min-h-11 rounded-full bg-emerald-900 px-5 py-2 text-white" %>
+    <% if @pagy.pages > 1 %>
+      <nav aria-label="<%= t("pagination.label") %>" class="flex flex-wrap gap-3">
+        <% if @pagy.previous %>
+          <%= button_tag t("invoicing.previous_page"), name: "invoice_draft[target_page]", value: @pagy.previous,
+            class: "min-h-11 rounded-full border px-5 py-2" %>
+        <% end %>
+        <% if @pagy.next %>
+          <%= button_tag t("invoicing.next_page"), name: "invoice_draft[target_page]", value: @pagy.next,
+            class: "min-h-11 rounded-full border px-5 py-2" %>
+        <% end %>
+      </nav>
+    <% end %>
+    <%= form.submit t("invoicing.prepare_selected"), name: nil,
+      disabled: @selected_notes.empty? || @selection_summary.errors.any?,
+      class: "min-h-11 rounded-full bg-emerald-900 px-5 py-2 text-white" %>
+    <% if @month_preview && @selected_notes.any? %>
+      <%= button_tag t("invoicing.prepare_reviewed_month"), name: "invoice_draft[all_available]", value: "1",
+        disabled: @selection_summary.errors.any?,
+        class: "min-h-11 rounded-full border border-emerald-900 px-5 py-2" %>
+    <% end %>
   <% end %>
-  <% if @pagy.pages > 1 %><nav aria-label="<%= t("pagination.label") %>"><%== @pagy.series_nav %></nav><% end %>
-  <%= shop_context_button_to t("invoicing.prepare_month"), seller_professional_customer_invoice_drafts_path(@customer),
-    params: { invoice_draft: { month: @month, preparation_key: SecureRandom.uuid, all_available: "1" } },
+  <p><%= t("invoicing.month_selection_notice") %></p>
+  <%= shop_context_button_to t("invoicing.preview_month"), seller_professional_customer_invoice_drafts_path(@customer),
+    params: { invoice_draft: { month: @month, preview_month: "1" } },
     class: "min-h-11 rounded-full border border-emerald-900 px-5 py-2" %>
 </section>

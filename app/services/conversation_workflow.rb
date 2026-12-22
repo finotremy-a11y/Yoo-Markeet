@@ -63,10 +63,10 @@ class ConversationWorkflow
     end
   end
 
-  def self.lock_actor!(actor, conversation: nil)
+  def self.lock_actor!(actor, conversation: nil, track_activity: true)
     actor.lock!("FOR NO KEY UPDATE")
     session = Session.lock.find_by(id: Current.session&.id, user_id: actor.id)
     allowed = actor.active? || (session&.restricted? && actor.moderation_review_conversation?(conversation))
-    raise Pundit::NotAuthorizedError unless allowed && session&.resume!
+    raise Pundit::NotAuthorizedError unless allowed && session&.resume!(track_activity:)
   end
 end

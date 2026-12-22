@@ -145,6 +145,39 @@ class InvoiceDraftWorkflowTest < ActiveSupport::TestCase
     end
   end
 
+  test "incomplete sources are rejected before creating selected or monthly preparations" do
+    ActsAsTenant.with_tenant(@shop) do
+      reasons = InvoiceDraftSourceCheck.note_reasons(@note)
+      assert_includes reasons, :unknown_price_basis
+      assert_includes reasons, :fee_attachment_unverified
+
+      selected_error = assert_raises(InvoiceDraftWorkflow::InvalidSource) { prepare }
+      assert_equal :unknown_price_basis, selected_error.reason
+      monthly_error = assert_raises(InvoiceDraftWorkflow::InvalidSource) do
+        InvoiceDraftWorkflow.prepare!(actor: @seller, customer_id: @customer.id, month: @month,
+          note_ids: [], key: "incomplete-month", all_available: true)
+      end
+      assert_equal :no_eligible_notes, monthly_error.reason
+      assert_empty InvoiceDraft.all
+      assert_empty InvoiceDraftDelivery.all
+      assert_empty InvoiceDraftEvent.all
+    end
+  end
+
+  test "an existing preparation cannot generate a new version from incomplete sources" do
+    ActsAsTenant.with_tenant(@shop) do
+      draft = InvoiceDraft.create!(shop: @shop, professional_customer: @customer,
+        month: Date.strptime("#{@month}-01", "%Y-%m-%d"), preparation_key: "existing-incomplete")
+      draft.invoice_draft_deliveries.create!(shop: @shop, delivery_note: @note)
+
+      error = assert_raises(InvoiceDraftWorkflow::InvalidSource) { generate(draft, "incomplete-generation") }
+      assert_equal :unknown_price_basis, error.reason
+      assert_equal "preparing", draft.reload.status
+      assert_empty draft.invoice_draft_versions
+      assert_empty draft.invoice_draft_events
+    end
+  end
+
   test "invalid duplicate foreign client and unauthorized selections cannot create partial preparations" do
     ActsAsTenant.with_tenant(@shop) do
       other = ProfessionalCustomer.create!(name: "Other organisation")

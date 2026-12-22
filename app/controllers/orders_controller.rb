@@ -44,6 +44,19 @@ class OrdersController < ApplicationController
     @pending_cancellation = @order.order_cancellation_requests.find_by(status: "pending")
     @pending_price_proposal = @order.order_price_proposals.includes(:order_item).find_by(status: "pending")
     @pending_fulfillment_proposal = @order.order_fulfillment_proposals.find_by(status: "pending")
+    if BillingB2cCustomerDocuments.available?(:invoice)
+      ActsAsTenant.with_tenant(@order.shop) do
+        invoice = BillingDocument.select(:id).find_by(shop_id: @order.shop_id, b2c_order_id: @order.id, kind: "invoice")
+        @b2c_invoice_available = invoice.present?
+        if invoice && BillingB2cCustomerDocuments.available?(:credit)
+          credits = BillingDocument.select(:id, :number)
+            .where(shop_id: @order.shop_id, original_invoice_id: invoice.id, kind: "credit")
+            .order(:id)
+          @b2c_credits_pagy, @b2c_credits = pagy(:offset, credits, page_key: "b2c_credits_page")
+          @b2c_credits = @b2c_credits.to_a
+        end
+      end
+    end
   end
 
   private

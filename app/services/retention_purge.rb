@@ -270,6 +270,7 @@ class RetentionPurge
   def orders(_cutoff)
     purged = 0
     held = 0
+    @synthetic_b2b_retention = BillingB2bSyntheticIssuance.retention_active!
     months = RetentionPolicy.for("orders").duration_months
     ActsAsTenant.without_tenant do
       Order.where(status: Order::TERMINAL_STATUSES, anonymized_at: nil)
@@ -362,10 +363,15 @@ class RetentionPurge
           source_type: "delivery_note", source_id: note.id, shop_id: note.shop_id,
           at: @at, reason: "Delivery note source anonymized"
         )
-        snapshot = note.snapshot.slice("items", "subtotal_cents", "fee_cents", "total_cents")
-        DeliveryNote.where(id: note.id, shop_id: order.shop_id).update_all(
-          snapshot: snapshot, professional_customer_id: nil, anonymized_at: @at)
-        InvoiceDraftVersion.redact_source!(note: note, at: @at)
+        retained = @synthetic_b2b_retention && BillingB2bSyntheticRetention.detach_source!(order:, note:, at: @at)
+        unless retained
+          snapshot = note.snapshot.slice("items", "subtotal_cents", "fee_cents", "total_cents")
+          DeliveryNote.where(id: note.id, shop_id: order.shop_id).update_all(
+            snapshot: snapshot, professional_customer_id: nil, anonymized_at: @at)
+        end
+        detached_source_ids = @synthetic_b2b_retention ?
+          BillingB2bSyntheticRetention.detached_note_ids(shop_id: order.shop_id) : []
+        InvoiceDraftVersion.redact_source!(note: note, at: @at, detached_source_ids:)
       end
       RetentionHold.where(record_type: "Order", record_id: order.id).where.not(released_at: nil)
         .update_all(placed_by_id: nil, reason: RetentionHold::REDACTED_REASON)

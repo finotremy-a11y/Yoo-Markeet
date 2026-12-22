@@ -11,7 +11,22 @@
         <p class="whitespace-pre-line"><%= slot.fulfillment_point.instructions %></p>
         <p><%= l(slot.starts_at.in_time_zone("Paris"), format: :short) %> – <%= l(slot.ends_at.in_time_zone("Paris"), format: :short) %></p>
         <p><%= t("fulfillment.fee_display", amount: Money.new(slot.fulfillment_point.fee_cents, "EUR").format) %></p>
-        <%= button_to t("checkout.select"), cart_checkout_path(@cart), params: { slot_id: slot.id }, form: { data: { turbo: false } }, class: "mt-3 min-h-11 rounded-full border border-emerald-900 px-5 py-2 font-semibold" %>
+        <% if @b2c_checkout_test %>
+          <%= form_with url: cart_checkout_path(@cart), data: { turbo: false }, class: "mt-3 space-y-3" do %>
+            <%= hidden_field_tag :slot_id, slot.id %>
+            <p><%= t("invoicing.b2c_checkout_test_notice") %></p>
+            <% BillingB2cCheckoutContext::VALUES.each do |field, values| %>
+              <div>
+                <%= label_tag "b2c_#{field}_#{slot.id}", t("invoicing.b2c_checkout.#{field}.label"), class: "block font-semibold" %>
+                <%= select_tag "b2c_document_context[#{field}]", options_for_select(values.map { |value| [t("invoicing.b2c_checkout.#{field}.#{value}"), value] }, "unknown"),
+                  id: "b2c_#{field}_#{slot.id}", class: "w-full rounded-xl border border-slate-400 p-2" %>
+              </div>
+            <% end %>
+            <%= submit_tag t("checkout.select"), class: "min-h-11 rounded-full border border-emerald-900 px-5 py-2 font-semibold" %>
+          <% end %>
+        <% else %>
+          <%= button_to t("checkout.select"), cart_checkout_path(@cart), params: { slot_id: slot.id }, form: { data: { turbo: false } }, class: "mt-3 min-h-11 rounded-full border border-emerald-900 px-5 py-2 font-semibold" %>
+        <% end %>
       </article>
     <% end %>
   </div>

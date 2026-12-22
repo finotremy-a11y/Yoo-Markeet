@@ -1,0 +1,47 @@
+<section class="mx-auto w-full max-w-3xl space-y-4 rounded-3xl bg-white p-4 shadow-sm sm:p-8">
+  <h1 class="font-serif text-3xl"><%= t("billing_eligibility_decisions.title") %></h1>
+  <p><%= t("billing_eligibility_decisions.notice") %></p>
+  <p><%= t("billing_eligibility_reviews.recipient", address: @recipient_email) %></p>
+  <h2 class="font-semibold"><%= t("billing_eligibility_decisions.declaration") %></h2>
+  <dl>
+    <% @review.declaration.each do |field, value| %>
+      <div class="mt-2">
+        <dt class="font-semibold"><%= t("billing_eligibility_reviews.fields.#{field}") %></dt>
+        <dd><%= %w[issuer_category issuer_established recipient_kind recipient_established recipient_taxable operation consent].include?(field) ?
+            t("billing_eligibility_reviews.choices.#{value}") : value %></dd>
+      </div>
+    <% end %>
+  </dl>
+  <%= shop_context_form_with scope: :billing_eligibility_decision,
+      url: seller_billing_incident_eligibility_review_decision_path(@incident, @review), class: "space-y-4" do |form| %>
+    <%= form.hidden_field :request_key, value: @request_key %>
+    <%= form.hidden_field :recipient_digest, value: @values.fetch("recipient_digest", Digest::SHA256.hexdigest(@recipient_email)) %>
+    <div>
+      <%= form.label :outcome, t("billing_eligibility_decisions.fields.outcome") %>
+      <%= form.select :outcome, %w[approved rejected].map { |value| [t("billing_eligibility_decisions.outcomes.#{value}"), value] },
+          { include_blank: t("billing_eligibility_reviews.choose"), selected: @values["outcome"] },
+          required: true, class: "block min-h-11 w-full rounded-xl border p-3" %>
+    </div>
+    <% %w[evidence_obtained_on accounting_evidence_reference accounting_confirmed_on evidence_expires_on].each do |field| %>
+      <div>
+        <%= form.label field, t("billing_eligibility_decisions.fields.#{field}") %>
+        <% if field == "accounting_evidence_reference" %>
+          <%= form.text_field field, value: @values[field], maxlength: 200, class: "block min-h-11 w-full rounded-xl border p-3" %>
+        <% else %>
+          <%= form.date_field field, value: @values[field], required: field == "evidence_obtained_on",
+              class: "block min-h-11 w-full rounded-xl border p-3" %>
+        <% end %>
+      </div>
+    <% end %>
+    <p><%= t("billing_eligibility_decisions.evidence_help") %></p>
+    <div>
+      <%= form.label :attested, t("billing_eligibility_decisions.fields.attested") %>
+      <%= form.select :attested, %w[true false].map { |value| [t("billing_eligibility_reviews.choices.#{value}"), value] },
+          { include_blank: t("billing_eligibility_reviews.choose"), selected: @values["attested"] },
+          required: true, class: "block min-h-11 w-full rounded-xl border p-3" %>
+    </div>
+    <%= form.submit t("billing_eligibility_decisions.submit"), data: { turbo_submits_with: t("billing_eligibility_reviews.submitting") },
+        class: "min-h-11 rounded-full bg-emerald-900 px-5 py-2 text-white" %>
+  <% end %>
+  <%= link_to t("billing_eligibility_reviews.back"), personal_notifications_path, class: "inline-block underline" %>
+</section>

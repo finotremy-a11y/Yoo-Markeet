@@ -9,6 +9,51 @@
     <% @notifications.each do |notification| %>
       <article class="rounded-2xl border border-slate-200 p-4">
         <h2 class="font-semibold"><%= personal_notification_title(notification) %></h2>
+        <% if notification.service_notification_event&.kind == "billing_incident" %>
+          <% incident = notification.service_notification_event.billing_incident %>
+          <p class="mt-2 text-sm"><%= t("personal_notifications.billing_incident_reference", shop: incident.shop.name, id: incident.id) %></p>
+          <% if delivery = incident.billing_email_delivery %>
+            <p class="mt-2 text-sm"><%= t("personal_notifications.billing_delivery_reference", id: delivery.id) %></p>
+            <p class="text-sm"><%= billing_delivery_status(delivery) %></p>
+            <% if delivery.correlation_id.present? %>
+              <p class="text-sm"><%= t("personal_notifications.billing_delivery_correlation", id: delivery.correlation_id) %></p>
+            <% end %>
+            <% if delivery.resend_email_id.present? %>
+              <p class="text-sm"><%= t("personal_notifications.billing_provider_reference", id: delivery.resend_email_id) %></p>
+            <% end %>
+            <% delivery.billing_email_delivery_events.each do |event| %>
+              <% event_label = delivery.billing_local_simulation ? "billing_unexpected_provider_event" : "billing_provider_event" %>
+              <p class="text-sm"><%= t("personal_notifications.#{event_label}", kind: t("personal_notifications.billing_provider_events.#{event.event_type.delete_prefix('email.')}"), date: l(event.occurred_at.in_time_zone("Paris"), format: :short)) %></p>
+            <% end %>
+          <% else %>
+            <p class="mt-2 text-sm"><%= t("personal_notifications.billing_issuer_reference", id: incident.billing_issuer_id) %></p>
+          <% end %>
+          <p class="mt-2 text-sm"><%= t(incident.resolved_at? ? "personal_notifications.incident_resolved" : "personal_notifications.incident_open") %></p>
+          <p class="mt-2 text-sm"><%= t("personal_notifications.incident_read_notice") %></p>
+          <% if BillingEmailLab.enabled? && incident.kind == "eligibility_expired" && incident.resolved_at.nil? %>
+            <% if Current.session.selected_shop_id == incident.shop_id %>
+              <%= link_to t("billing_eligibility_reviews.open"), new_seller_billing_incident_eligibility_review_path(incident),
+                  class: "mt-2 inline-block font-semibold underline" %>
+            <% else %>
+              <%= link_to t("billing_eligibility_reviews.select_shop"), shop_selection_path, class: "mt-2 inline-block underline" %>
+            <% end %>
+          <% end %>
+          <% if BillingEmailLab.enabled? && %w[job_failed delivery_uncertain].include?(incident.kind) %>
+            <% if Current.session.selected_shop_id == incident.shop_id %>
+              <% if incident.resolved_at.nil? %>
+                <%= link_to t("billing_delivery_reconciliations.open"), new_seller_billing_incident_delivery_reconciliation_path(incident),
+                    class: "mt-2 inline-block font-semibold underline" %>
+              <% elsif incident.resolution_reason == "delivery_reconciliation_not_sent" %>
+                <%= link_to t("billing_retry_simulations.open"), new_seller_billing_incident_retry_simulation_path(incident),
+                    class: "mt-2 inline-block font-semibold underline" %>
+                <%= shop_context_button_to t("billing_retry_simulations.start_review"),
+                    seller_billing_incident_eligibility_review_cycle_path(incident), class: "mt-2 underline" %>
+              <% end %>
+            <% else %>
+              <%= link_to t("billing_eligibility_reviews.select_shop"), shop_selection_path, class: "mt-2 inline-block underline" %>
+            <% end %>
+          <% end %>
+        <% end %>
         <p class="mt-2 text-sm"><%= l(notification.created_at.in_time_zone("Paris"), format: :short) %></p>
         <% if destination = personal_notification_destination(notification) %>
           <%= link_to t("personal_notifications.open"), destination, class: "mt-2 inline-block font-semibold underline" %>

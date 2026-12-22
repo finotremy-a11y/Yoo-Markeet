@@ -2,6 +2,12 @@
 <section class="mx-auto w-full max-w-3xl rounded-3xl bg-white p-6 shadow-sm sm:p-8">
   <h1 class="font-serif text-3xl font-semibold text-emerald-950"><%= t("checkout.review") %></h1>
   <p class="mt-3"><%= t("checkout.review_notice") %></p>
+  <% if (context = summary["b2c_document_context"]) %>
+    <p class="mt-3"><%= t("invoicing.b2c_checkout_test_notice") %></p>
+    <% context.each do |field, value| %>
+      <p><%= t("invoicing.b2c_checkout.#{field}.label") %> : <%= t("invoicing.b2c_checkout.#{field}.#{value}") %></p>
+    <% end %>
+  <% end %>
   <%= render "orders/professional_summary", professional: summary["professional"] %>
   <% if (context = summary["group_context"]) %>
     <p class="mt-3 font-semibold"><%= t("group_order_context.summary", group: context.fetch("group_name"), offer: context.fetch("offer_title")) %></p>

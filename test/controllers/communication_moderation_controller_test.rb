@@ -118,6 +118,12 @@ class CommunicationModerationControllerTest < ActionDispatch::IntegrationTest
     assert_response :success
     post conversation_messages_path(review.conversation), params: { message: { body: "Please review", idempotency_key: "request" } }
     assert_redirected_to conversation_path(review.conversation)
+    get refresh_conversation_path(review.conversation), as: :json
+    assert_response :success
+    assert_includes response.parsed_body.fetch("html"), "Please review"
+    get refresh_conversation_path(@conversation), as: :json
+    assert_response :not_found
+    assert_not_includes response.body, "Confidential text"
     get conversation_path(@conversation)
     assert_response :not_found
     patch account_path, params: { user: { service_email_notifications: false } }

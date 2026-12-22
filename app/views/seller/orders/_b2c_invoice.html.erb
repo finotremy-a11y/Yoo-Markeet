@@ -1,0 +1,20 @@
+<section class="mx-auto mt-4 w-full max-w-3xl space-y-3 rounded-3xl bg-white p-6">
+  <h2 class="font-serif text-2xl"><%= t("invoicing.b2c_invoice.title") %></h2>
+  <p><%= t("invoicing.b2c_invoice.notice") %></p>
+  <% if invoice %>
+    <%= link_to t("invoicing.b2c_invoice.download"), seller_order_b2c_invoice_path(order),
+      class: "inline-flex min-h-11 items-center underline" %>
+  <% elsif handover %>
+    <%= shop_context_form_with url: seller_order_b2c_invoice_path(order) do |form| %>
+      <%= hidden_field_tag "billing_b2c_invoice[request_key]", SecureRandom.uuid %>
+      <% if order.effective_fulfillment.dig("point", "mode") == "pickup" %>
+        <%= hidden_field_tag "billing_b2c_invoice[pickup_invoice_requested]", "0", id: nil %>
+        <%= check_box_tag "billing_b2c_invoice[pickup_invoice_requested]", "1", false, id: "pickup_invoice_requested" %>
+        <%= label_tag "pickup_invoice_requested", t("invoicing.b2c_invoice.pickup_requested") %>
+      <% else %>
+        <%= hidden_field_tag "billing_b2c_invoice[pickup_invoice_requested]", "0" %>
+      <% end %>
+      <%= form.submit t("invoicing.b2c_invoice.submit"), class: "block min-h-11 rounded-full bg-emerald-900 px-5 py-2 text-white" %>
+    <% end %>
+  <% end %>
+</section>

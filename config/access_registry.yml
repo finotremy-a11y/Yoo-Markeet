@@ -65,6 +65,12 @@ routes:
     rule: seller_permission
     permission: exports
     future_permission: exports
+  "POST /seller/billing_synthetic_export(.:format)":
+    to: seller/billing_synthetic_exports#create
+    rule: seller_permission
+    permission: exports
+    future_permission: exports
+    environments: [test]
   "GET /seller/professional_customer_exports/new(.:format)":
     to: seller/professional_customer_exports#new
     rule: seller_permission
@@ -240,6 +246,9 @@ routes:
   "GET /admin/seller_document_requirements(.:format)":
     to: admin/seller_document_requirements#index
     rule: platform_admin
+  "GET /billing_credits/:id(.:format)":
+    to: billing_credits#show
+    rule: shared
   "GET /carts(.:format)":
     to: carts#index
     rule: account
@@ -308,6 +317,10 @@ routes:
     future_permission: messaging
   "GET /conversations/:id(.:format)":
     to: conversations#show
+    rule: shared
+    future_permission: messaging
+  "GET /conversations/:id/refresh(.:format)":
+    to: conversations#refresh
     rule: shared
     future_permission: messaging
   "GET /conversations/new(.:format)":
@@ -398,6 +411,18 @@ routes:
   "GET /orders/:id(.:format)":
     to: orders#show
     rule: account
+  "GET /orders/:order_id/b2c_confirmation(.:format)":
+    to: billing_b2c_order_confirmations#show
+    rule: account
+    environments: [test]
+  "GET /orders/:order_id/b2c_invoice(.:format)":
+    to: billing_b2c_customer_documents#invoice
+    rule: account
+    environments: [test]
+  "GET /orders/:order_id/b2c_credits/:id(.:format)":
+    to: billing_b2c_customer_documents#credit
+    rule: account
+    environments: [test]
   "GET /passwords(.:format)":
     to: passwords#index
     rule: authentication
@@ -476,10 +501,35 @@ routes:
     to: seller/orders#index
     rule: seller_permission
     permission: orders
+  "GET /seller/b2c_followups(.:format)":
+    to: seller/billing_b2c_followups#index
+    rule: seller_owner_only
+    future_permission: owner
+    environments: [test]
   "GET /seller/orders/:id(.:format)":
     to: seller/orders#show
     rule: seller_permission
     permission: orders
+  "GET /seller/orders/:order_id/b2c_confirmation(.:format)":
+    to: seller/billing_b2c_order_confirmations#show
+    rule: seller_permission
+    permission: orders
+    environments: [test]
+  "GET /seller/orders/:order_id/b2c_invoice(.:format)":
+    to: seller/billing_b2c_invoices#show
+    rule: seller_owner_only
+    future_permission: owner
+    environments: [test]
+  "GET /seller/orders/:order_id/b2c_credit(.:format)":
+    to: seller/billing_b2c_credits#show
+    rule: seller_owner_only
+    future_permission: owner
+    environments: [test]
+  "GET /seller/orders/:order_id/b2c_credits/:id(.:format)":
+    to: seller/billing_b2c_credits#show
+    rule: seller_owner_only
+    future_permission: owner
+    environments: [test]
   "GET /seller/posts(.:format)":
     to: seller/posts#index
     rule: seller_permission
@@ -592,6 +642,33 @@ routes:
   "GET /staff-invitations(.:format)":
     to: shop_staff_invitations#show
     rule: account
+  "GET /seller/billing_invoices/:id(.:format)":
+    to: seller/billing_invoices#show
+    rule: seller_permission
+    permission: invoice_drafts
+  "GET /seller/billing_incidents/:billing_incident_id/eligibility_reviews/new(.:format)":
+    to: seller/billing_eligibility_reviews#new
+    rule: seller_owner_only
+    future_permission: owner
+    environments: [ test ]
+  "GET /seller/billing_incidents/:billing_incident_id/delivery_reconciliation/new(.:format)":
+    to: seller/billing_delivery_reconciliations#new
+    rule: seller_owner_only
+    future_permission: owner
+    environments: [ test ]
+  "GET /seller/billing_incidents/:billing_incident_id/retry_simulation/new(.:format)":
+    to: seller/billing_retry_simulations#new
+    rule: seller_owner_only
+    future_permission: owner
+    environments: [ test ]
+  "GET /seller/billing_incidents/:billing_incident_id/eligibility_reviews/:eligibility_review_id/decision/new(.:format)":
+    to: seller/billing_eligibility_decisions#new
+    rule: seller_owner_only
+    future_permission: owner
+    environments: [ test ]
+  "GET /internal/admin-support-schema-readiness(.:format)":
+    to: admin_support_schema_readiness#show
+    rule: public
   "GET /up(.:format)":
     to: rails/health#show
     rule: public
@@ -904,6 +981,35 @@ routes:
   "POST /secondary_email(.:format)":
     to: secondary_emails#create
     rule: account
+  "POST /seller/billing_invoices/:billing_invoice_id/credits(.:format)":
+    to: seller/billing_credits#create
+    rule: seller_permission
+    permission: invoice_drafts
+  "POST /seller/billing_incidents/:billing_incident_id/eligibility_reviews(.:format)":
+    to: seller/billing_eligibility_reviews#create
+    rule: seller_owner_only
+    future_permission: owner
+    environments: [ test ]
+  "POST /seller/billing_incidents/:billing_incident_id/delivery_reconciliation(.:format)":
+    to: seller/billing_delivery_reconciliations#create
+    rule: seller_owner_only
+    future_permission: owner
+    environments: [ test ]
+  "POST /seller/billing_incidents/:billing_incident_id/retry_simulation(.:format)":
+    to: seller/billing_retry_simulations#create
+    rule: seller_owner_only
+    future_permission: owner
+    environments: [ test ]
+  "POST /seller/billing_incidents/:billing_incident_id/eligibility_review_cycle(.:format)":
+    to: seller/billing_eligibility_review_cycles#create
+    rule: seller_owner_only
+    future_permission: owner
+    environments: [ test ]
+  "POST /seller/billing_incidents/:billing_incident_id/eligibility_reviews/:eligibility_review_id/decision(.:format)":
+    to: seller/billing_eligibility_decisions#create
+    rule: seller_owner_only
+    future_permission: owner
+    environments: [ test ]
   "POST /seller/fulfillment_points(.:format)":
     to: seller/fulfillment_points#create
     rule: seller_permission
@@ -924,6 +1030,10 @@ routes:
     to: seller/invoice_draft_abandonments#create
     rule: seller_permission
     permission: invoice_drafts
+  "POST /seller/invoice_drafts/:invoice_draft_id/billing_invoices(.:format)":
+    to: seller/billing_invoices#create
+    rule: seller_permission
+    permission: invoice_drafts
   "POST /seller/invoice_drafts/:invoice_draft_id/versions(.:format)":
     to: seller/invoice_draft_versions#create
     rule: seller_permission
@@ -940,6 +1050,41 @@ routes:
     to: seller/review_attachments#create
     rule: seller_permission
     permission: catalog
+  "POST /seller/orders/:order_id/b2c_handover(.:format)":
+    to: seller/billing_b2c_handovers#create
+    rule: seller_permission
+    permission: deliveries
+    environments: [test]
+  "POST /seller/orders/:order_id/b2c_followup(.:format)":
+    to: seller/billing_b2c_followups#create
+    rule: seller_owner_only
+    future_permission: owner
+    environments: [test]
+  "POST /seller/orders/:order_id/b2c_invoice(.:format)":
+    to: seller/billing_b2c_invoices#create
+    rule: seller_owner_only
+    future_permission: owner
+    environments: [test]
+  "POST /seller/orders/:order_id/b2c_credit(.:format)":
+    to: seller/billing_b2c_credits#create
+    rule: seller_owner_only
+    future_permission: owner
+    environments: [test]
+  "DELETE /seller/orders/:order_id/b2c_handover(.:format)":
+    to: seller/billing_b2c_handovers#destroy
+    rule: seller_permission
+    permission: deliveries
+    environments: [test]
+  "PATCH /seller/orders/:order_id/b2c_handover(.:format)":
+    to: seller/billing_b2c_handovers#update
+    rule: seller_permission
+    permission: deliveries
+    environments: [test]
+  "PUT /seller/orders/:order_id/b2c_handover(.:format)":
+    to: seller/billing_b2c_handovers#update
+    rule: seller_permission
+    permission: deliveries
+    environments: [test]
   "POST /seller/orders/:order_id/events(.:format)":
     to: seller/order_events#create
     rule: seller_action_permission
@@ -1065,6 +1210,17 @@ routes:
   "POST /staff-invitations/accept(.:format)":
     to: shop_staff_invitations#accept
     rule: account
+  "POST /conversations/:conversation_id/read_receipt(.:format)":
+    to: conversation_read_receipts#create
+    rule: shared
+    future_permission: messaging
+  "POST /conversations/:conversation_id/admin_support_realtime_grant(.:format)":
+    to: admin_support_realtime_grants#create
+    rule: shared
+  "POST /billing/resend/events(.:format)":
+    to: billing_resend_events#create
+    rule: webhook
+    environments: [ test ]
   "POST /twilio/sms/status(.:format)":
     to: twilio_sms_callbacks#create
     rule: webhook

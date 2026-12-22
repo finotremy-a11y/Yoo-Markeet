@@ -16,8 +16,8 @@ class OrderSubmission
 
   PURPOSE = "individual-order-summary-v1".freeze
 
-  def self.prepare!(actor:, cart_id:, slot_id:)
-    new(actor).prepare!(cart_id, slot_id)
+  def self.prepare!(actor:, cart_id:, slot_id:, b2c_context: nil)
+    new(actor).prepare!(cart_id, slot_id, b2c_context:)
   end
 
   def self.call(actor:, accepted_token:)
@@ -32,10 +32,11 @@ class OrderSubmission
     @actor = actor
   end
 
-  def prepare!(cart_id, slot_id)
+  def prepare!(cart_id, slot_id, b2c_context: nil)
+    b2c_context = BillingB2cCheckoutContext.normalize!(b2c_context)
     Order.transaction do
       authorize!
-      summary, = locked_summary(cart_id, slot_id)
+      summary, = locked_summary(cart_id, slot_id, b2c_context:)
       payload = { "key" => SecureRandom.uuid, "summary" => summary }
       { summary: summary, token: verifier.generate(payload, purpose: PURPOSE) }
     end
@@ -48,6 +49,7 @@ class OrderSubmission
     raise InvalidConfirmation unless payload.is_a?(Hash) && payload["key"].is_a?(String) && payload["summary"].is_a?(Hash)
 
     accepted = payload.fetch("summary")
+    b2c_context = BillingB2cCheckoutContext.normalize!(accepted["b2c_document_context"])
     digest = Digest::SHA256.hexdigest(token)
     Order.transaction(requires_new: true) do
       authorize!
@@ -59,10 +61,11 @@ class OrderSubmission
       if existing
         raise InvalidConfirmation unless ActiveSupport::SecurityUtils.secure_compare(existing.summary_digest, digest)
 
+        BillingB2cOrderConfirmation.find_by!(order: existing).verified_bytes! if b2c_context
         next existing
       end
 
-      summary, slot, cart, products = locked_summary(accepted["cart_id"], accepted["slot_id"])
+      summary, slot, cart, products = locked_summary(accepted["cart_id"], accepted["slot_id"], b2c_context:)
       raise Changed unless summary == accepted
       inventories = ProductInventory.where(product_id: products.keys).order(:product_id).lock.index_by(&:product_id)
       summary.fetch("items").each do |data|
@@ -102,6 +105,7 @@ class OrderSubmission
         action: "submit", from_status: nil, to_status: "submitted",
         operation: summary.key?("fiscal_confirmation") ? { "fiscal_confirmation" => summary.fetch("fiscal_confirmation") } : {}
       )
+      BillingB2cOrderConfirmationWorkflow.capture!(order:, actor: @actor, summary:) if b2c_context
       cart.cart_items.delete_all
       GroupDeliveryWorkflow.cohort_changed!(order.group_delivery, actor: @actor) if order.group_delivery_id
       order
@@ -115,13 +119,14 @@ class OrderSubmission
     raise InvalidConfirmation unless payload.is_a?(Hash) && payload["summary"].is_a?(Hash)
 
     accepted = payload.fetch("summary")
+    b2c_context = BillingB2cCheckoutContext.normalize!(accepted["b2c_document_context"])
     Order.transaction do
       authorize!
       unless accepted["user_id"] == @actor.id && accepted["shop_id"] == ActsAsTenant.current_tenant.id &&
           accepted["cart_id"].to_s == cart_id.to_s && accepted["slot_id"].to_s == slot_id.to_s
         raise InvalidConfirmation
       end
-      summary, = locked_summary(cart_id, slot_id)
+      summary, = locked_summary(cart_id, slot_id, b2c_context:)
       raise Changed unless summary == accepted
 
       { summary: summary, token: token }
@@ -133,7 +138,7 @@ class OrderSubmission
       @actor, = OrderActorLock.call(actor: @actor)
     end
 
-    def locked_summary(cart_id, slot_id)
+    def locked_summary(cart_id, slot_id, b2c_context: nil)
       shop = Shop.lock.find(ActsAsTenant.current_tenant.id)
       raise Unavailable if shop.closed_at?
 
@@ -219,6 +224,7 @@ class OrderSubmission
         "fee_price_basis" => point.fee_price_basis,
         "total_cents" => subtotal + point.fee_cents
       }
+      summary["b2c_document_context"] = b2c_context if b2c_context
       summary["professional"] = professional if professional
       if group_context
         summary.merge!(version.fulfillment)

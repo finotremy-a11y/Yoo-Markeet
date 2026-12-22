@@ -7,7 +7,7 @@ module ShopContextGuard
       user_id = Current.user.id
       ShopSelection.with_context_lock(session_id) do
         current_session = Session.includes(:user).find_by(id: session_id, user_id:)
-        raise Pundit::NotAuthorizedError unless current_session&.resume!
+        raise Pundit::NotAuthorizedError unless current_session&.resume!(track_activity: track_session_activity?)
 
         Current.session = current_session
         if !request.get? && !request.head? && current_session.shop_context_version >= 2 &&

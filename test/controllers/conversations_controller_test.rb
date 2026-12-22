@@ -21,7 +21,7 @@ class ConversationsControllerTest < ActionDispatch::IntegrationTest
     assert_equal "no-store", response.headers["Cache-Control"]
     assert_includes response.body, "Private body"
     source = MessageNotification.find_by!(message: @message, recipient: @recipient)
-    assert PersonalNotification.find_by!(message_notification: source).read_at
+    assert_nil PersonalNotification.find_by!(message_notification: source).read_at
     sign_in_as(@outsider)
     get conversations_path
     assert_response :success
@@ -44,6 +44,65 @@ class ConversationsControllerTest < ActionDispatch::IntegrationTest
     get conversation_path(conversation)
     assert_select "script", text: "alert(1)", count: 0
     assert_includes response.body, "&lt;script&gt;"
+  end
+
+  test "direct refresh checks current access without marking notifications read" do
+    source = MessageNotification.find_by!(message: @message, recipient: @recipient)
+    notification = PersonalNotification.find_by!(message_notification: source)
+    sign_in_as(@recipient)
+    get refresh_conversation_path(@conversation), as: :json
+    assert_response :success
+    assert_includes response.parsed_body.fetch("html"), "Private body"
+    assert_nil notification.reload.read_at
+
+    @conversation.conversation_participants.find_by!(user: @recipient).update!(revoked_at: Time.current)
+    get refresh_conversation_path(@conversation), as: :json
+    assert_response :not_found
+    assert_not_includes response.body, "Private body"
+    assert_nil notification.reload.read_at
+  end
+
+  test "personal refresh reports temporary unavailability when the flag is disabled" do
+    previous = Rails.configuration.x.shop_conversation_cable_enabled
+    Rails.configuration.x.shop_conversation_cable_enabled = false
+    sign_in_as(@recipient)
+    get conversation_path(@conversation)
+    assert_response :success
+    assert_select "[data-controller~='conversation-refresh']", count: 0
+    get refresh_conversation_path(@conversation), as: :json
+    assert_response :service_unavailable
+  ensure
+    Rails.configuration.x.shop_conversation_cable_enabled = previous
+  end
+
+  test "group refresh excludes messages before the current membership and stops after removal" do
+    @buyer.update!(seller: true)
+    application = SellerApplication.create!(user: @buyer, status: "accepted")
+    shop = Shop.create!(user: @buyer, seller_application: application, name: "Groupe privé")
+    group = nil
+    membership = nil
+    ActsAsTenant.with_tenant(shop) do
+      group = Group.create!(name: "Groupe")
+      membership = group.group_memberships.create!(user: @recipient, role: "primary", joined_at: 1.day.ago)
+      group.update!(status: "active")
+    end
+    Current.session = @buyer.sessions.create!
+    conversation = ConversationWorkflow.create!(actor: @buyer, scope_kind: "group", group:, shop:, subject: "Groupe")
+    conversation.messages.create!(author: @buyer, body: "Ancien privé", idempotency_key: "old",
+      status: "published", published_at: 2.days.ago)
+    conversation.messages.create!(author: @buyer, body: "Nouveau visible", idempotency_key: "new",
+      status: "published", published_at: Time.current)
+    Current.reset
+    sign_in_as(@recipient)
+    get refresh_conversation_path(conversation), as: :json
+    assert_response :success
+    assert_includes response.parsed_body.fetch("html"), "Nouveau visible"
+    assert_not_includes response.parsed_body.fetch("html"), "Ancien privé"
+
+    ActsAsTenant.with_tenant(shop) { membership.update!(status: "removed", left_at: Time.current) }
+    get refresh_conversation_path(conversation), as: :json
+    assert_response :not_found
+    assert_not_includes response.body, "Nouveau visible"
   end
 
   test "conversation index query count is independent of the number of displayed threads" do

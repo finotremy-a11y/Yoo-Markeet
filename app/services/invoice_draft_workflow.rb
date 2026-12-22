@@ -1,14 +1,25 @@
 class InvoiceDraftWorkflow
   class InvalidSelection < StandardError; end
+  class InvalidSource < InvalidSelection
+    attr_reader :reason
+
+    def initialize(reason)
+      @reason = reason
+      super(reason.to_s)
+    end
+  end
   class AlreadyIncluded < StandardError; end
   class InvalidTransition < StandardError; end
 
-  def self.prepare!(actor:, customer_id:, month:, note_ids:, key:, all_available: false)
+  def self.prepare!(actor:, customer_id:, month:, note_ids:, key:, all_available: false, expected_note_ids: nil)
     validate_key!(key)
     unless month.is_a?(String) && month.match?(/\A[1-9]\d{3}-(?:0[1-9]|1[0-2])\z/) && note_ids.is_a?(Array) &&
         (all_available == true || (all_available == false && note_ids.present?)) &&
         note_ids.all? { |id| id.is_a?(Integer) && id.positive? } && note_ids.uniq.size == note_ids.size &&
-        (!all_available || note_ids.empty?)
+        (!all_available || note_ids.empty?) &&
+        (expected_note_ids.nil? || (all_available && expected_note_ids.is_a?(Array) &&
+          expected_note_ids.all? { |id| id.is_a?(Integer) && id.positive? } &&
+          expected_note_ids.uniq.size == expected_note_ids.size))
       raise InvalidSelection
     end
     begin
@@ -28,28 +39,43 @@ class InvoiceDraftWorkflow
             (all_available || existing.invoice_draft_deliveries.order(:delivery_note_id).pluck(:delivery_note_id) == note_ids.sort)
           raise InvalidSelection
         end
-        if all_available
-          existing_ids = existing.delivery_notes.order(:id).lock.pluck(:id)
-          scope = InvoiceDraftReadableNotes.restrict(DeliveryNotePolicy::Scope.new(user, DeliveryNote).resolve, user: user)
-          allowed_ids = scope.where(id: existing_ids).pluck(:id)
-          raise InvalidSelection unless existing_ids.sort == allowed_ids.sort
+        existing_ids = existing.delivery_notes.order(:id).lock.pluck(:id)
+        raise InvalidSelection if expected_note_ids && existing_ids.sort != expected_note_ids.sort
+        scope = InvoiceDraftReadableNotes.restrict(DeliveryNotePolicy::Scope.new(user, DeliveryNote).resolve, user: user)
+        allowed_ids = scope.where(id: existing_ids).pluck(:id)
+        raise InvalidSelection unless existing_ids.sort == allowed_ids.sort
+        if test_delivery_proofs?
+          raise InvalidSelection if existing_ids.empty?
+
+          notes = existing.delivery_notes.order(:id).preload(order: :order_items).lock.to_a
+          start_at, end_at = InvoiceDraft.month_bounds(date)
+          select_verified_deliveries!(notes, all_available: false, start_at:, end_at:)
         end
         next existing
       end
-      start_at, end_at = InvoiceDraft.month_bounds(date)
-      available = DeliveryNote.where(professional_customer_id: customer.id, anonymized_at: nil, delivered_at: start_at...end_at)
+      available = sources_for_month(
+        DeliveryNote.where(professional_customer_id: customer.id, anonymized_at: nil), date:
+      )
+      available = BilledDeliveryNotes.exclude(available, shop_id: shop.id)
       if all_available
         available = available.where.not(id: InvoiceDraftDelivery.where(released_at: nil).select(:delivery_note_id))
       else
         available = available.where(id: note_ids)
       end
-      notes = available.order(:id).lock.to_a
+      notes = available.order(:id).preload(order: :order_items).lock.to_a
       raise InvalidSelection if notes.empty? || (!all_available && notes.size != note_ids.size)
       note_ids = notes.map(&:id)
       scope = InvoiceDraftReadableNotes.restrict(DeliveryNotePolicy::Scope.new(user, DeliveryNote).resolve, user: user)
       allowed_ids = scope.where(id: note_ids).pluck(:id)
       raise InvalidSelection unless note_ids.sort == allowed_ids.sort
       raise AlreadyIncluded if InvoiceDraftDelivery.where(delivery_note_id: note_ids, released_at: nil).exists?
+
+      notes = select_sources!(notes, customer_id: customer.id, all_available:)
+      if test_delivery_proofs?
+        start_at, end_at = InvoiceDraft.month_bounds(date)
+        notes = select_verified_deliveries!(notes, all_available:, start_at:, end_at:)
+      end
+      raise InvalidSelection if expected_note_ids && notes.map(&:id).sort != expected_note_ids.sort
 
       draft = InvoiceDraft.create!(shop: shop, professional_customer: customer, month: date, preparation_key: key,
         selection_mode: all_available ? "month" : "selected")
@@ -67,10 +93,23 @@ class InvoiceDraftWorkflow
       next existing if existing
       raise InvalidTransition if draft.abandoned?
 
-      deliveries = draft.delivery_notes.order(:id).lock.map do |note|
-        { "note_id" => note.id, "delivered_at" => note.delivered_at.iso8601(6), "content" => note.snapshot.deep_dup }
+      notes = draft.delivery_notes.order(:id).preload(order: :order_items).lock.to_a
+      raise InvalidSelection if notes.empty?
+      check_sources!(notes, customer_id: draft.professional_customer_id)
+      if test_delivery_proofs?
+        start_at, end_at = InvoiceDraft.month_bounds(draft.month)
+        proofs = verified_delivery_batch!(notes)
+        notes.each { |note| verified_delivery!(note, start_at:, end_at:, proofs:) }
       end
-      raise InvalidSelection if deliveries.empty?
+      deliveries = notes.map do |note|
+        delivered_at = if proofs
+          proof = proofs.fetch(note.id)
+          proof.actual_at.to_time.getlocal(proof.actual_offset_seconds)
+        else
+          note.delivered_at
+        end
+        { "note_id" => note.id, "delivered_at" => delivered_at.iso8601(6), "content" => note.snapshot.deep_dup }
+      end
 
       draft.send(:apply_document_transition!, :generate)
       version = draft.invoice_draft_versions.create!(
@@ -87,6 +126,81 @@ class InvoiceDraftWorkflow
       version
     end
   end
+
+  def self.sources_for_month(scope, date:)
+    start_at, end_at = InvoiceDraft.month_bounds(date)
+    if test_delivery_proofs?
+      scope.where(id: BillingB2bDeliveryProofWorkflow.note_ids_in_period(start_at:, end_at:))
+    else
+      scope.where(delivered_at: start_at...end_at)
+    end
+  end
+
+  def self.test_delivery_proofs?
+    Rails.env.test? && ENV["BILLING_B2B_DELIVERY_PROOF_TEST"] == "1"
+  end
+  private_class_method :test_delivery_proofs?
+
+  def self.select_verified_deliveries!(notes, all_available:, start_at:, end_at:)
+    proofs = verified_delivery_batch!(notes, skip_ineligible: all_available)
+    if all_available
+      notes = notes.select do |note|
+        verified_delivery!(note, start_at:, end_at:, proofs:)
+        true
+      rescue InvalidSource
+        false
+      end
+      raise InvalidSource.new(:no_eligible_notes) if notes.empty?
+    else
+      notes.each { |note| verified_delivery!(note, start_at:, end_at:, proofs:) }
+    end
+    notes
+  end
+  private_class_method :select_verified_deliveries!
+
+  def self.verified_delivery_batch!(notes, skip_ineligible: false)
+    BillingB2bDeliveryProofWorkflow.eligible_batch!(notes:, skip_ineligible:)
+  rescue BillingB2bDeliveryProofWorkflow::Ineligible => error
+    raise InvalidSource.new(:delivery_proof_unverified), cause: error
+  end
+  private_class_method :verified_delivery_batch!
+
+  def self.verified_delivery!(note, start_at:, end_at:, proofs: nil)
+    proof = proofs ? proofs[note.id] : BillingB2bDeliveryProofWorkflow.eligible!(note:)
+    unless proof && proof.actual_at.respond_to?(:to_time) && proof.actual_offset_seconds.is_a?(Integer) &&
+        proof.actual_offset_seconds.between?(-86_399, 86_399)
+      raise InvalidSource.new(:delivery_proof_unverified)
+    end
+    unless proof.actual_at.to_time >= start_at && proof.actual_at.to_time < end_at
+      raise InvalidSource.new(:delivery_proof_wrong_month)
+    end
+    proof
+  rescue BillingB2bDeliveryProofWorkflow::Ineligible => error
+    raise InvalidSource.new(:delivery_proof_unverified), cause: error
+  end
+  private_class_method :verified_delivery!
+
+  def self.select_sources!(notes, customer_id:, all_available:)
+    if all_available
+      notes = notes.reject { |note| InvoiceDraftSourceCheck.note_reasons(note).any? }
+      raise InvalidSource.new(:no_eligible_notes) if notes.empty?
+    end
+    check_sources!(notes, customer_id:)
+    notes
+  end
+  private_class_method :select_sources!
+
+  def self.check_sources!(notes, customer_id:)
+    notes.each do |note|
+      raise InvalidSource.new(:customer_mismatch) unless note.professional_customer_id == customer_id
+
+      reason = InvoiceDraftSourceCheck.note_reasons(note).first
+      raise InvalidSource.new(reason) if reason
+    end
+    raise InvalidSource.new(:mixed_price_bases) unless
+      InvoiceDraftSourceCheck.compatible_price_bases?(notes.map(&:snapshot))
+  end
+  private_class_method :check_sources!
 
   def self.abandon!(actor:, draft_id:)
     with_seller(actor) do |user, shop|

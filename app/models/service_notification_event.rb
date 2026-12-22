@@ -11,11 +11,15 @@
 #  last_error_code      :string
 #  created_at           :datetime         not null
 #  updated_at           :datetime         not null
+#  billing_incident_id  :bigint
 #  product_inventory_id :bigint
+#  shop_id              :bigint
 #  user_id              :bigint           not null
 #
 # Indexes
 #
+#  index_service_events_billing_incident_fk         (billing_incident_id,shop_id)
+#  index_service_events_billing_incident_recipient   (billing_incident_id,user_id) UNIQUE WHERE billing_incident_id IS NOT NULL
 #  index_service_notification_events_on_email_status_and_id   (email_status,id)
 #  index_service_notification_events_on_event_key             (event_key) UNIQUE
 #  index_service_notification_events_on_product_inventory_id  (product_inventory_id)
@@ -23,11 +27,12 @@
 #
 # Foreign Keys
 #
+#  fk_service_events_billing_incident  ([billing_incident_id, shop_id] => billing_incidents.[id, shop_id])
 #  fk_rails_...  (product_inventory_id => product_inventories.id) ON DELETE => cascade
 #  fk_rails_...  (user_id => users.id) ON DELETE => cascade
 #
 class ServiceNotificationEvent < ApplicationRecord
-  KINDS = %w[email_verification_requested email_change_requested secondary_email_requested password_reset_requested password_changed stock_low].freeze
+  KINDS = %w[email_verification_requested email_change_requested secondary_email_requested password_reset_requested password_changed stock_low billing_incident].freeze
   ACCOUNT_PURPOSES = {
     "email_verification" => "email_verification_requested",
     "email_change" => "email_change_requested",
@@ -37,6 +42,8 @@ class ServiceNotificationEvent < ApplicationRecord
 
   belongs_to :user
   belongs_to :product_inventory, optional: true
+  belongs_to :shop, optional: true
+  belongs_to :billing_incident, optional: true
 
   validates :kind, inclusion: { in: KINDS }
   validates :event_key, presence: true, length: { maximum: 160 }
@@ -47,6 +54,7 @@ class ServiceNotificationEvent < ApplicationRecord
   after_create_commit :enqueue_email
 
   def notification_kind
+    return "billing" if kind == "billing_incident"
     return "stock" if kind == "stock_low"
     return "security" if kind.start_with?("password")
 
@@ -54,7 +62,7 @@ class ServiceNotificationEvent < ApplicationRecord
   end
 
   def self.record_account!(user:, kind:, event_key:)
-    raise ArgumentError unless (KINDS - [ "stock_low" ]).include?(kind.to_s)
+    raise ArgumentError unless (KINDS - %w[stock_low billing_incident]).include?(kind.to_s)
 
     event = create_or_find_by!(event_key:) do |event|
       event.assign_attributes(user:, kind:, email_status: kind.to_s == "password_changed" ? "pending" : "not_applicable")
@@ -68,7 +76,21 @@ class ServiceNotificationEvent < ApplicationRecord
     event = create_or_find_by!(event_key:) do |event|
       event.assign_attributes(user:, product_inventory: inventory, kind: "stock_low", email_status: "pending")
     end
+
     raise ArgumentError unless event.product_inventory_id == inventory.id && event.user_id == user.id
+
+    event
+  end
+
+  def self.record_billing_incident!(incident:, user:)
+    raise ArgumentError unless incident.readable_by?(user)
+
+    event = create_or_find_by!(event_key: "billing_incident:#{incident.id}:user:#{user.id}") do |record|
+      record.assign_attributes(user:, shop_id: incident.shop_id, billing_incident: incident,
+        kind: "billing_incident", email_status: "not_applicable")
+    end
+    raise ArgumentError unless event.user_id == user.id && event.billing_incident_id == incident.id &&
+      event.shop_id == incident.shop_id && event.kind == "billing_incident"
 
     event
   end
@@ -93,6 +115,11 @@ class ServiceNotificationEvent < ApplicationRecord
     def stock_source_matches
       if kind == "stock_low"
         errors.add(:product_inventory, :invalid) unless product_inventory && stock_recipient_at_creation?
+      elsif kind == "billing_incident"
+        unless billing_incident && shop_id == billing_incident.shop_id && billing_incident.readable_by?(user) &&
+            product_inventory_id.nil? && email_status == "not_applicable"
+          errors.add(:base, :invalid)
+        end
       elsif product_inventory_id.present? || (kind != "password_changed" && email_status != "not_applicable")
         errors.add(:base, :invalid)
       end

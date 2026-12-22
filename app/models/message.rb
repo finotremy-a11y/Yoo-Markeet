@@ -47,8 +47,23 @@ class Message < ApplicationRecord
   validate :order_matches_conversation
   validate :weekly_offer_matches_group, on: :create
   before_update :prevent_content_changes
+  after_commit :broadcast_conversation_refresh
 
   private
+    def broadcast_conversation_refresh
+      if Rails.configuration.x.shop_conversation_cable_enabled
+        if Conversation.where(id: conversation_id, scope_kind: "shop").exists?
+          ShopConversationChannel.broadcast_to(conversation_id, { type: "refresh" })
+        else
+          PersonalConversationChannel.broadcast_message(self)
+        end
+      end
+      AdminSupportConversationChannel.broadcast_message(self) if AdminSupportRealtimeGrant.enabled?
+    rescue StandardError => error
+      Rails.error.report(StandardError.new("Conversation broadcast failed"), handled: true, severity: :error,
+        source: "conversation.broadcast", context: { error_class: error.class.name })
+    end
+
     def order_matches_conversation
       errors.add(:order, :invalid) unless order_id == conversation&.order_id
     end

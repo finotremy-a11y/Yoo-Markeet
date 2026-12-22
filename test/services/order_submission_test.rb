@@ -106,6 +106,43 @@ class OrderSubmissionTest < ActiveSupport::TestCase
     end
   end
 
+  test "unallocatable fees block preview and submission with or without fiscal confirmation" do
+    previous_flag = Rails.configuration.x.fiscal_confirmation_enabled
+    ActsAsTenant.with_tenant(@shop) do
+      Current.session = @seller_session
+      @point.update!(fee_price_basis: "ht")
+      @products.zip(%w[5.5 10]).each do |product, rate|
+        product.update!(tax_rate_percent: BigDecimal(rate), tax_treatment: "taxable")
+        ProductPricing.replace_rules!(product:, actor: @seller, values: {
+          "base" => "2.00", "base_basis" => "ht", "base_gross_ht" => "2.00"
+        })
+      end
+      @cart.cart_items.create!(product: @products.last, quantity: "0.5")
+      Current.session = @buyer_session
+      preview = prepare
+
+      Current.session = @seller_session
+      @products.each do |product|
+        ProductPricing.replace_rules!(product:, actor: @seller, values: {
+          "base" => "0.00", "base_basis" => "ht", "base_gross_ht" => "0.00", "base_discount_ht" => "0.00"
+        })
+      end
+      Current.session = @buyer_session
+      [ false, true ].each do |enabled|
+        Rails.configuration.x.fiscal_confirmation_enabled = enabled
+        [ -> { prepare }, -> { submit(preview) } ].each do |operation|
+          error = assert_raises(OrderSubmission::FiscalDataUnavailable, &operation)
+          assert_equal :zero_fee_allocation_bases, error.cause.code
+        end
+      end
+      assert_empty Order.all
+      assert_empty StockReservation.all
+      assert_equal 2, @cart.cart_items.count
+    end
+  ensure
+    Rails.configuration.x.fiscal_confirmation_enabled = previous_flag
+  end
+
   test "owner, verified email, live session and tenant are required for preparation and replay" do
     preview = nil
     ActsAsTenant.with_tenant(@shop) do

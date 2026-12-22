@@ -48,6 +48,131 @@ class ShopStaffInvitationsTest < ActionDispatch::IntegrationTest
     assert_nil ShopAccess.for(user: @manager, shop: @shop)
   end
 
+  test "staff acceptance HTTP refuses an unverified recipient without changing rights" do
+    recipient = User.create!(email_address: "unverified-staff@example.test", password: "password-long-enough")
+    _, token = invite(@owner, recipient.email_address, %w[catalog])
+    sign_in_as(recipient)
+    before = staff_access_state
+
+    post accept_shop_staff_invitation_path, params: { token: }
+
+    assert_redirected_to root_path
+    assert_equal I18n.t("shop_staff.invalid_invitation"), flash[:alert]
+    assert_equal before, staff_access_state
+    assert_nil ShopAccess.for(user: recipient, shop: @shop)
+  end
+
+  test "staff invitation HTTP survives purge and requires the recreated account to be verified before one acceptance" do
+    email = "recreated-staff@example.test"
+    assert_not User.exists?(email_address: email)
+    invitation, token = invite(@owner, email, %w[catalog])
+    original = User.create!(email_address: email, password: "password-long-enough",
+      unverified_account_expires_at: 1.second.ago)
+    original_id = original.id
+    sign_in_as(original)
+    before = staff_access_state
+
+    post accept_shop_staff_invitation_path, params: { token: }
+    assert_redirected_to root_path
+    assert_equal I18n.t("shop_staff.invalid_invitation"), flash[:alert]
+    assert_equal before, staff_access_state
+
+    PurgeUnverifiedAccountsJob.perform_now
+    assert_not User.exists?(original_id)
+    assert_not Session.exists?(user_id: original_id)
+    assert_equal before, staff_access_state
+    ActsAsTenant.with_tenant(@shop) { assert invitation.reload.usable? }
+
+    replacement = User.create!(email_address: email, password: "password-long-enough")
+    assert_not_equal original_id, replacement.id
+    sign_in_as(replacement)
+    post accept_shop_staff_invitation_path, params: { token: }
+    assert_redirected_to root_path
+    assert_equal I18n.t("shop_staff.invalid_invitation"), flash[:alert]
+    assert_equal before, staff_access_state
+    assert_nil ShopAccess.for(user: replacement, shop: @shop)
+
+    replacement.update!(email_verified_at: Time.current)
+    get show_shop_staff_invitation_path(token:)
+    assert_response :success
+    post accept_shop_staff_invitation_path, params: { token: }
+    assert_redirected_to root_path
+    assert_equal I18n.t("shop_staff.invitation_accepted"), flash[:notice]
+    assert_equal %w[catalog], ShopAccess.for(user: replacement, shop: @shop).permissions
+    ActsAsTenant.with_tenant(@shop) do
+      assert invitation.reload.accepted_at
+      assert_equal 1, ShopStaffMembership.where(user: replacement).count
+    end
+    assert_equal before.last, ActionMailer::Base.deliveries.size
+    accepted = staff_access_state
+
+    post accept_shop_staff_invitation_path, params: { token: }
+    assert_redirected_to root_path
+    assert_equal I18n.t("shop_staff.invalid_invitation"), flash[:alert]
+    assert_equal accepted, staff_access_state
+  end
+
+  test "staff acceptance HTTP hides unknown links and does not change rights" do
+    _, token = invite(@owner, @staff.email_address, %w[catalog])
+    unknown_token = "unknown-#{SecureRandom.hex(16)}"
+    sign_in_as(@manager)
+    before = staff_access_state
+    inaccessible_response = nil
+
+    log = capture_log do
+      post accept_shop_staff_invitation_path, params: { token: }
+      assert_redirected_to root_path
+      assert_equal I18n.t("shop_staff.invalid_invitation"), flash[:alert]
+      inaccessible_response = comparable_invitation_response
+      assert_equal before, staff_access_state
+
+      post accept_shop_staff_invitation_path, params: { token: unknown_token }
+    end
+
+    assert_equal before, staff_access_state
+    assert_includes log, "ShopStaffInvitationsController#accept"
+    assert_includes log, "[FILTERED]"
+    assert_not_includes log, unknown_token
+    assert_not_includes log, token
+    assert_not_includes log, @staff.email_address
+    assert_not_includes response.body, unknown_token
+    assert_not_includes response.body, token
+    assert_not_includes response.body, @staff.email_address
+    assert_not_includes response.body, "AuthorizationNotPerformedError"
+    assert_redirected_to root_path
+    assert_equal inaccessible_response, comparable_invitation_response
+    assert_nil ShopAccess.for(user: @manager, shop: @shop)
+  end
+
+  test "staff acceptance HTTP refuses revoked delegation and accepts another valid invitation once" do
+    manager = add_member(@manager, %w[staff catalog])
+    _, refused_token = invite(@manager, @staff.email_address, %w[catalog])
+    recipient = verified_user("other-recipient@example.test")
+    _, valid_token = invite(@owner, recipient.email_address, %w[stock])
+    with_session(@owner) { ShopStaffWorkflow.new(actor: @owner, shop: @shop).revoke!(manager.id) }
+    sign_in_as(@staff)
+    before = staff_access_state
+
+    post accept_shop_staff_invitation_path, params: { token: refused_token }
+    assert_redirected_to root_path
+    assert_equal I18n.t("shop_staff.invalid_invitation"), flash[:alert]
+    assert_equal before, staff_access_state
+    assert_nil ShopAccess.for(user: @staff, shop: @shop)
+
+    sign_out
+    sign_in_as(recipient)
+    post accept_shop_staff_invitation_path, params: { token: valid_token }
+    assert_redirected_to root_path
+    assert_equal I18n.t("shop_staff.invitation_accepted"), flash[:notice]
+    assert_equal %w[stock], ShopAccess.for(user: recipient, shop: @shop).permissions
+    accepted = staff_access_state
+
+    post accept_shop_staff_invitation_path, params: { token: valid_token }
+    assert_redirected_to root_path
+    assert_equal I18n.t("shop_staff.invalid_invitation"), flash[:alert]
+    assert_equal accepted, staff_access_state
+  end
+
   test "a staff manager reaches only the staff pages and gets 403 outside his delegation" do
     manager = add_member(@manager, %w[staff catalog])
     wider = add_member(verified_user("wider@example.com"), %w[catalog orders])
@@ -161,6 +286,22 @@ class ShopStaffInvitationsTest < ActionDispatch::IntegrationTest
   end
 
   private
+    def comparable_invitation_response
+      headers = response.headers.to_h.except("set-cookie", "x-request-id", "x-runtime")
+      if headers["content-security-policy"]
+        headers["content-security-policy"] = headers["content-security-policy"].gsub(/'nonce-[^']+'/, "'nonce-[per-request]'")
+      end
+      cookie = response.headers["set-cookie"]&.sub(/\A([^=]+)=[^;]*/, '\1=[per-request]')
+      [ response.status, headers, cookie, response.body, flash[:alert] ]
+    end
+
+    def staff_access_state
+      ActsAsTenant.with_tenant(@shop) do
+        [ ShopStaffInvitation, ShopStaffMembership, ShopStaffPermission, ShopStaffEvent ]
+          .map { |model| model.order(:id).map(&:attributes) } + [ ActionMailer::Base.deliveries.size ]
+      end
+    end
+
     def create_shop(user, name)
       application = SellerApplication.create!(user:, status: "accepted")
       user.update!(seller: true)

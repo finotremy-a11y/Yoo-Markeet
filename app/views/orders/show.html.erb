@@ -1,4 +1,19 @@
 <%= render "details", order: @order, items: @items, items_pagy: @items_pagy, events: @events, events_pagy: @events_pagy, seller: false %>
+<% if BillingB2cCheckoutContext.available? && ActsAsTenant.with_tenant(@order.shop) { BillingB2cOrderConfirmation.exists?(order: @order) } %>
+  <p class="mx-auto mt-4 w-full max-w-3xl"><%= link_to t("invoicing.b2c_confirmation_link"),
+    order_b2c_confirmation_path(@order), class: "inline-flex min-h-11 items-center underline" %></p>
+<% end %>
+<% if @b2c_invoice_available %>
+  <p class="mx-auto mt-4 w-full max-w-3xl"><%= link_to t("invoicing.b2c_invoice.download"),
+    order_b2c_invoice_path(@order), class: "inline-flex min-h-11 items-center underline" %></p>
+<% end %>
+<% if @b2c_credits %>
+  <% @b2c_credits.each do |credit| %>
+    <p class="mx-auto mt-4 w-full max-w-3xl"><%= link_to t("invoicing.b2c_credit.customer_download", number: credit.number),
+      order_b2c_credit_path(@order, credit), class: "inline-flex min-h-11 items-center underline" %></p>
+  <% end %>
+  <% if @b2c_credits_pagy.pages > 1 %><nav aria-label="<%= t("pagination.label") %>"><%== @b2c_credits_pagy.series_nav %></nav><% end %>
+<% end %>
 <%= render "shared/group_order_context", order: @order if @order.group_delivery_id %>
 <% if Rails.configuration.x.order_checkout_enabled && @pending_fulfillment_proposal %>
   <section class="mx-auto mt-4 w-full max-w-3xl space-y-3 rounded-3xl bg-white p-6">

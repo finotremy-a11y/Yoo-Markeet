@@ -19,6 +19,35 @@ module Seller
       @pending_cancellation = @order.order_cancellation_requests.find_by(status: "pending")
       @pending_price_proposal = @order.order_price_proposals.includes(:order_item).find_by(status: "pending")
       @pending_fulfillment_proposal = @order.order_fulfillment_proposals.find_by(status: "pending")
+      if BillingB2cHandoverAccess.available? && Current.session.selected_shop_id == @shop.id &&
+          Current.shop_access.allows?("deliveries") &&
+          @order.anonymized_at.nil? && @order.professional_customer_id.nil?
+        @b2c_handover_available = true
+        @b2c_handover = BillingB2cHandover.active_for!(actor: Current.user, order_id: @order.id)
+        @b2c_handover_tip = BillingB2cHandoverEvent.where(order_id: @order.id).order(id: :desc).first
+        @b2c_handover_billed = BillingDocument.where(shop_id: @shop.id, b2c_order_id: @order.id, kind: "invoice").exists?
+      end
+      if Rails.env.test? && ENV[BillingB2cFollowupGuard::FLAG] == "1" && Current.shop_access.owner?
+        begin
+          BillingB2cFollowupGuard.verify!
+          @b2c_followup = BillingB2cFollowup.find_by(shop_id: @shop.id, order_id: @order.id)
+        rescue BillingB2cFollowupGuard::Unavailable => error
+          Rails.logger.warn("B2C follow-up unavailable on order: #{error.class}")
+          @b2c_followup_unavailable = true
+        end
+      end
+      if BillingB2cInvoiceWorkflow.available? && Current.shop_access.owner? &&
+          Current.session.selected_shop_id == @shop.id && @order.anonymized_at.nil? &&
+          @order.professional_customer_id.nil?
+        @b2c_invoice_available = true
+        @b2c_invoice = BillingDocument.find_by(kind: "invoice", b2c_order_id: @order.id)
+        if @b2c_invoice && BillingB2cCreditWorkflow.available?
+          @b2c_credit_available = true
+          @b2c_credits_pagy, @b2c_credits = pagy(:offset,
+            BillingDocument.select(:id, :number).where(kind: "credit", original_invoice_id: @b2c_invoice.id).order(:id),
+            page_key: "seller_b2c_credits_page")
+        end
+      end
       @slots_pagy, @fulfillment_slots = pagy(:offset,
         policy_scope(FulfillmentSlot).includes(:fulfillment_point).where(active: true).order(:starts_at, :id), page_key: "slots_page")
     end

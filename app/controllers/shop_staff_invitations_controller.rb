@@ -10,7 +10,13 @@ class ShopStaffInvitationsController < ApplicationController
   end
 
   def accept
-    authorize find_invitation, :show?
+    invitation = begin
+      find_invitation
+    rescue ActiveRecord::RecordNotFound
+      skip_authorization
+      return redirect_to root_path, alert: t("shop_staff.invalid_invitation")
+    end
+    authorize invitation, :show?
     ShopStaffWorkflow.accept!(actor: Current.user, token: params[:token].to_s)
     redirect_to root_path, notice: t("shop_staff.invitation_accepted")
   rescue ShopStaffWorkflow::InvalidAction, Pundit::NotAuthorizedError, ActiveRecord::RecordNotFound

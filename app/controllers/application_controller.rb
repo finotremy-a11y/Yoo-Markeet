@@ -23,7 +23,13 @@ class ApplicationController < ActionController::Base
     def initialize_shop_context
       return if controller_path == "shop_selections" && action_name == "update"
 
-      ShopSelection.bootstrap!(user: Current.user, session: Current.session) if Current.session
+      if Current.session
+        ShopSelection.bootstrap!(user: Current.user, session: Current.session, track_activity: track_session_activity?)
+      end
+    end
+
+    def track_session_activity?
+      true
     end
 
     def shop_context_present?

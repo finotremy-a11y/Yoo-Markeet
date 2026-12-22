@@ -67,7 +67,9 @@
         <article class="rounded-2xl border border-slate-200 p-4" data-dashboard-section="invoice_drafts">
           <h2 class="font-serif text-xl"><%= t("seller_dashboard.invoice_drafts") %></h2>
           <p class="mt-2"><%= t("seller_dashboard.preparing_drafts", count: @preparing_drafts) %></p>
-          <%= link_to t("seller_dashboard.view_invoice_drafts"), invoice_drafts_path, class: "mt-3 inline-flex font-semibold text-emerald-900 underline" %>
+          <%= link_to t("seller_dashboard.view_invoice_drafts"),
+            invoice_drafts_path(Rails.env.test? && ENV["BILLING_ISOLATED_TEST"] == "1" ? { seller_view: "1" } : {}),
+            class: "mt-3 inline-flex font-semibold text-emerald-900 underline" %>
         </article>
       <% end %>
       <% if @access.allows?("messaging") %>

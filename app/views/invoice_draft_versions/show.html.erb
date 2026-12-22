@@ -5,6 +5,7 @@
   <% if @version.invoice_draft.abandoned? %><p><%= t("invoicing.abandoned_notice") %></p><% end %>
   <% if @version.redacted_at %><p><%= t("invoicing.redacted_source") %></p><% end %>
   <p><%= t("invoicing.pdf_notice") %></p>
+  <p role="status"><%= t("invoicing.delivery_proof_unverified") %></p>
   <%= link_to t(@masked_sources ? "invoicing.download_partial_pdf" : "invoicing.download_pdf"), invoice_draft_version_path(@version.invoice_draft_id, @version, format: :pdf),
     data: { turbo: false }, class: "inline-flex min-h-11 items-center rounded-full border border-emerald-900 px-5 py-2" %>
   <% if @masked_sources %><p role="status"><%= t("invoicing.masked_sources") %></p><% end %>

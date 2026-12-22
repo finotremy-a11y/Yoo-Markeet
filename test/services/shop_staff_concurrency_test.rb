@@ -75,6 +75,66 @@ class ShopStaffConcurrencyTest < ActiveSupport::TestCase
     assert_nil ShopAccess.for(user: @manager, shop: @shop)
   end
 
+  test "an invitation after purge is refused when issuer revocation commits while acceptance waits" do
+    manager = add_member(@manager, %w[staff catalog])
+    email = "staff-race-#{SecureRandom.hex(6)}@example.test"
+    invitation, token = invite(@manager, email, %w[catalog])
+    original = User.create!(email_address: email, password: "password-long-enough",
+      unverified_account_expires_at: 1.second.ago)
+    PurgeUnverifiedAccountsJob.perform_now
+    assert_not User.exists?(original.id)
+    recipient = User.create!(email_address: email, password: "password-long-enough", email_verified_at: Time.current)
+    recipient_session = recipient.sessions.create!
+    owner_session = @owner.sessions.create!
+    backend_pid = Queue.new
+    worker = nil
+
+    ActsAsTenant.with_tenant(@shop) do
+      ActiveRecord::Base.transaction do
+        User.lock("FOR NO KEY UPDATE").find(@owner.id)
+        @shop.lock!
+        owner_pid = ActiveRecord::Base.connection.select_value("SELECT pg_backend_pid()")
+        Current.session = owner_session
+        ShopStaffWorkflow.new(actor: @owner, shop: @shop).revoke!(manager.id)
+
+        worker = Thread.new do
+          ActiveRecord::Base.connection_pool.with_connection do |connection|
+            Current.session = Session.find(recipient_session.id)
+            actor = User.find(recipient.id)
+            backend_pid << connection.select_value("SELECT pg_backend_pid()")
+            begin
+              ShopStaffWorkflow.accept!(actor:, token:)
+              :accepted
+            rescue ShopStaffWorkflow::InvalidAction
+              :denied
+            end
+          ensure
+            Current.reset
+          end
+        end
+        pid = Timeout.timeout(10) { backend_pid.pop }
+        sql = ActiveRecord::Base.sanitize_sql_array([ "SELECT ? = ANY(pg_blocking_pids(?))", owner_pid, pid ])
+        Timeout.timeout(10) do
+          ActiveRecord::Base.uncached do
+            sleep 0.02 until ActiveRecord::Base.connection.select_value(sql)
+          end
+        end
+      end
+
+      assert_equal :denied, Timeout.timeout(30) { worker.value }
+      assert_equal "revoked", manager.reload.status
+      assert_nil invitation.reload.accepted_at
+      assert_not ShopStaffMembership.exists?(user: recipient)
+      assert_not ShopStaffEvent.where(action: "accepted", subject_user: recipient).exists?
+    end
+  ensure
+    worker&.join(30)
+    Current.reset
+    Session.where(user: recipient).delete_all if recipient
+    recipient&.delete
+    original&.delete if original&.persisted?
+  end
+
   test "a rights change waiting on the shop lock is denied after the manager is revoked" do
     manager = add_member(@manager, %w[staff catalog])
     target = add_member(@staff, [])

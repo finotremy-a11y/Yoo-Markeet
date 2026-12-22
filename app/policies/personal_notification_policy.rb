@@ -17,7 +17,14 @@ class PersonalNotificationPolicy < ApplicationPolicy
       communications = CommunicationPolicy::Scope.new(user, Communication.all).resolve.select(:id)
       recipients = CommunicationRecipient.where(communication_id: communications, user_id: user.id,
         channel: "app", status: %w[sent unknown]).select(:id)
-      readable.where(communication_recipient_id: nil).or(readable.where(communication_recipient_id: recipients))
+      readable = readable.where(communication_recipient_id: nil).or(readable.where(communication_recipient_id: recipients))
+      invalid_billing = ServiceNotificationEvent.where(kind: "billing_incident")
+      if BillingFeature.enabled? && user.active? && user.seller?
+        owned_shops = Shop.where(user_id: user.id, closed_at: nil).select(:id)
+        invalid_billing = invalid_billing.where.not(shop_id: owned_shops)
+      end
+      readable.where.not(service_notification_event_id: invalid_billing.select(:id))
+        .or(readable.where(service_notification_event_id: nil))
     end
   end
 end
