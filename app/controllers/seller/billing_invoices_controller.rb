@@ -19,7 +19,7 @@ module Seller
       choices = values.fetch(:fee_qualifications, []).map do |choice|
         choice.to_h.symbolize_keys.merge(delivery_note_id: integer_parameter!(choice[:delivery_note_id]))
       end
-      document = BillingOriginalIssuanceWorkflow.issue!(actor: Current.user, draft_id: draft.id,
+      document = BillingOriginalIssuanceWorkflow.replay_invoice!(actor: Current.user, draft_id: draft.id,
         version_id: integer_parameter!(values[:version_id]), request_key: values[:request_key], fee_qualifications: choices,
         legal_details: legal_details_parameter!(input[:legal_details]))
 

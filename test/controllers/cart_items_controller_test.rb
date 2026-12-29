@@ -79,4 +79,27 @@ class CartItemsControllerTest < ActionDispatch::IntegrationTest
     assert_response :not_found
     assert_equal BigDecimal("1"), ActsAsTenant.with_tenant(@shop) { item.reload.quantity }
   end
+
+  test "cart displays only reliable provisional product amounts without assuming fees" do
+    cart = ActsAsTenant.with_tenant(@shop) do
+      ProductPriceRule.where(product: @product).update_all(superseded_at: Time.current)
+      @product.update!(tax_rate_percent: "5.5", tax_treatment: "taxable")
+      @product.price_rules.create!(shop: @shop, created_by: @seller, price_cents: 200,
+        price_basis: "ht", gross_unit_ht_cents: 200)
+      inventory = ProductInventory.create!(product: @product, on_hand_quantity: 1)
+      cart = Cart.create!(user: @buyer)
+      cart.cart_items.create!(product: @product, quantity: "0.75")
+      @inventory = inventory
+      cart
+    end
+    get cart_path(cart)
+    assert_response :success
+    assert_includes response.body, I18n.t("cart.subtotal", amount: Money.new(150, "EUR").format, basis: "HT")
+    assert_includes response.body, I18n.t("cart.fees_notice")
+    ActsAsTenant.with_tenant(@shop) { @inventory.update!(on_hand_quantity: "0.5") }
+    get cart_path(cart)
+    assert_includes response.body, I18n.t("cart.line_status.stock_insufficient")
+    assert_includes response.body, I18n.t("cart.subtotal_unavailable")
+    assert_not_includes response.body, I18n.t("cart.subtotal", amount: Money.new(150, "EUR").format, basis: "HT")
+  end
 end

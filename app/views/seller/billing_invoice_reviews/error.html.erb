@@ -1,0 +1,5 @@
+<section class="mx-auto w-full max-w-3xl space-y-5 rounded-3xl bg-white p-4 sm:p-8">
+  <p role="alert" tabindex="-1" autofocus class="rounded-xl border border-red-800 p-3 text-red-800"><%= @error_message %></p>
+  <%= link_to t("billing_invoice_review.return_to_preview"), new_seller_invoice_draft_billing_preview_path(@draft),
+    class: "inline-flex min-h-11 items-center underline" %>
+</section>

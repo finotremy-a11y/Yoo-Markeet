@@ -3,6 +3,13 @@ fr:
     title: "Tableau de bord du groupe"
     open: "Tableau de bord : %{name}"
     group: "Groupe : %{name}"
+    navigation: "Navigation de l’espace groupe"
+    navigation_hint: "Faites défiler les rubriques pour voir la suite →"
+    dashboard: "Tableau de bord"
+    buyer_space: "Mon espace acheteur"
+    weekly_offers: "Offres hebdomadaires"
+    overview: "Gestion du groupe et de son lieu de remise"
+    quick_access: "Accès au groupe"
     active_members:
       one: "%{count} membre actif, administrateurs compris"
       other: "%{count} membres actifs, administrateurs compris"

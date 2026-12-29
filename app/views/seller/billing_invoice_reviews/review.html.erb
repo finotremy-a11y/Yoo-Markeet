@@ -1,0 +1,160 @@
+<% legal = @review.legal %>
+<% payment = legal.fetch("payment") %>
+<% fresh = payment.fetch("fresh_produce") %>
+<% operation = legal.fetch("operation") %>
+<% declarations = legal.fetch("declarations") %>
+<section class="mx-auto w-full max-w-3xl space-y-5 break-words rounded-3xl bg-white p-4 sm:p-8">
+  <h1 class="font-serif text-3xl"><%= t("billing_invoice_review.review_title") %></h1>
+  <p><%= t("billing_invoice_review.review_notice") %></p>
+
+  <section class="space-y-3 rounded-xl border p-4">
+    <h2 class="font-serif text-2xl"><%= t("billing_invoice_review.issuer_title") %></h2>
+    <dl>
+      <% BillingLegalSnapshot::ISSUER_FIELDS.each do |field| %>
+        <div>
+          <dt class="font-semibold"><%= t("billing_invoice_review.issuer_fields.#{field}") %></dt>
+          <dd><%= legal.fetch("issuer").fetch(field.to_s) %></dd>
+        </div>
+      <% end %>
+    </dl>
+    <h2 class="font-serif text-2xl"><%= t("billing_invoice_review.customer_title") %></h2>
+    <dl>
+      <% %w[name address siren billing_address].each do |field| %>
+        <div>
+          <dt class="font-semibold"><%= t("billing_invoice_review.review_customer_fields.#{field}") %></dt>
+          <dd><%= legal.fetch("customer").fetch(field) %></dd>
+        </div>
+      <% end %>
+    </dl>
+  </section>
+
+  <section class="space-y-3 rounded-xl border p-4">
+    <h2 class="font-serif text-2xl"><%= t("billing_invoice_review.payment_title") %></h2>
+    <p><%= t("billing_invoice_review.issued_on", date: l(Date.iso8601(fresh.fetch("issued_on")))) %></p>
+    <p><%= t("billing_invoice_review.due_on", date: l(Date.iso8601(payment.fetch("due_on")))) %></p>
+    <% if fresh.fetch("payable_on_receipt") %>
+      <p><%= t("billing_invoice_review.payable_on_receipt") %></p>
+      <p><%= t("billing_invoice_review.review_late_reason", reason: fresh.fetch("late_approval").fetch("reason")) %></p>
+    <% end %>
+    <% payment.fetch("deadlines").each do |deadline| %>
+      <% calculated = fresh.fetch("deadlines").find { |entry| entry.fetch("note_id") == deadline.fetch("note_id") } %>
+      <article class="space-y-1 rounded-xl border p-3">
+        <h3 class="font-semibold"><%= t("billing_invoice_review.delivery", id: deadline.fetch("note_id")) %></h3>
+        <p><%= t("billing_invoice_review.delivered_on", date: l(Date.iso8601(calculated.fetch("delivered_on")))) %></p>
+        <p><%= t("billing_invoice_review.legal_due_on", date: l(Date.iso8601(calculated.fetch("legal_due_on")))) %></p>
+        <% if calculated["contract_due_on"] %>
+          <p><%= t("billing_invoice_review.contract_due_on", date: l(Date.iso8601(calculated.fetch("contract_due_on")))) %></p>
+        <% else %>
+          <p><%= t("billing_invoice_review.review_no_contract_date") %></p>
+        <% end %>
+        <p><%= t("billing_invoice_review.initial_due_on", date: l(Date.iso8601(calculated.fetch("initial_due_on")))) %></p>
+        <p><%= t("billing_invoice_review.review_location_reference", reference: calculated.fetch("location_reference")) %></p>
+        <p><%= t("billing_invoice_review.review_eligibility_reference", reference: calculated.fetch("eligibility_reference")) %></p>
+        <p><%= t("billing_invoice_review.review_contract_reference", reference: calculated.fetch("contract_reference")) %></p>
+        <p><%= t("billing_invoice_review.review_deadline_reference", reference: deadline.fetch("validation_reference")) %></p>
+        <% if deadline["source_payment_terms"] %>
+          <p><%= t("billing_invoice_review.source_terms", terms: deadline.fetch("source_payment_terms")) %></p>
+          <p><%= t("billing_invoice_review.review_terms_confirmed") %></p>
+        <% else %>
+          <p><%= t("billing_invoice_preview.source_terms_unavailable") %></p>
+        <% end %>
+      </article>
+    <% end %>
+    <% discount = payment.fetch("discount") %>
+    <p><%= t("billing_invoice_review.review_discount", value: t("billing_invoice_review.discount_#{discount.fetch('kind')}")) %></p>
+    <% if discount.fetch("kind") == "percentage" %>
+      <p><%= t("billing_invoice_review.review_discount_details", rate: discount.fetch("rate_percent"),
+        base: t("billing_invoice_review.#{discount.fetch('base') == 'invoice_ht' ? 'base_ht' : 'base_ttc'}"),
+        date: l(Date.iso8601(discount.fetch("until_on")))) %></p>
+    <% end %>
+    <% penalty = payment.fetch("late_penalty") %>
+    <p><%= t("billing_invoice_review.review_penalty", value: t("billing_invoice_review.#{penalty.fetch('kind')}"),
+      reference: penalty.fetch("validation_reference")) %></p>
+    <% if penalty["rate_percent"] %>
+      <p><%= t("billing_invoice_review.review_rate", rate: penalty.fetch("rate_percent")) %></p>
+    <% end %>
+    <p><%= t("billing_invoice_review.fixed_recovery_indemnity") %></p>
+    <p><%= t("billing_invoice_review.review_fiscal_year",
+      date: l(Date.iso8601(fresh.fetch("accounting_notice").fetch("fiscal_year_start_on"))),
+      reference: fresh.fetch("accounting_notice").fetch("fiscal_year_reference")) %></p>
+    <% if fresh.fetch("accounting_notice").fetch("prior_exercise_note_ids").any? %>
+      <p><%= t("invoicing.billing_prior_exercise_notice") %></p>
+      <p><%= t("billing_invoice_review.review_prior_notes",
+        ids: fresh.fetch("accounting_notice").fetch("prior_exercise_note_ids").join(", ")) %></p>
+    <% end %>
+  </section>
+
+  <section class="space-y-3 rounded-xl border p-4">
+    <h2 class="font-serif text-2xl"><%= t("billing_invoice_review.review_operation_title") %></h2>
+    <p><%= t("billing_invoice_review.review_operation") %></p>
+    <% operation.fetch("deliveries").each do |delivery| %>
+      <article class="space-y-1 rounded-xl border p-3">
+        <h3 class="font-semibold"><%= t("billing_invoice_review.delivery", id: delivery.fetch("note_id")) %></h3>
+        <p><%= t("billing_invoice_review.review_delivery_address", address: delivery.fetch("address")) %></p>
+        <p><%= t("billing_invoice_review.#{delivery.fetch('purchase_order_status') == 'none' ? 'purchase_order_none' : 'purchase_order_present'}") %></p>
+        <% delivery.fetch("purchase_order_references").each do |reference| %>
+          <p><%= t("billing_invoice_review.review_order_reference", reference:) %></p>
+        <% end %>
+        <% if delivery["fee"] %>
+          <p><%= t("billing_invoice_review.review_fee_description", description: delivery.fetch("fee").fetch("description")) %></p>
+        <% end %>
+      </article>
+    <% end %>
+    <p><%= t("billing_invoice_review.review_customer_vat",
+      value: declarations["customer_vat_number"].presence || t("billing_invoice_review.not_provided")) %></p>
+    <% gaec = declarations.fetch("gaec") %>
+    <p><%= t("billing_invoice_review.review_gaec", value: t("billing_invoice_review.#{gaec.fetch('status') == 'approved' ? 'gaec_approved' : 'not_gaec'}")) %></p>
+    <% if gaec.fetch("status") == "approved" %>
+      <p><%= t("billing_invoice_review.review_capital_nature",
+        value: t("billing_invoice_review.capital_#{gaec.fetch('capital_nature')}")) %></p>
+    <% end %>
+    <% legal.fetch("exemption_confirmations").each do |entry| %>
+      <p><%= t("billing_invoice_review.review_exemption", reference: entry.fetch("tax_legal_reference"),
+        mention: entry.fetch("legal_mention")) %></p>
+    <% end %>
+  </section>
+
+  <section class="space-y-3 rounded-xl border p-4">
+    <h2 class="font-serif text-2xl"><%= t("billing_invoice_review.review_fiscal_title") %></h2>
+    <% @review.fiscal.fetch("lines").each do |line| %>
+      <p><%= t("billing_invoice_review.review_line", name: line.fetch("item").fetch("product_name"),
+        quantity: line.fetch("quantity"), base: number_to_currency(BigDecimal(line.fetch("base_cents").to_s) / 100),
+        rate: line.fetch("tax_rate_percent"), treatment: t("billing_invoice_review.treatments.#{line.fetch('tax_treatment')}")) %></p>
+      <p><%= t("billing_invoice_review.review_line_price",
+        price: number_to_currency(BigDecimal(line.fetch("item").fetch("unit_price_cents").to_s) / 100),
+        basis: t("billing_invoice_review.#{line.fetch('item').fetch('price_basis') == 'ht' ? 'base_ht' : 'base_ttc'}"),
+        total: number_to_currency(BigDecimal(line.fetch("commercial_cents").to_s) / 100)) %></p>
+      <% if line["tax_legal_reference"].present? %>
+        <p><%= t("billing_invoice_review.review_tax_reference", reference: line.fetch("tax_legal_reference")) %></p>
+      <% end %>
+    <% end %>
+    <% @review.fiscal.fetch("fees").each do |fee| %>
+      <p><%= t("billing_invoice_review.review_fee", id: fee.fetch("source_note_id"),
+        base: number_to_currency(BigDecimal(fee.fetch("base_cents").to_s) / 100),
+        rate: fee.fetch("tax_rate_percent"), treatment: t("billing_invoice_review.treatments.#{fee.fetch('tax_treatment')}")) %></p>
+      <% if fee["tax_legal_reference"].present? %>
+        <p><%= t("billing_invoice_review.review_tax_reference", reference: fee.fetch("tax_legal_reference")) %></p>
+      <% end %>
+      <% if fee["evidence_reference"].present? %>
+        <p><%= t("billing_invoice_review.review_fee_evidence", reference: fee.fetch("evidence_reference")) %></p>
+      <% end %>
+    <% end %>
+    <% totals = @review.fiscal.fetch("totals") %>
+    <p><%= t("billing_invoice_review.review_totals",
+      base: number_to_currency(BigDecimal(totals.fetch("base_cents").to_s) / 100),
+      tax: number_to_currency(BigDecimal(totals.fetch("tax_cents").to_s) / 100),
+      total: number_to_currency(BigDecimal(totals.fetch("total_cents").to_s) / 100)) %></p>
+  </section>
+
+  <%= shop_context_form_with url: confirm_seller_invoice_draft_billing_review_path(@draft),
+    scope: :billing_invoice_review, method: :post, class: "space-y-3", data: { turbo: false } do |form| %>
+    <%= form.hidden_field :token, value: @review.token %>
+    <%= label_tag "review_final_confirmed", t("billing_invoice_review.final_confirmation"), class: "block font-semibold" %>
+    <%= select_tag "billing_invoice_review[confirmed]",
+      options_for_select([[t("billing_invoice_review.yes"), "true"], [t("billing_invoice_review.no"), "false"]]),
+      id: "review_final_confirmed", include_blank: t("billing_invoice_review.choose"), required: true,
+      class: "block min-h-11 w-full rounded-xl border p-3" %>
+    <%= form.button t("billing_invoice_review.confirm_test"),
+      class: "min-h-11 max-w-full rounded-full bg-emerald-900 px-5 py-2 text-center whitespace-normal text-white" %>
+  <% end %>
+</section>

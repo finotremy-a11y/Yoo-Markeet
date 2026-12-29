@@ -10,6 +10,72 @@ class Seller::ProductsControllerTest < ActionDispatch::IntegrationTest
     sign_in_as(@seller)
   end
 
+  test "empty tax fields from the form remain unknown on creation and update" do
+    post seller_products_path, params: {
+      product: { name: "Produit sans TVA connue", tax_rate_percent: "", tax_treatment: "" },
+      pricing: { base: "2.00" }
+    }
+    assert_redirected_to seller_products_path
+    product = ActsAsTenant.with_tenant(@shop) { Product.find_by!(name: "Produit sans TVA connue") }
+    assert_nil product.tax_rate_percent
+    assert_nil product.tax_treatment
+
+    patch seller_product_path(product), params: {
+      product: { name: "Produit modifié", tax_rate_percent: "", tax_treatment: "" },
+      pricing: { base: "2.00" }
+    }
+    assert_redirected_to seller_products_path
+    ActsAsTenant.with_tenant(@shop) do
+      assert_equal "Produit modifié", product.reload.name
+      assert_nil product.tax_rate_percent
+      assert_nil product.tax_treatment
+    end
+  end
+
+  test "invalid or incomplete fiscal inputs remain rejected" do
+    [ { tax_rate_percent: " " }, { tax_rate_percent: "5.50001" },
+      { tax_rate_percent: "101" }, { tax_treatment: "unknown" } ].each do |fiscal|
+      assert_no_difference -> { ActsAsTenant.with_tenant(@shop) { Product.count } } do
+        post seller_products_path, params: {
+          product: { name: "Produit refusé", tax_rate_percent: "", tax_treatment: "" }.merge(fiscal)
+        }
+        assert_response :unprocessable_entity
+      end
+    end
+    assert_no_difference -> { ActsAsTenant.with_tenant(@shop) { Product.count } } do
+      post seller_products_path, params: {
+        product: { name: "Tarif fiscal incomplet", tax_rate_percent: "", tax_treatment: "" },
+        pricing: { base: "2.00", base_basis: "ht", base_gross_ht: "2.00" }
+      }
+      assert_response :unprocessable_entity
+    end
+  end
+
+  test "clearing tax metadata cannot bypass an active TTC tariff" do
+    product, rule = ActsAsTenant.with_tenant(@shop) do
+      item = Product.create!(name: "Produit TTC", tax_rate_percent: BigDecimal("20"), tax_treatment: "taxable")
+      ProductPricing.replace_rules!(product: item, actor: @seller, values: {
+        "base" => "12.00", "base_basis" => "ttc", "base_gross_ht" => "10.00"
+      })
+      [ item, item.price_rules.active.sole ]
+    end
+    [
+      { product: { tax_rate_percent: "", tax_treatment: "" } },
+      { product: { tax_rate_percent: "", tax_treatment: "" },
+        pricing: { base: "12.00", base_basis: "ttc", base_gross_ht: "10.00" } }
+    ].each_with_index do |parameters, index|
+      patch seller_product_path(product), params: parameters
+      assert_response :unprocessable_entity
+      assert_select "[role=alert]", text: /sans remplacer explicitement les tarifs TTC actifs/ if index.zero?
+      ActsAsTenant.with_tenant(@shop) do
+        assert_equal BigDecimal("20"), product.reload.tax_rate_percent
+        assert_equal "taxable", product.tax_treatment
+        assert_nil rule.reload.superseded_at
+        assert_equal "ttc", rule.price_basis
+      end
+    end
+  end
+
   test "seller identifies and completes incomplete fiscal tariffs without guessing historical values" do
     post seller_products_path, params: {
       product: { name: "Farine fiscale", unit_code: "kg", minimum_quantity: "0.5", quantity_step: "0.5" },

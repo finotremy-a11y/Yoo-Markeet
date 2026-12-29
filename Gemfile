@@ -19,7 +19,7 @@ gem "stimulus-rails"
 gem "jbuilder"
 gem "csv", "~> 3.3"
 gem "prawn", "~> 2.5"
-gem "rubyzip", "3.7.0", require: false
+gem "rubyzip", "3.9.0", require: false
 
 # Use Active Model has_secure_password [https://guides.rubyonrails.org/active_model_basics.html#securepassword]
 gem "bcrypt", "~> 3.1.7"
@@ -37,7 +37,7 @@ gem "websocket-driver", ">= 0.9.2"
 gem "bootsnap", require: false
 
 # Deploy this application anywhere as a Docker container [https://kamal-deploy.org]
-gem "kamal", require: false
+gem "kamal", "2.13.0", require: false
 
 # Add HTTP asset caching/compression and X-Sendfile acceleration to Puma [https://github.com/basecamp/thruster/]
 gem "thruster", require: false
@@ -68,7 +68,7 @@ group :development do
 end
 
 group :test do
-  gem "pdf-reader", "~> 2.15"
+  gem "pdf-reader", "2.18.0"
   # Use system testing [https://guides.rubyonrails.org/testing.html#system-testing]
   gem "capybara"
   gem "selenium-webdriver"

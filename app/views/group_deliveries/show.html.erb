@@ -55,7 +55,7 @@
       <section class="space-y-3">
         <h2 class="font-serif text-2xl"><%= t("group_deliveries.propose") %></h2>
         <p><%= t("group_deliveries.point_choice") %></p>
-        <%= link_to t("group_deliveries.manage_point"), group_path(@delivery.group), class: "inline-flex min-h-11 items-center underline" %>
+        <%= render "point_link", group: @delivery.group %>
         <%= form_with url: group_delivery_proposals_path(@delivery), scope: :group_delivery_proposal, class: "space-y-4" do |form| %>
           <%= form.hidden_field :idempotency_key, value: @proposal_key %>
           <fieldset class="space-y-2 rounded-2xl border p-4">
@@ -83,7 +83,7 @@
       </section>
     <% elsif Rails.configuration.x.order_checkout_enabled && policy(@delivery).propose? %>
       <p role="status"><%= t("group_deliveries.no_slots") %></p>
-      <%= link_to t("group_deliveries.manage_point"), group_path(@delivery.group), class: "inline-flex min-h-11 items-center underline" %>
+      <%= render "point_link", group: @delivery.group %>
     <% end %>
     <% if @slots_pagy.pages > 1 %><nav aria-label="<%= t("group_deliveries.slot_pages") %>"><%== @slots_pagy.series_nav %></nav><% end %>
   <% end %>

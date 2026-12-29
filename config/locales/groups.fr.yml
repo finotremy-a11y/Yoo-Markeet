@@ -54,8 +54,15 @@ fr:
     administrator_suspended: Droits d’administration suspendus.
     common_point: Point commun proposé
     no_point: Aucun point choisi
+    point_notice: Le point choisi pour le groupe ne modifie pas les modalités d’une livraison déjà convenue. Consultez chaque planning pour ses détails.
     save: Enregistrer
     history: Historique du groupe
+    history_author: "Auteur : %{author}"
+    history_name_change: "Nom du groupe : %{old} → %{new}"
+    history_authors:
+      shop: Boutique
+      administrator: Administration du groupe
+      unavailable: Indisponible
     notifications: Informations récentes
     no_notifications: Aucune information récente.
     roles:

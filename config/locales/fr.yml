@@ -1,4 +1,44 @@
 fr:
+  buyer_dashboard:
+    title: Tableau de bord acheteur
+    subtitle: Retrouvez vos parcours d’achat et votre espace personnel.
+    shortcuts: Accès rapides
+    orders: Mes commandes
+    carts: Mes paniers
+    favorites: Mes favoris produits
+    groups: Mes groupes
+    conversations: Mes conversations
+    notifications: Mes notifications
+    account: Mon compte
+    ongoing_orders: Commandes en cours
+    ongoing_orders_hint: Hors commandes livrées, refusées ou annulées.
+    recent_orders: Mes commandes
+    recent_orders_hint: Retrouvez vos dernières commandes.
+    order_column: Commande
+    shop_column: Boutique
+    status_column: Statut
+    action_column: Action
+    table_scroll_hint: Faites défiler le tableau horizontalement pour voir toutes les colonnes.
+    weekly_title: Paniers hebdomadaires
+    weekly_hint: Offres publiées pour vos groupes actifs.
+    weekly_empty: Aucune offre publiée pour vos groupes actifs.
+    weekly_view: Consulter l’offre
+    weekly_view_label: "Consulter l’offre %{title} pour %{group}"
+    orders_pages: Pages des commandes
+    weekly_pages: Pages des offres hebdomadaires
+    profile_navigation: Navigation de l’espace acheteur
+    profile_title: Espace acheteur
+    dashboard: Tableau de bord
+    profile_navigation_hint: Faites défiler les rubriques pour voir la suite →
+    conversations_hint: Consultez les échanges accessibles à votre compte.
+    conversations_pages: Pages des conversations
+    unread_message_notifications: Notifications de message non lues
+    unread_message_notifications_hint: Notifications personnelles de message encore accessibles.
+    cart_lines: Lignes de panier distinctes
+    cart_lines_hint: Nombre de lignes dans tous vos paniers, sans additionner les quantités.
+    joined_groups: Groupes rejoints
+    joined_groups_hint: Adhésions actives uniquement, hors invitations.
+    last_message: "Dernier message accessible : %{author} · %{time}, heure de Paris"
   fiscal_confirmation:
     title: "Récapitulatif fiscal"
     total_ht: "Total HT, frais inclus"
@@ -126,13 +166,47 @@ fr:
     name: YooMarkeet
   navigation:
     label: Navigation principale
+    scroll_hint: Faites défiler les liens pour voir la suite →
     home: Accueil
     sign_in: Se connecter
     sign_out: Se déconnecter
     account: Mon compte
   home:
-    title: Bienvenue sur YooMarkeet
-    description: La plateforme dédiée aux producteurs locaux et à leurs clients arrive bientôt.
+    search_placeholder: Rechercher
+    title: Le meilleur de nos fermes,
+    title_emphasis: près de chez vous.
+    description: Découvrez les produits et les boutiques des producteurs près de chez vous.
+    eyebrow: Des producteurs à votre rencontre
+    nearby_title: Trouvez une boutique près de chez vous
+    nearby_description: Recherchez par commune ou utilisez votre position.
+    nearby_action: Chercher près de moi
+    nearby_options: Recherche avec GPS et options
+    featured_shop: "Boutique mise en avant : %{name}"
+    explore_products: Explorer les produits
+    explore_shops: Découvrir les boutiques
+    products_eyebrow: À découvrir
+    products_title: Les produits du moment
+    all_products: Voir tous les produits
+    no_products: Aucun produit disponible pour le moment.
+    groups_title: Groupes et entreprises
+    groups_description: Retrouvez vos groupes et leurs offres depuis votre compte.
+    groups_panel_title: Vous faites partie d’un groupe ?
+    groups_panel_guest: Connectez-vous pour retrouver les groupes auxquels vous avez accès.
+    groups_panel_signed_in: Retrouvez les groupes auxquels vous avez accès depuis votre compte.
+    groups_action: Accéder à mes groupes
+    shops_eyebrow: Près de nos producteurs
+    shops_title: Découvrez les boutiques
+    all_shops: Voir toutes les boutiques
+    no_shops: Aucune boutique disponible pour le moment.
+    shortcuts_title: Vos favoris et boutiques suivies
+    favorite_products: Mes produits favoris
+    favorite_product: "Ajouter %{name} aux favoris"
+    unfavorite_product: "Retirer %{name} des favoris"
+    cart_quantity: "Quantité pour %{name}"
+    add_to_cart: "Ajouter au panier : %{name}"
+    followed_shops: Publications des boutiques suivies
+    footer_navigation: Explorer YooMarkeet
+    footer_account: Votre compte
   fulfillment:
     mode_change_after_dispatch: Après expédition, le passage entre retrait et livraison est bloqué, même pour une proposition faite avant l’expédition. Les modalités actuelles restent en vigueur. Si la remise devient impossible, la boutique contacte individuellement l’acheteur pour convenir d’une solution, sans réaffectation ni annulation automatique.
     delivery_preparation_resumed: La commande repasse en préparation. La boutique doit la marquer en livraison avant de confirmer la remise.
@@ -197,6 +271,27 @@ fr:
     add: Ajouter au panier
     update: Modifier la quantité
     remove: Retirer
+    unit_price: "Prix unitaire indicatif : %{amount} — %{basis}"
+    line_total: "Montant indicatif de la ligne : %{amount} — %{basis}"
+    price_bases:
+      ht: HT
+      ttc: TTC
+      unknown: base fiscale inconnue
+    line_status:
+      available: Disponibilité à confirmer lors de la commande.
+      unavailable: Ce produit n’est plus disponible pour cette commande.
+      quantity_invalid: La quantité ne correspond plus aux règles du produit.
+      context_unavailable: Le contexte de commande n’est plus valide ; vérifiez votre sélection.
+      price_unavailable: Le montant de cette ligne ne peut pas être déterminé.
+      stock_unknown: La disponibilité de cette quantité est inconnue.
+      stock_insufficient: La quantité demandée n’est actuellement pas disponible.
+      changed: Le panier a changé ; actualisez la page.
+    subtotal: "Sous-total provisoire des articles : %{amount} %{basis}"
+    subtotal_unavailable: Sous-total provisoire des articles indisponible.
+    subtotal_reasons:
+      incomplete: Vérifiez les disponibilités, les tarifs et les bases fiscales de tous les articles.
+      mixed_basis: Les tarifs utilisent des bases fiscales différentes et ne peuvent pas être additionnés.
+    fees_notice: Les frais de remise ne sont pas inclus ; ils seront précisés dans le récapitulatif avant commande.
     saved: Panier enregistré.
     removed: Article retiré du panier.
     invalid_item: Ce produit ou cette quantité ne peut pas être ajouté ou modifié. Vérifiez sa disponibilité et ses règles de quantité.
@@ -410,6 +505,8 @@ fr:
         unit_code: Unité de vente
         minimum_quantity: Quantité minimale
         quantity_step: Pas de commande
+        tax_rate_percent: Taux de TVA
+        tax_treatment: Qualification fiscale
       fulfillment_point:
         name: Nom du point
         mode: Modalité
@@ -435,6 +532,8 @@ fr:
               immutable: ne peut pas être modifié ou effacé après attribution
             product_category:
               inactive: doit correspondre à une catégorie globale active
+            tax_rate_percent:
+              price_rules_require_replacement: ne peut pas être modifié sans remplacer explicitement les tarifs TTC actifs
         product_category:
           attributes:
             base:

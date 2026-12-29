@@ -132,8 +132,7 @@ class BillingDeliveryReconciliationWorkflowTest < BillingDeliveryReconciliationW
     context { @delivery.update!(status: "simulated_unknown", attempted_at: Time.current) }
     sent = receive_event(@delivery, type: "email.sent")
     create_failure = lambda do
-      authorization_id = context { BillingExecutionAuthorization.find_by!(billing_email_delivery: @delivery).id }
-      job = BillingResendDeliveryJob.new(@scenario.fetch(:shop).id, @delivery.id, authorization_id)
+      job = prepared_job(@delivery)
       envelope = SolidQueue::Job.create!(class_name: job.class.name, queue_name: "billing_mail",
         active_job_id: job.job_id, arguments: job.serialize)
       SolidQueue::ReadyExecution.where(job_id: envelope.id).delete_all

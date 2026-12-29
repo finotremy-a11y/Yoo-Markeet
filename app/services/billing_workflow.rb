@@ -36,7 +36,8 @@ class BillingWorkflow
   end
   private_class_method :with_synthetic_original!
 
-  def self.issue_document!(actor:, draft_id:, version_id:, request_key:, fee_qualifications: [], legal_details: nil)
+  def self.issue_document!(actor:, draft_id:, version_id:, request_key:, fee_qualifications: [], legal_details: nil,
+      review_check: nil, replay_only: false)
     require_feature!
     validate_key!(request_key)
     InvoiceDraftWorkflow.send(:with_seller, actor) do |user, shop|
@@ -51,6 +52,9 @@ class BillingWorkflow
       version = draft.invoice_draft_versions.order(number: :desc).lock.first
       raise Invalid.new(:stale_version) unless version && version.id == version_id && version.redacted_at.nil?
 
+      existing = BillingDocument.find_by(request_key:)
+      raise Invalid.new(:review_required) if replay_only && !existing
+
       ids = draft.invoice_draft_deliveries.where(released_at: nil).order(:delivery_note_id).pluck(:delivery_note_id)
       notes = authorized_notes!(user:, ids:, customer_id: draft.professional_customer_id)
       deliveries = version.snapshot.fetch("deliveries")
@@ -64,7 +68,6 @@ class BillingWorkflow
       fiscal = BillingFiscalCalculation.invoice!(version.snapshot, fee_qualifications:)
       verify_accepted_confirmations!(notes:, fiscal:)
       issuer = issuer_for!(shop)
-      existing = BillingDocument.find_by(request_key:)
       snapshot_version = existing&.legal_snapshot&.dig("version") || 5
       fresh_payment = nil
       if snapshot_version == 5
@@ -79,6 +82,7 @@ class BillingWorkflow
       end
       legal = BillingLegalSnapshot.invoice!(details: legal_details, issuer: issuer.fetch(:snapshot),
         customer:, deliveries:, actor: user, fiscal:, snapshot_version:, fresh_payment:)
+      review_check&.call(version:, deliveries:, customer:, issuer:, fiscal:, legal:, notes:)
       if existing
         raise Invalid.new(:request_mismatch) unless existing.kind == "invoice" && existing.invoice_draft_id == draft.id &&
           existing.invoice_draft_version_id == version.id && existing.fiscal_snapshot == fiscal && existing.legal_snapshot.is_a?(Hash) &&
@@ -331,6 +335,24 @@ class BillingWorkflow
   private_class_method :verify_delivery_proofs!
 
   def self.fresh_produce_payment!(details:, deliveries:, issued_at:, actor_id:)
+    input = fresh_produce_inputs!(details:, deliveries:)
+    BillingB2bFreshProducePayment.call(deliveries: input.fetch(:deliveries), issued_at:,
+      fiscal_year: input.fetch(:fiscal_year), late_approval: input.fetch(:late_approval), actor_id:)
+  rescue BillingB2bFreshProducePayment::Invalid => error
+    raise Invalid.new(error.code), cause: error
+  end
+  private_class_method :fresh_produce_payment!
+
+  def self.preview_fresh_produce_payment!(details:, deliveries:, issued_at:)
+    input = fresh_produce_inputs!(details:, deliveries:)
+    BillingB2bFreshProducePayment.preview(deliveries: input.fetch(:deliveries), issued_at:,
+      fiscal_year: input.fetch(:fiscal_year))
+  rescue BillingB2bFreshProducePayment::Invalid => error
+    raise Invalid.new(error.code), cause: error
+  end
+  private_class_method :preview_fresh_produce_payment!
+
+  def self.fresh_produce_inputs!(details:, deliveries:)
     input = details[:fresh_produce] if details.is_a?(Hash)
     unless exact_keys?(input, %i[deliveries fiscal_year late_approval]) &&
         input[:deliveries].is_a?(Array) && input[:deliveries].size == deliveries.size
@@ -357,14 +379,11 @@ class BillingWorkflow
       raise Invalid.new(:unknown_fiscal_year)
     end
     fiscal_year = year.merge(starts_on: fresh_produce_date!(year[:starts_on]))
-    BillingB2bFreshProducePayment.call(deliveries: choices, issued_at:, fiscal_year:,
-      late_approval: input[:late_approval], actor_id:)
-  rescue BillingB2bFreshProducePayment::Invalid => error
-    raise Invalid.new(error.code), cause: error
+    { deliveries: choices, fiscal_year:, late_approval: input[:late_approval] }
   rescue ArgumentError, TypeError => error
     raise Invalid.new(:legal_data_incomplete), cause: error
   end
-  private_class_method :fresh_produce_payment!
+  private_class_method :fresh_produce_inputs!
 
   def self.fresh_produce_date!(value)
     return value if value.instance_of?(Date)

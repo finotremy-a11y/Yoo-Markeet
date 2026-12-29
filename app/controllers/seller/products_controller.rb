@@ -153,7 +153,11 @@ module Seller
 
       def product_params
         params.require(:product).permit(:name, :description, :origin, :code, :unit_code, :minimum_quantity,
-          :quantity_step, :available, :tax_rate_percent, :tax_treatment, :tax_legal_reference)
+          :quantity_step, :available, :tax_rate_percent, :tax_treatment, :tax_legal_reference).tap do |attributes|
+          %i[tax_rate_percent tax_treatment].each do |field|
+            attributes[field] = nil if attributes[field] == ""
+          end
+        end
       end
 
       def pricing_params

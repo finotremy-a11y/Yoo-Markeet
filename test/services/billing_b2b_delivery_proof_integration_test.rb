@@ -31,6 +31,14 @@ class BillingB2bDeliveryProofIntegrationTest < ActiveSupport::TestCase
     { one: @seed_seller, two: @seed_buyer }.fetch(name)
   end
 
+  def enqueue_email_for_test(request)
+    previous_adapter = BillingResendDeliveryJob.queue_adapter
+    BillingResendDeliveryJob.queue_adapter = :test
+    BillingEmailLab.enqueue_original!(actor: @seller, delivery_id: request.id)
+  ensure
+    BillingResendDeliveryJob.queue_adapter = previous_adapter if previous_adapter
+  end
+
   setup do
     @previous_billing_enabled = Rails.configuration.x.billing_enabled
     @previous_fiscal_confirmation_enabled = Rails.configuration.x.fiscal_confirmation_enabled
@@ -298,13 +306,19 @@ class BillingB2bDeliveryProofIntegrationTest < ActiveSupport::TestCase
 
       browser.post(path, params: request, as: :json)
       assert_equal 422, browser.response.status
-      assert_equal I18n.t("invoicing.billing_contractual_deadline_approval_required"), browser.response.body
+      assert_equal I18n.t("billing_invoice_review.errors.review_required"), browser.response.body
       assert_equal before, issuance_state
+      error = assert_raises(BillingWorkflow::Invalid) do
+        BillingInvoiceReview.review!(actor: @seller, draft_id: draft.id, version_id: version.id, legal_details: @legal_details)
+      end
+      assert_equal :contractual_deadline_approval_required, error.code
 
       @legal_details[:fresh_produce][:late_approval] = { confirmed: true, reason: "Synthetic commercial decision" }
-      browser.post(path, params: request, as: :json)
+      review = BillingInvoiceReview.review!(actor: @seller, draft_id: draft.id, version_id: version.id, legal_details: @legal_details)
+      browser.post("/seller/invoice_drafts/#{draft.id}/billing_review/confirm",
+        params: { billing_invoice_review: { token: review.token, confirmed: "true" }, shop_context_version: 1 })
       assert_equal 200, browser.response.status
-      document = BillingDocument.find(browser.response.parsed_body.fetch("id"))
+      document = BillingDocument.find_by!(invoice_draft_id: draft.id, kind: "invoice")
       assert_equal @seller.id, document.legal_snapshot.dig("payment", "fresh_produce", "late_approval", "confirmed_by_id")
       assert_equal "Synthetic commercial decision", document.legal_snapshot.dig("payment", "fresh_produce", "late_approval", "reason")
       assert_equal "2026-12-22", document.legal_snapshot.dig("payment", "due_on")
@@ -606,14 +620,14 @@ class BillingB2bDeliveryProofIntegrationTest < ActiveSupport::TestCase
       evidence: "Synthetic evidence", review_on: "2027-06-01" }
     request = BillingEmailLab.register_original!(actor: @seller, document_id: invoice.id, file_id: file.id,
       contact_id: @contact.id, request_key: SecureRandom.uuid, eligibility:, recipient_confirmed: true)
-    authorization = BillingExecutionAuthorization.find_by!(billing_email_delivery_id: request.id)
+    job = enqueue_email_for_test(request)
     calls = []
     trace = TracePoint.new(:call) do |event|
       calls << event.self if event.method_id == :perform! && event.self.equal?(BillingLocalSimulationTransport)
       flunk "Real transport must not be called" if event.self.equal?(BillingResendTransport) && event.method_id == :deliver!
     end
     deliveries_before = ActionMailer::Base.deliveries.dup
-    trace.enable { BillingResendDeliveryJob.perform_now(@shop.id, request.id, authorization.id) }
+    trace.enable { job.perform_now }
     assert_equal [ BillingLocalSimulationTransport ], calls
     assert_equal deliveries_before, ActionMailer::Base.deliveries
     assert_equal "simulated_accepted", request.reload.status
@@ -686,7 +700,7 @@ class BillingB2bDeliveryProofIntegrationTest < ActiveSupport::TestCase
       evidence: "Synthetic evidence", review_on: "2027-06-01" }
     request = BillingEmailLab.register_original!(actor: @seller, document_id: invoice.id, file_id: file.id,
       contact_id: @contact.id, request_key: SecureRandom.uuid, eligibility:, recipient_confirmed: true)
-    authorization = BillingExecutionAuthorization.find_by!(billing_email_delivery_id: request.id)
+    job = enqueue_email_for_test(request)
     BillingB2bDeliveryProofWorkflow.contest!(note: @note, reason: "return", request_key: SecureRandom.uuid)
     trace = TracePoint.new(:call) do |event|
       flunk "Contested proof must not reach transport" if event.self.equal?(BillingLocalSimulationTransport) &&
@@ -694,7 +708,7 @@ class BillingB2bDeliveryProofIntegrationTest < ActiveSupport::TestCase
     end
     trace.enable do
       assert_raises(BillingResendDeliveryJob::Blocked) do
-        BillingResendDeliveryJob.perform_now(@shop.id, request.id, authorization.id)
+        job.perform_now
       end
     end
     assert_equal "blocked", request.reload.status

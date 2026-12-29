@@ -1,12 +1,6 @@
 <% @messages.each do |message| %>
   <article class="space-y-2 break-words rounded-2xl border p-4">
-    <p class="text-sm"><%= if message.author.account_closed_at?
-      t("accounts.closed_display_name")
-    elsif message.shop_sender_first_name.present?
-      t("messaging.shop_sender", first_name: message.shop_sender_first_name, shop: @conversation.shop.name)
-    else
-      t("messaging.sender", number: message.author_id)
-    end %> · <%= l(message.created_at.in_time_zone("Paris"), format: :short) %></p>
+    <p class="text-sm"><%= message_author_label(message, conversation: @conversation) %> · <%= l(message.created_at.in_time_zone("Paris"), format: :short) %></p>
     <p class="whitespace-pre-line" <%= tag.attributes(data: { message_visibility_id: message.id }) if @visibility_read_enabled && @unread_message_ids.include?(message.id) %>><%= message.body %></p>
     <% if message.weekly_offer %>
       <%= link_to t("communications.view_weekly_offer"), group_weekly_offer_path(@conversation.group_id, message.weekly_offer),

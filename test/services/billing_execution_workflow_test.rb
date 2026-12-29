@@ -121,7 +121,9 @@ class BillingExecutionWorkflowTest < BillingExecutionWorkflowFixtures
     replace_method(BillingResendTransport, :deliver!, ->(**) { flunk "real transport must not run" }) do
       replace_method(BillingLocalSimulationTransport, :perform!, ->(**) { calls += 1 }) do
         run_job(@delivery)
-        BillingResendDeliveryJob.perform_now(@scenario.fetch(:shop).id, @delivery.id, authorization.id)
+        assert_raises(BillingEmailLab::Invalid) do
+          BillingResendDeliveryJob.perform_now(@scenario.fetch(:shop).id, @delivery.id, authorization.id)
+        end
         assert_raises(BillingEmailLab::Invalid) { simulate_email(@delivery, outcome: "accepted") }
         assert_raises(BillingEmailLab::Invalid) do
           BillingResendDeliveryJob.perform_now(@scenario.fetch(:shop).id, request.id, old_authorization.id)
@@ -306,8 +308,7 @@ class BillingExecutionWorkflowTest < BillingExecutionWorkflowFixtures
   test "unattempted successor stops after claim if a contradiction arrives before simulation" do
     approve_unattempted_delivery
     request = register_retry
-    authorization = context { BillingExecutionAuthorization.find_by!(billing_email_delivery: request) }
-    job = BillingResendDeliveryJob.new(@scenario.fetch(:shop).id, request.id, authorization.id)
+    job = prepared_job(request)
     claimed = Queue.new
     release = Queue.new
     original = job.method(:claim)
@@ -572,7 +573,7 @@ class BillingExecutionWorkflowTest < BillingExecutionWorkflowFixtures
       request_key: key, recipient_digest: Digest::SHA256.hexdigest(@contact.email_address), recipient_confirmed: "true",
       eligibility: @eligibility.transform_values(&:to_s) } }
     replace_method(BillingEmailLab, :enqueue_original!, ->(**) { flunk "enqueue must not run" }) do
-      replace_method(BillingResendDeliveryJob, :perform_later, ->(*) { flunk "job must not be queued" }) do
+      replace_method(BillingResendDeliveryJob, :new, ->(*) { flunk "job must not be queued" }) do
         replace_method(BillingResendTransport, :deliver!, ->(**) { flunk "transport must not run" }) do
           client.post(routes.seller_billing_incident_retry_simulation_path(failure), params:)
         end
@@ -691,8 +692,7 @@ class BillingExecutionWorkflowTest < BillingExecutionWorkflowFixtures
   test "execution barrier stops a claimed successor when a contradiction arrives before transport" do
     reconciled_predecessor
     request = register_retry
-    authorization = context { BillingExecutionAuthorization.find_by!(billing_email_delivery: request) }
-    job = BillingResendDeliveryJob.new(@scenario.fetch(:shop).id, request.id, authorization.id)
+    job = prepared_job(request)
     claimed = Queue.new
     release = Queue.new
     sender = nil
@@ -861,7 +861,7 @@ class BillingCreditSimulationWorkflowTest < BillingExecutionWorkflowFixtures
       request_key: key, recipient_digest: Digest::SHA256.hexdigest(@contact.email_address),
       recipient_confirmed: "true", eligibility: @eligibility.transform_values(&:to_s) } }
     replace_method(BillingEmailLab, :enqueue_original!, ->(**) { flunk "enqueue must not run" }) do
-      replace_method(BillingResendDeliveryJob, :perform_later, ->(*) { flunk "job must not be queued" }) do
+      replace_method(BillingResendDeliveryJob, :new, ->(*) { flunk "job must not be queued" }) do
         replace_method(BillingResendTransport, :deliver!, ->(**) { flunk "transport must not run" }) do
           client.post(routes.seller_billing_incident_retry_simulation_path(failure), params:)
         end

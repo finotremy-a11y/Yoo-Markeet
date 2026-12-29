@@ -165,8 +165,7 @@ class BillingLocalSimulationTest < BillingExecutionWorkflowFixtures
     reconcile(incident: failure, outcome: "not_sent")
     context { @contact.update!(archived_at: nil) }
     request = register_retry
-    authorization = context { BillingExecutionAuthorization.find_by!(billing_email_delivery: request) }
-    job = BillingResendDeliveryJob.new(@scenario.fetch(:shop).id, request.id, authorization.id)
+    job = prepared_job(request)
     claimed = Queue.new
     release = Queue.new
     original = job.method(:claim)
@@ -326,12 +325,12 @@ class BillingLocalSimulationTest < BillingExecutionWorkflowFixtures
     @contact = original_contact
     assert_raises(ActiveRecord::RecordNotFound) { register_local_credit(scenario: other) }
     without_external_delivery do
-      replace_method(BillingResendDeliveryJob, :perform_later, ->(*) { flunk "unauthorized request must not be queued" }) do
+      replace_method(BillingResendDeliveryJob, :new, ->(*) { flunk "unauthorized request must not be queued" }) do
         assert_raises(Pundit::NotAuthorizedError) { enqueue_local(request, scenario: staff_scenario) }
         assert_raises(ActiveRecord::RecordNotFound) { enqueue_local(request, scenario: other) }
       end
       authorization = context { BillingExecutionAuthorization.find_by!(billing_email_delivery: request) }
-      assert_raises(ActiveRecord::RecordNotFound) do
+      assert_raises(BillingEmailLab::Invalid) do
         BillingResendDeliveryJob.perform_now(other.fetch(:shop).id, request.id, authorization.id)
       end
     end
@@ -383,7 +382,7 @@ class BillingLocalSimulationTest < BillingExecutionWorkflowFixtures
     legacy = legacy_credit_request
     before = context { legacy.reload.attributes }
     without_external_delivery do
-      replace_method(BillingResendDeliveryJob, :perform_later, ->(*) { flunk "incomplete history must not be queued" }) do
+      replace_method(BillingResendDeliveryJob, :new, ->(*) { flunk "incomplete history must not be queued" }) do
         assert_raises(BillingEmailLab::Invalid) { enqueue_local(request) }
       end
       replace_method(BillingLocalSimulationTransport, :perform!, ->(**) { flunk "incomplete history must not be simulated" }) do
@@ -444,7 +443,7 @@ class BillingLocalSimulationTest < BillingExecutionWorkflowFixtures
     end
     counts = local_counts
     without_external_delivery do
-      replace_method(BillingResendDeliveryJob, :perform_later, ->(*) { flunk "legacy job must not be queued" }) do
+      replace_method(BillingResendDeliveryJob, :new, ->(*) { flunk "legacy job must not be queued" }) do
         assert_raises(BillingEmailLab::Invalid) { enqueue_local(request) }
       end
       replace_method(BillingLocalSimulationTransport, :perform!, ->(**) { flunk "legacy job must not be simulated" }) do
@@ -466,7 +465,7 @@ class BillingLocalSimulationTest < BillingExecutionWorkflowFixtures
     request = register_local_credit
     context { @contact.update!(archived_at: Time.current) }
     without_external_delivery do
-      replace_method(BillingResendDeliveryJob, :perform_later, ->(*) { flunk "archived recipient must not be queued" }) do
+      replace_method(BillingResendDeliveryJob, :new, ->(*) { flunk "archived recipient must not be queued" }) do
         assert_raises(BillingEmailLab::Invalid, ActiveRecord::RecordNotFound) { enqueue_local(request) }
       end
     end

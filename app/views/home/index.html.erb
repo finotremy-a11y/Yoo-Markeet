@@ -1,1 +1,22 @@
-<%= render HomePageComponent.new(signed_in: authenticated?) %>
+<% content_for :home_layout, true %>
+<% featured_shop = @shops.find { |shop| @shop_logos.key?(shop.id) } || @shops.first %>
+<% content_for :home_search do %>
+  <%= form_with url: catalog_products_path, method: :get, html: { role: "search" }, class: "flex w-full min-w-0 items-center gap-2" do |form| %>
+    <%= form.label :q, t("catalog.search"), class: "sr-only" %>
+    <%= form.search_field :q, maxlength: 200, placeholder: t("home.search_placeholder"), class: "min-h-11 w-full min-w-0 rounded-full border border-slate-400 bg-white px-5 py-2 text-slate-900 placeholder:text-slate-600 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white" %>
+    <%= form.submit t("catalog.search_submit"), class: "min-h-11 cursor-pointer rounded-full bg-white px-2 py-2 font-semibold text-emerald-950 hover:bg-emerald-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white sm:px-4" %>
+  <% end %>
+<% end %>
+<% if featured_shop && (logo = @shop_logos[featured_shop.id]) %>
+  <% content_for :home_shop_logo do %>
+    <%= link_to catalog_shop_path(featured_shop), title: t("home.featured_shop", name: featured_shop.name),
+      class: "inline-flex min-h-11 items-center rounded-xl bg-white p-1 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white" do %>
+      <%= image_tag shop_medium_path(logo), alt: "", class: "aspect-square w-10 rounded-lg object-contain" %>
+      <span class="sr-only"><%= t("home.featured_shop", name: featured_shop.name) %></span>
+    <% end %>
+  <% end %>
+<% end %>
+<%= render HomePageComponent.new(signed_in: authenticated?, products: @products, shops: @shops,
+  product_images: @product_images, shop_logos: @shop_logos, shop_photos: @shop_photos, featured_shop: featured_shop,
+  favorite_product_ids: @favorite_product_ids, can_add_to_cart: @can_add_to_cart,
+  orderable_product_ids: @orderable_product_ids, product_prices: @product_prices) %>

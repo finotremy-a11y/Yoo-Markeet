@@ -9,11 +9,13 @@ module Seller
       @open_shop = @shop.closed_at.nil?
 
       if @access.allows?("orders")
-        order_counts = policy_scope(Order, policy_scope_class: SellerOrderPolicy::Scope)
-          .where(shop_id: @shop.id, status: %w[submitted preparing ready]).group(:status).count
+        orders = policy_scope(Order, policy_scope_class: SellerOrderPolicy::Scope).where(shop_id: @shop.id)
+        order_counts = orders.where(status: %w[submitted preparing ready]).group(:status).count
         @submitted_orders = order_counts.fetch("submitted", 0)
         @preparing_orders = order_counts.fetch("preparing", 0)
         @ready_orders = order_counts.fetch("ready", 0)
+        @recent_orders_pagy, @recent_orders = pagy(:offset, orders.includes(:user).order(created_at: :desc, id: :desc),
+          limit: 4, client_limit: false, page_key: "orders_page")
       end
 
       if @open_shop && @access.allows?("stock")
@@ -22,6 +24,13 @@ module Seller
         available = "on_hand_quantity - reserved_quantity - allocated_quantity"
         @out_of_stock = inventories.where("#{available} = 0").count
         @low_stock = inventories.where("#{available} > 0 AND low_stock_threshold IS NOT NULL AND #{available} <= low_stock_threshold").count
+        alerts = inventories.where("#{available} = 0 OR (#{available} > 0 AND low_stock_threshold IS NOT NULL AND #{available} <= low_stock_threshold)")
+          .joins(:product).includes(:product).order("products.name ASC", id: :asc)
+        @stock_alerts_pagy, @stock_alerts = pagy(:offset, alerts, limit: 4, client_limit: false, page_key: "stock_page")
+        if @access.allows?("catalog")
+          @price_rules = ProductPriceRule.active.where(shop_id: @shop.id, product_id: @stock_alerts.map(&:product_id))
+            .order(:product_id, :customer_type, :minimum_quantity, :id).group_by(&:product_id)
+        end
       end
 
       if @open_shop && @access.owner? && Current.user.seller?

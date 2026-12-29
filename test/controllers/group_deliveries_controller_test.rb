@@ -85,6 +85,10 @@ class GroupDeliveriesControllerTest < ActionDispatch::IntegrationTest
     sign_in_as(staff)
     get new_group_delivery_path(group_id: @group.id)
     assert_response :success
+    assert_select "a[href=?]", group_path(@group, anchor: "group-point"), count: 0
+    assert_select "a[href=?]", seller_fulfillment_point_path(@point)
+    get seller_fulfillment_point_path(@point)
+    assert_response :success
     post group_deliveries_path(group_id: @group.id), params: {
       group_delivery: { weekly_offer_id: @offer.id, slot_id: @slot.id, final_at: local_time(@slot) }
     }
@@ -97,8 +101,16 @@ class GroupDeliveriesControllerTest < ActionDispatch::IntegrationTest
     get group_group_deliveries_path(@group)
     assert_response :success
     assert_select "a[href=?]", group_delivery_path(delivery)
+    assert_select "a[href=?]", group_path(@group), count: 0
+    assert_select "a[href=?]", seller_fulfillment_points_path
+    get seller_fulfillment_points_path
+    assert_response :success
+    get group_path(@group)
+    assert_response :not_found
     get group_delivery_path(delivery)
     assert_response :success
+    assert_select "a[href=?]", group_path(@group, anchor: "group-point"), count: 0
+    assert_select "a[href=?]", seller_fulfillment_point_path(@point)
     assert_not_includes response.body, I18n.t("group_deliveries.private_orders")
     assert_select "a[href=?]", seller_order_path(order), count: 0
     assert_select "form[action=?]", group_delivery_proposals_path(delivery)

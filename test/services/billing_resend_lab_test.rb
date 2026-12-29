@@ -35,9 +35,22 @@ class BillingResendLabFixtures < BillingEmailLabFixtures
     request
   end
 
+  def prepared_job(request)
+    context do
+      authorization_id = BillingExecutionAuthorization.find_by!(billing_email_delivery: request).id
+      reservation = BillingEmailEnqueueReservation.find_by(billing_execution_authorization_id: authorization_id)
+      if reservation
+        BillingEmailEnqueueReservation.where(id: reservation.id, enqueue_reserved_at: nil)
+          .update_all(enqueue_reserved_at: Time.current)
+      end
+      job = BillingResendDeliveryJob.new(@scenario.fetch(:shop).id, request.id, authorization_id)
+      job.job_id = reservation.job_uuid if reservation
+      job
+    end
+  end
+
   def run_job(request)
-    authorization_id = context { BillingExecutionAuthorization.find_by!(billing_email_delivery: request).id }
-    BillingResendDeliveryJob.perform_now(@scenario.fetch(:shop).id, request.id, authorization_id)
+    prepared_job(request).perform_now
   end
 
   def event_payload(request, type:, email_id: @provider_id)
@@ -455,15 +468,14 @@ class BillingResendLabTest < BillingResendLabFixtures
     calls = Queue.new
     started = Queue.new
     release = Queue.new
-    shop_id = @scenario.fetch(:shop).id
-    authorization_id = context { BillingExecutionAuthorization.find_by!(billing_email_delivery: request).id }
+    job = prepared_job(request)
     workers = []
     transport = ->(bytes:) { calls << true; started << true; release.pop }
     replace_method(BillingResendTransport, :deliver!, ->(**) { flunk "Resend must not run" }) do
       replace_method(BillingLocalSimulationTransport, :perform!, transport) do
-        workers << Thread.new { BillingResendDeliveryJob.perform_now(shop_id, request.id, authorization_id) }
+        workers << Thread.new { BillingResendDeliveryJob.deserialize(job.serialize).perform_now }
         Timeout.timeout(5) { started.pop }
-        workers << Thread.new { BillingResendDeliveryJob.perform_now(shop_id, request.id, authorization_id) }
+        workers << Thread.new { BillingResendDeliveryJob.deserialize(job.serialize).perform_now }
         release << true
         workers.each { |worker| assert worker.join(5), "duplicate job did not finish" }
         workers.each(&:value)

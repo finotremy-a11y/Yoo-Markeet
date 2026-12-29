@@ -114,6 +114,14 @@ class Admin::DashboardsControllerTest < ActionDispatch::IntegrationTest
     assert_includes response.headers["Cache-Control"], "no-store"
     assert_select "meta[name=turbo-cache-control][content=no-cache]"
     assert_select "main section form", count: 0
+    assert_select "main nav[aria-label=?]", I18n.t("platform_dashboard.navigation") do
+      assert_select "a[href=?][aria-current=page]", admin_dashboard_path
+      [ admin_seller_applications_path, admin_shops_path, admin_accounts_path, admin_product_reports_path,
+        admin_moderation_reviews_path, admin_communication_moderation_events_path, admin_communication_deliveries_path,
+        admin_product_categories_path, admin_orders_path, admin_fulfillment_points_path, buyer_dashboard_path ].each do |path|
+        assert_select "a[href=?]", path
+      end
+    end
     assert_select "[data-dashboard-section=orders]", count: 0
     assert_select "[data-dashboard-section=conversations]", count: 0
     assert_nil session[:moderation_admin_access]

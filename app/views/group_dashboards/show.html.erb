@@ -1,29 +1,60 @@
 <% content_for :protect_page_restore, "true" %>
-<section class="mx-auto w-full max-w-5xl rounded-3xl bg-white p-6 shadow-sm sm:p-8">
-  <h1 class="font-serif text-3xl font-semibold text-emerald-950"><%= t("group_dashboard.title") %></h1>
+<% content_for :title, t("group_dashboard.title") %>
+<% content_for :hide_account_identifier, true %>
+<% can_view_deliveries = @group.active? && policy(GroupDelivery.new(shop: @group.shop, group: @group)).index? %>
+<% can_view_conversation = @conversation && policy(@conversation).show? %>
+<div class="mx-auto grid w-full max-w-7xl gap-6 lg:grid-cols-[14rem_minmax(0,1fr)] lg:items-start">
+  <aside class="min-w-0 rounded-3xl border border-slate-200 bg-white p-3 shadow-sm lg:sticky lg:top-4">
+    <p class="flex items-center gap-3 break-words rounded-xl bg-emerald-950 px-4 py-3 font-semibold text-white">
+      <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" class="size-5 shrink-0">
+        <circle cx="9" cy="8" r="3" /><path stroke-linecap="round" d="M2 21v-2a7 7 0 0 1 14 0v2M16 5a3 3 0 0 1 0 6M18 14a5 5 0 0 1 4 5v2" />
+      </svg>
+      <span class="min-w-0"><%= @group.name %></span>
+    </p>
+    <nav aria-label="<%= t("group_dashboard.navigation") %>" aria-describedby="group-navigation-hint"
+      data-controller="horizontal-navigation" data-action="focusin->horizontal-navigation#reveal"
+      class="mt-3 flex min-w-0 gap-1 overflow-x-auto lg:flex-col lg:overflow-visible">
+      <% links = [[t("group_dashboard.dashboard"), group_dashboard_path(@group)], [t("group_dashboard.quick_access"), group_path(@group)]] %>
+      <% links << [t("group_dashboard.planning"), "#group-planning"] if can_view_deliveries %>
+      <% links << [t("group_dashboard.weekly_offers"), group_weekly_offers_path(@group)] if @group.active? %>
+      <% links << [t("group_dashboard.conversation"), "#group-conversation"] if can_view_conversation %>
+      <% links << [t("group_dashboard.buyer_space"), buyer_dashboard_path] %>
+      <% links << [t("group_dashboard.back"), groups_path] %>
+      <% links.each_with_index do |(label, path), index| %>
+        <%= link_to label, path, aria: (index.zero? ? { current: "page" } : {}),
+          class: "flex min-h-11 shrink-0 items-center whitespace-nowrap rounded-xl px-3 py-2 font-medium text-emerald-900 underline-offset-4 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-emerald-700 lg:whitespace-normal #{index.zero? ? "bg-emerald-100" : "hover:bg-emerald-50"}" %>
+      <% end %>
+    </nav>
+    <p id="group-navigation-hint" class="mt-1 text-xs text-slate-600 lg:hidden"><%= t("group_dashboard.navigation_hint") %></p>
+  </aside>
+<section class="min-w-0 space-y-6">
+  <h1 class="font-sans text-3xl font-semibold text-emerald-950"><%= t("group_dashboard.title") %></h1>
   <p class="mt-2 break-words text-slate-700"><%= t("group_dashboard.group", name: @group.name) %></p>
   <p class="mt-2 text-slate-700"><%= t("groups.statuses.#{@group.status}") %></p>
+  <p class="text-slate-700"><%= t("group_dashboard.overview") %></p>
 
-  <div class="mt-6 grid gap-4 sm:grid-cols-2">
-    <article class="rounded-2xl border border-slate-200 p-4">
-      <h2 class="font-serif text-xl"><%= t("groups.members") %></h2>
+  <div class="grid gap-4 sm:grid-cols-2">
+    <article class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+      <h2 class="font-sans text-xl"><%= t("groups.members") %></h2>
       <p class="mt-2"><%= t("group_dashboard.active_members", count: @member_count) %></p>
       <%= link_to t("group_dashboard.manage_group"), group_path(@group), class: "mt-3 inline-flex min-h-11 items-center font-semibold text-emerald-900 underline" %>
     </article>
     <% if @invitation_count %>
-      <article class="rounded-2xl border border-slate-200 p-4">
-        <h2 class="font-serif text-xl"><%= t("groups.pending_invitations") %></h2>
+      <article class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+        <h2 class="font-sans text-xl"><%= t("groups.pending_invitations") %></h2>
         <p class="mt-2"><%= t("group_dashboard.pending_invitations", count: @invitation_count) %></p>
         <%= link_to t("group_dashboard.manage_invitations"), group_path(@group), class: "mt-3 inline-flex min-h-11 items-center font-semibold text-emerald-900 underline" %>
       </article>
     <% end %>
-    <article class="rounded-2xl border border-slate-200 p-4">
-      <h2 class="font-serif text-xl"><%= t("groups.common_point") %></h2>
+    <article class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+      <h2 class="font-sans text-xl"><%= t("groups.common_point") %></h2>
       <p class="mt-2 break-words"><%= @group.fulfillment_point&.name || t("groups.no_point") %></p>
+      <p class="mt-2 text-sm"><%= t("groups.point_notice") %></p>
+      <%= link_to t("group_deliveries.manage_point"), group_path(@group, anchor: "group-point"), class: "mt-3 inline-flex min-h-11 items-center font-semibold text-emerald-900 underline" %>
     </article>
-    <% if @group.active? && policy(GroupDelivery.new(shop: @group.shop, group: @group)).index? %>
-      <article class="rounded-2xl border border-slate-200 p-4">
-        <h2 class="font-serif text-xl"><%= t("group_dashboard.planning") %></h2>
+    <% if can_view_deliveries %>
+      <article id="group-planning" class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+        <h2 class="font-sans text-xl"><%= t("group_dashboard.planning") %></h2>
         <% if @next_delivery && policy(@next_delivery).show? %>
           <p class="mt-2"><%= t("group_dashboard.next_delivery", time: l(@next_delivery.current_version.final_fulfillment_at.in_time_zone("Paris"), format: :short)) %></p>
           <p class="break-words"><%= @next_delivery.current_version.fulfillment.dig("point", "name") %></p>
@@ -34,9 +65,9 @@
         <%= link_to t("group_dashboard.view_deliveries"), group_group_deliveries_path(@group), class: "mt-3 block font-semibold text-emerald-900 underline" %>
       </article>
     <% end %>
-    <% if @conversation && policy(@conversation).show? %>
-      <article class="rounded-2xl border border-slate-200 p-4">
-        <h2 class="font-serif text-xl"><%= t("group_dashboard.conversation") %></h2>
+    <% if can_view_conversation %>
+      <article id="group-conversation" class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+        <h2 class="font-sans text-xl"><%= t("group_dashboard.conversation") %></h2>
         <%= link_to t("group_dashboard.view_conversation"), Current.user.platform_admin? ? conversations_path : conversation_path(@conversation),
           class: "mt-3 inline-flex min-h-11 items-center font-semibold text-emerald-900 underline" %>
       </article>
@@ -44,3 +75,4 @@
   </div>
   <%= link_to t("group_dashboard.back"), groups_path, class: "mt-6 inline-flex min-h-11 items-center font-semibold text-emerald-900 underline" %>
 </section>
+</div>

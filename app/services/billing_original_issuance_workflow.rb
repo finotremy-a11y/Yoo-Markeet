@@ -14,6 +14,13 @@ class BillingOriginalIssuanceWorkflow
     end
   end
 
+  def self.replay_invoice!(actor:, draft_id:, version_id:, request_key:, fee_qualifications: [], legal_details: nil)
+    persist_original! do
+      BillingWorkflow.send(:issue_document!, actor:, draft_id:, version_id:, request_key:, fee_qualifications:,
+        legal_details:, replay_only: true)
+    end
+  end
+
   def self.credit!(actor:, invoice_id:, lines:, expected:, request_key:, fees: [], identity_confirmation: nil,
       credit_intention: nil, declarations: nil)
     persist_original! do

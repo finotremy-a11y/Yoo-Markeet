@@ -23,6 +23,37 @@ class BillingIncidentMonitor
     end
   end
 
+  def self.scan_suspected!(before:)
+    require_enabled!
+    raise ArgumentError, "A past cutoff is required" unless before.respond_to?(:acts_like?) &&
+      before.acts_like?(:time) && before <= Time.current
+
+    Shop.find_each do |shop|
+      ActsAsTenant.with_tenant(shop) do
+        shop.with_lock do
+          BillingEmailDelivery.where(status: "simulating")
+            .where("COALESCE(attempted_at, created_at) <= ?", before).find_each do |delivery|
+            BillingDeliveryObserver.observe!(kind: "delivery_uncertain", delivery:,
+              source_key: "stale_attempt:#{delivery.id}:#{delivery.attempted_at&.iso8601(6)}")
+          end
+          BillingEmailEnqueueReservation.joins(:billing_email_delivery)
+            .where(billing_email_deliveries: { status: "pending" })
+            .where("billing_email_enqueue_reservations.enqueue_reserved_at <= ?", before)
+            .includes(:billing_email_delivery).find_each do |reservation|
+            BillingDeliveryObserver.observe!(kind: "delivery_uncertain", delivery: reservation.billing_email_delivery,
+              source_key: "stale_enqueue:#{reservation.id}")
+          end
+          BillingEmailDelivery.where(status: "pending")
+            .where("billing_email_deliveries.created_at <= ?", before)
+            .where.not(id: BillingEmailEnqueueReservation.select(:billing_email_delivery_id)).find_each do |delivery|
+            BillingDeliveryObserver.observe!(kind: "delivery_uncertain", delivery:,
+              source_key: "missing_reservation:#{delivery.id}")
+          end
+        end
+      end
+    end
+  end
+
   def self.require_enabled!
     BillingIncident.require_enabled!
   end

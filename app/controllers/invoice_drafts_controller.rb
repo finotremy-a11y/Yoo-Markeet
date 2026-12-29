@@ -56,6 +56,8 @@ class InvoiceDraftsController < ApplicationController
             files = BillingDocumentFile.where(shop_id: @draft.shop_id, kind: "definitive_original_pdf")
               .select(:billing_document_id)
             @test_invoice = policy_scope(BillingDocument).where(kind: "invoice", invoice_draft_id: @draft.id, id: files).first
+            @test_preview_available = @draft.generated? && !@test_invoice &&
+              BillingDocumentPolicy.new(Current.user, @draft).issue?
           end
         end
       end

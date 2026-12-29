@@ -6,6 +6,7 @@ Rails.application.routes.draw do
   resource :session
   resource :registration, only: %i[new create]
   resource :account, only: %i[show update destroy]
+  resource :buyer_dashboard, only: :show
   resource :shop_selection, only: %i[show update]
   resources :conversations, only: %i[index new create show] do
     post :access, on: :collection
@@ -206,6 +207,14 @@ Rails.application.routes.draw do
     resources :invoice_drafts, only: [] do
       resources :versions, only: :create, controller: :invoice_draft_versions
       resources :billing_invoices, only: :create
+      resource :billing_preview, only: %i[new create], controller: :billing_invoice_previews if Rails.env.test?
+      if Rails.env.test?
+        resource :billing_review, only: [], controller: :billing_invoice_reviews do
+          post :prepare
+          post :review
+          post :confirm
+        end
+      end
       resource :abandonment, only: :create, controller: :invoice_draft_abandonments
     end
     resources :billing_invoices, only: :show do

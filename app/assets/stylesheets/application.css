@@ -8,3 +8,13 @@
  *
  * Consider organizing styles into separate files for maintainability.
  */
+
+.turbo-progress-bar {
+  position: fixed;
+  top: 0;
+  left: 0;
+  z-index: 2147483647;
+  height: 3px;
+  background: #f59e0b;
+  transition: width 300ms ease-out, opacity 150ms 150ms ease-in;
+}

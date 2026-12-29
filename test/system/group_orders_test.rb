@@ -33,7 +33,13 @@ class GroupOrdersSystemTest < ApplicationSystemTestCase
     click_button I18n.t("navigation.sign_out")
 
     sign_in(@buyer)
-    click_link I18n.t("navigation.groups")
+    within("footer nav[aria-label='#{I18n.t("home.footer_account")}']") do
+      click_link I18n.t("navigation.groups"), href: groups_path
+    end
+    assert_current_path groups_path
+    visit root_path
+    within("header") { click_link I18n.t("navigation.groups"), href: groups_path }
+    assert_current_path groups_path
     click_link @group.name
     click_link I18n.t("group_order_context.offers")
     click_link @offer.title

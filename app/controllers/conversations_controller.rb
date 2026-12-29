@@ -1,9 +1,10 @@
 class ConversationsController < ApplicationController
   include ModerationAccess
+  include ConversationIndexContext
   around_action :without_tenant
   around_action :with_shop_read_context, only: %i[index new show refresh]
   around_action :with_locked_conversation, only: %i[show refresh]
-  around_action :with_locked_staff_index, only: :index
+  around_action :with_locked_conversation_index, only: :index
   around_action :with_shop_creation_context, only: :create
   rate_limit to: 20, within: 3.minutes, only: :create, with: -> { redirect_to conversations_path, alert: t("flash.rate_limited") }
   rescue_from ActiveRecord::RecordNotFound, with: :render_refresh_not_found
@@ -148,17 +149,6 @@ class ConversationsController < ApplicationController
         MessageWorkflow.lock_context!(conversation)
         raise Pundit::NotAuthorizedError unless ConversationPolicy.new(Current.user, conversation).show?
 
-        yield
-      end
-    end
-
-    def with_locked_staff_index
-      return yield unless Current.user.active?
-
-      Conversation.transaction do
-        ConversationWorkflow.lock_actor!(Current.user)
-        access = ShopAccess.resolve(user: Current.user)
-        Shop.lock.find(access.shop.id) if access&.staff?
         yield
       end
     end

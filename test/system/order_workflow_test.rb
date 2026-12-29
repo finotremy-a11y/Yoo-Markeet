@@ -64,6 +64,29 @@ class OrderWorkflowSystemTest < ApplicationSystemTestCase
 
     sign_in(seller)
     visit seller_order_path(order)
+    [ 320, 375, 1280 ].each do |width|
+      page.driver.browser.execute_cdp("Emulation.setDeviceMetricsOverride",
+        width: width, height: 900, deviceScaleFactor: 1, mobile: false)
+      assert_equal width, page.evaluate_script("window.innerWidth")
+      assert page.evaluate_script("document.documentElement.scrollWidth <= document.documentElement.clientWidth"),
+        "Order page overflows at #{width}px"
+      [ I18n.t("orders.workflow.propose_price_change"), I18n.t("orders.workflow.accept") ].each do |label|
+        button = find_button(label, match: :first).native
+        assert page.evaluate_script("arguments[0].getBoundingClientRect().right <= window.innerWidth", button),
+          "#{label} extends beyond #{width}px"
+      end
+      assert page.evaluate_script("arguments[0].getBoundingClientRect().right <= window.innerWidth", find("#refusal_reason").native)
+      next unless width == 375
+
+      accept = find_button(I18n.t("orders.workflow.accept")).native
+      page.execute_script("document.activeElement.blur(); window.scrollTo(0, 0)")
+      150.times do
+        page.driver.browser.action.send_keys(:tab).perform
+        break if page.driver.browser.switch_to.active_element == accept
+      end
+      assert_equal accept, page.driver.browser.switch_to.active_element
+    end
+    page.driver.browser.execute_cdp("Emulation.clearDeviceMetricsOverride")
     within(find("form", text: "Pommes")) do
       fill_in "Nouveau prix unitaire en euros · Pommes", with: "3,01"
       click_button "Proposer un nouveau prix unitaire"

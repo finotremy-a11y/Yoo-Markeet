@@ -1,6 +1,43 @@
-<section class="mx-auto w-full max-w-5xl rounded-3xl bg-white p-6 shadow-sm sm:p-8">
-  <h1 class="font-serif text-3xl font-semibold text-emerald-950"><%= t("seller_dashboard.title") %></h1>
+<% content_for :title, t("seller_dashboard.title") %>
+<% content_for :protect_page_restore, true %>
+<% content_for :hide_account_identifier, true %>
+
+<div class="mx-auto grid w-full max-w-7xl gap-6 lg:grid-cols-[14rem_minmax(0,1fr)] lg:items-start">
+  <aside class="min-w-0 rounded-3xl border border-slate-200 bg-white p-3 shadow-sm lg:sticky lg:top-4">
+    <p class="flex items-center gap-3 break-words rounded-xl bg-emerald-950 px-4 py-3 font-semibold text-white">
+      <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" class="size-5 shrink-0">
+        <path stroke-linecap="round" stroke-linejoin="round" d="M3 9l2-6h14l2 6M4 10v11h16V10M8 21v-7h5v7M3 9c0 3 4 3 4 0 0 3 4 3 4 0 0 3 4 3 4 0 0 3 4 3 4 0" />
+      </svg>
+      <span class="min-w-0"><%= @shop.name %></span>
+    </p>
+    <nav aria-label="<%= t("seller_dashboard.navigation") %>" aria-describedby="seller-navigation-hint"
+      data-controller="horizontal-navigation" data-action="focusin->horizontal-navigation#reveal"
+      class="mt-3 flex min-w-0 gap-1 overflow-x-auto lg:flex-col lg:overflow-visible">
+      <% links = [[t("seller_dashboard.dashboard"), seller_dashboard_path]] %>
+      <% links << [t("seller_dashboard.catalog"), seller_products_path] if @open_shop && @access.allows?("catalog") %>
+      <% links << [t("seller_dashboard.stock"), seller_product_inventories_path] if @open_shop && @access.allows?("stock") %>
+      <% links << [t("seller_dashboard.orders"), seller_orders_path] if @access.allows?("orders") %>
+      <% links << [t("seller_dashboard.deliveries"), seller_fulfillment_points_path] if @open_shop && @access.allows?("deliveries") %>
+      <% links << [t("seller_dashboard.groups"), seller_group_requests_path] if @open_shop && @access.owner? && Current.user.seller? %>
+      <% links << [t("seller_dashboard.group_offers"), seller_weekly_offers_path] if @open_shop && @access.allows?("group_offers") %>
+      <% links << [t("seller_dashboard.professional_customers"), seller_professional_customers_path] if @open_shop && @access.allows?("professional_customers") %>
+      <% links << [t("seller_dashboard.invoice_drafts"), invoice_drafts_path(Rails.env.test? && ENV["BILLING_ISOLATED_TEST"] == "1" ? { seller_view: "1" } : {})] if @access.allows?("invoice_drafts") %>
+      <% links << [t("seller_dashboard.messaging"), conversations_path] if @access.allows?("messaging") %>
+      <% links << [t("seller_dashboard.communications"), seller_posts_path] if @open_shop && @access.allows?("communications") %>
+      <% links << [t("seller_dashboard.staff"), seller_staff_members_path] if @open_shop && @access.allows?("staff") %>
+      <% links << [t("seller_dashboard.buyer_space"), buyer_dashboard_path] %>
+      <% links.each_with_index do |(label, path), index| %>
+        <%= link_to label, path, aria: (index.zero? ? { current: "page" } : {}),
+          class: "flex min-h-11 shrink-0 items-center whitespace-nowrap rounded-xl px-3 py-2 font-medium text-emerald-900 underline-offset-4 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-emerald-700 lg:whitespace-normal #{index.zero? ? "bg-emerald-100" : "hover:bg-emerald-50"}" %>
+      <% end %>
+    </nav>
+    <p id="seller-navigation-hint" class="mt-1 text-xs text-slate-600 lg:hidden"><%= t("seller_dashboard.navigation_hint") %></p>
+  </aside>
+
+<section class="min-w-0 space-y-6">
+  <h1 class="font-sans text-3xl font-semibold text-emerald-950"><%= t("seller_dashboard.title") %></h1>
   <p class="mt-2 text-slate-700"><%= t("seller_dashboard.shop", name: @shop.name) %></p>
+  <p class="text-slate-700"><%= t("seller_dashboard.subtitle") %></p>
   <% unless @open_shop %>
     <p class="mt-3 text-slate-700"><%= t("shop_selection.closed_history") %></p>
   <% end %>
@@ -13,10 +50,150 @@
   <% has_sections = @access.allows?("orders") || @access.allows?("invoice_drafts") || @access.allows?("messaging") ||
     (@open_shop && (@access.owner? || %w[catalog stock deliveries professional_customers group_offers communications staff].any? { @access.allows?(it) })) %>
   <% if has_sections %>
+    <% if @access.allows?("orders") || (@open_shop && @access.allows?("stock")) %>
+      <section aria-label="<%= t("seller_dashboard.indicators") %>" class="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+        <% if @access.allows?("orders") %>
+          <div class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+            <h2 class="text-sm font-semibold uppercase text-emerald-900"><%= t("seller_dashboard.submitted_metric") %></h2>
+            <p class="mt-2 text-3xl font-bold text-emerald-950"><%= @submitted_orders %></p>
+          </div>
+        <% end %>
+        <% if @open_shop && @access.allows?("stock") %>
+          <div class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+            <h2 class="text-sm font-semibold uppercase text-emerald-900"><%= t("seller_dashboard.low_stock_metric") %></h2>
+            <p class="mt-2 text-3xl font-bold text-emerald-950"><%= @low_stock %></p>
+          </div>
+          <div class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+            <h2 class="text-sm font-semibold uppercase text-emerald-900"><%= t("seller_dashboard.out_of_stock_metric") %></h2>
+            <p class="mt-2 text-3xl font-bold text-emerald-950"><%= @out_of_stock %></p>
+          </div>
+        <% end %>
+      </section>
+    <% end %>
+    <% if @access.allows?("orders") %>
+      <section class="rounded-3xl border border-slate-200 bg-white p-5 shadow-sm sm:p-8" aria-labelledby="seller-recent-orders">
+        <h2 id="seller-recent-orders" class="text-xl font-semibold text-emerald-950"><%= t("seller_dashboard.recent_orders") %></h2>
+        <p class="mt-1 text-sm text-slate-600"><%= t("seller_dashboard.recent_orders_hint") %></p>
+        <% if @recent_orders.any? %>
+          <p id="seller-orders-scroll-hint" class="mt-4 text-xs text-slate-600 lg:hidden"><%= t("seller_dashboard.table_scroll_hint") %></p>
+          <div role="region" aria-labelledby="seller-recent-orders" aria-describedby="seller-orders-scroll-hint" tabindex="0" class="mt-4 overflow-x-auto focus-visible:outline focus-visible:outline-2 focus-visible:outline-emerald-700">
+            <table class="w-full min-w-max text-left text-sm">
+              <thead class="border-b border-slate-200 text-slate-700">
+                <tr>
+                  <th scope="col" class="py-3 pr-6"><%= t("seller_dashboard.order_column") %></th>
+                  <th scope="col" class="py-3 pr-6"><%= t("seller_dashboard.customer_column") %></th>
+                  <th scope="col" class="py-3 pr-6"><%= t("seller_dashboard.status_column") %></th>
+                  <th scope="col" class="py-3 pr-6"><%= t("orders.total") %></th>
+                  <th scope="col" class="py-3 pr-6"><%= t("seller_dashboard.fulfillment_column") %></th>
+                  <th scope="col" class="py-3"><%= t("seller_dashboard.action_column") %></th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-slate-200">
+                <% @recent_orders.each do |order| %>
+                  <tr>
+                    <th scope="row" class="py-3 pr-6 font-semibold"><%= t("orders.number", number: order.id) %></th>
+                    <td class="py-3 pr-6"><%= order.user&.account_display_name || t("accounts.closed_display_name") %></td>
+                    <td class="py-3 pr-6"><%= t("orders.statuses.#{order.status}") %></td>
+                    <td class="py-3 pr-6"><%= Money.new(order.total_cents, "EUR").format %></td>
+                    <td class="max-w-xs whitespace-normal py-3 pr-6">
+                      <% if order.confirmed_fulfillment_at.present? %>
+                        <%= t("seller_dashboard.scheduled_fulfillment", time: l(order.confirmed_fulfillment_at.in_time_zone("Paris"), format: :short)) %>
+                      <% elsif order.summary.dig("slot", "starts_at").present? && order.summary.dig("slot", "ends_at").present? %>
+                        <%= t("seller_dashboard.requested_slot",
+                          starts_at: l(Time.iso8601(order.summary.dig("slot", "starts_at")).in_time_zone("Paris"), format: :short),
+                          ends_at: l(Time.iso8601(order.summary.dig("slot", "ends_at")).in_time_zone("Paris"), format: :short)) %>
+                      <% else %>
+                        <%= t("seller_dashboard.no_fulfillment_date") %>
+                      <% end %>
+                    </td>
+                    <td class="py-3"><%= link_to t("orders.view"), seller_order_path(order), class: "inline-flex min-h-11 items-center font-semibold text-emerald-900 underline",
+                      aria: { label: t("seller_dashboard.view_order_label", number: order.id) } %></td>
+                  </tr>
+                <% end %>
+              </tbody>
+            </table>
+          </div>
+          <% if @recent_orders_pagy.pages > 1 %><nav aria-label="<%= t("seller_dashboard.orders_pages") %>" class="mt-4"><%== @recent_orders_pagy.series_nav %></nav><% end %>
+        <% else %>
+          <p class="mt-4 text-slate-700"><%= t("orders.empty") %></p>
+        <% end %>
+      </section>
+    <% end %>
+
+    <% if @open_shop && @access.allows?("stock") %>
+      <section class="rounded-3xl border border-slate-200 bg-white p-5 shadow-sm sm:p-8" aria-labelledby="seller-stock-alerts">
+        <h2 id="seller-stock-alerts" class="text-xl font-semibold text-emerald-950"><%= t("seller_dashboard.stock_alerts") %></h2>
+        <p class="mt-1 text-sm text-slate-600"><%= t("seller_dashboard.stock_alerts_hint") %></p>
+        <% if @stock_alerts.any? %>
+          <p id="seller-stock-scroll-hint" class="mt-4 text-xs text-slate-600 lg:hidden"><%= t("seller_dashboard.table_scroll_hint") %></p>
+          <div role="region" aria-labelledby="seller-stock-alerts" aria-describedby="seller-stock-scroll-hint" tabindex="0" class="mt-4 overflow-x-auto focus-visible:outline focus-visible:outline-2 focus-visible:outline-emerald-700">
+            <table class="w-full min-w-max text-left text-sm">
+              <thead class="border-b border-slate-200 text-slate-700">
+                <tr>
+                  <th scope="col" class="py-3 pr-6"><%= t("seller_dashboard.product_column") %></th>
+                  <th scope="col" class="py-3 pr-6"><%= t("seller_dashboard.quantity_column") %></th>
+                  <th scope="col" class="py-3 pr-6"><%= t("seller_dashboard.status_column") %></th>
+                  <% if @access.allows?("catalog") %><th scope="col" class="py-3 pr-6"><%= t("seller_dashboard.price_column") %></th><% end %>
+                  <th scope="col" class="py-3"><%= t("seller_dashboard.action_column") %></th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-slate-200">
+                <% @stock_alerts.each do |inventory| %>
+                  <tr>
+                    <th scope="row" class="py-3 pr-6 font-semibold"><%= inventory.product.name %></th>
+                    <td class="py-3 pr-6"><%= ExactQuantity.format(inventory.available_quantity) %></td>
+                    <td class="py-3 pr-6"><%= t(inventory.available_quantity.zero? ? "seller_dashboard.stock_out_label" : "seller_dashboard.stock_low_label") %></td>
+                    <% if @access.allows?("catalog") %>
+                      <td class="max-w-xs whitespace-normal py-3 pr-6">
+                        <% rules = @price_rules.fetch(inventory.product_id, []) %>
+                        <% price = rules.find { |rule| rule.customer_type.nil? && rule.minimum_quantity.nil? } %>
+                        <p class="text-sm text-slate-700">
+                          <% if price %>
+                            <% formatted_price = Money.new(price.price_cents, "EUR").format %>
+                            <% formatted_price = t("seller_dashboard.price_per_unit", price: formatted_price, unit: UnitOfMeasure.label(inventory.product.unit_code)) if inventory.product.unit_code.present? %>
+                            <%= t("seller_dashboard.base_price", price: formatted_price,
+                              basis: t("products.price_basis_#{price.price_basis || "unknown"}")) %>
+                          <% else %>
+                            <%= t("seller_dashboard.no_base_price") %>
+                          <% end %>
+                        </p>
+                        <% rules.each do |rule| %>
+                          <% next if rule == price %>
+                          <% price_key = rule.customer_type.presence || "quantity" %>
+                          <% price_key = "#{rule.customer_type}_quantity" if rule.customer_type.present? && rule.minimum_quantity.present? %>
+                          <% formatted_price = Money.new(rule.price_cents, "EUR").format %>
+                          <% formatted_price = t("seller_dashboard.price_per_unit", price: formatted_price, unit: UnitOfMeasure.label(inventory.product.unit_code)) if inventory.product.unit_code.present? %>
+                          <p class="text-sm text-slate-700">
+                            <%= t("seller_dashboard.specialized_price", label: t("products.prices.#{price_key}"), price: formatted_price,
+                              basis: t("products.price_basis_#{rule.price_basis || "unknown"}")) %>
+                            <% if rule.minimum_quantity.present? %>
+                              <% quantity = ExactQuantity.format(rule.minimum_quantity) %>
+                              <% quantity = t("seller_dashboard.quantity_with_unit", quantity:, unit: UnitOfMeasure.label(inventory.product.unit_code)) if inventory.product.unit_code.present? %>
+                              · <%= t("seller_dashboard.price_minimum_quantity", quantity:) %>
+                            <% end %>
+                          </p>
+                        <% end %>
+                      </td>
+                    <% end %>
+                    <td class="py-3"><%= link_to t("inventory.manage"), seller_product_inventory_path(inventory.product), class: "inline-flex min-h-11 items-center font-semibold text-emerald-900 underline",
+                      aria: { label: t("seller_dashboard.view_inventory_label", name: inventory.product.name) } %></td>
+                  </tr>
+                <% end %>
+              </tbody>
+            </table>
+          </div>
+          <% if @stock_alerts_pagy.pages > 1 %><nav aria-label="<%= t("seller_dashboard.stock_pages") %>" class="mt-4"><%== @stock_alerts_pagy.series_nav %></nav><% end %>
+        <% else %>
+          <p class="mt-4 text-slate-700"><%= t("seller_dashboard.stock_alerts_empty") %></p>
+        <% end %>
+      </section>
+    <% end %>
+
+    <h2 class="text-xl font-semibold text-emerald-950"><%= t("seller_dashboard.quick_access") %></h2>
     <div class="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
       <% if @access.allows?("orders") %>
         <article class="rounded-2xl border border-slate-200 p-4" data-dashboard-section="orders">
-          <h2 class="font-serif text-xl"><%= t("seller_dashboard.orders") %></h2>
+          <h2 class="font-sans text-xl"><%= t("seller_dashboard.orders") %></h2>
           <p class="mt-2"><%= t("seller_dashboard.submitted_orders", count: @submitted_orders) %></p>
           <p><%= t("seller_dashboard.preparing_orders", count: @preparing_orders) %></p>
           <p><%= t("seller_dashboard.ready_orders", count: @ready_orders) %></p>
@@ -25,13 +202,13 @@
       <% end %>
       <% if @open_shop && @access.allows?("deliveries") %>
         <article class="rounded-2xl border border-slate-200 p-4" data-dashboard-section="deliveries">
-          <h2 class="font-serif text-xl"><%= t("seller_dashboard.deliveries") %></h2>
+          <h2 class="font-sans text-xl"><%= t("seller_dashboard.deliveries") %></h2>
           <%= link_to t("seller_dashboard.view_deliveries"), seller_fulfillment_points_path, class: "mt-3 inline-flex font-semibold text-emerald-900 underline" %>
         </article>
       <% end %>
       <% if @open_shop && @access.allows?("stock") %>
         <article class="rounded-2xl border border-slate-200 p-4" data-dashboard-section="stock">
-          <h2 class="font-serif text-xl"><%= t("seller_dashboard.stock") %></h2>
+          <h2 class="font-sans text-xl"><%= t("seller_dashboard.stock") %></h2>
           <p class="mt-2"><%= t("seller_dashboard.out_of_stock", count: @out_of_stock) %></p>
           <p><%= t("seller_dashboard.low_stock", count: @low_stock) %></p>
           <%= link_to t("seller_dashboard.view_stock"), seller_product_inventories_path, class: "mt-3 inline-flex font-semibold text-emerald-900 underline" %>
@@ -39,33 +216,33 @@
       <% end %>
       <% if @open_shop && @access.allows?("catalog") %>
         <article class="rounded-2xl border border-slate-200 p-4" data-dashboard-section="catalog">
-          <h2 class="font-serif text-xl"><%= t("seller_dashboard.catalog") %></h2>
+          <h2 class="font-sans text-xl"><%= t("seller_dashboard.catalog") %></h2>
           <%= link_to t("seller_dashboard.view_catalog"), seller_products_path, class: "mt-3 inline-flex font-semibold text-emerald-900 underline" %>
         </article>
       <% end %>
       <% if @open_shop && @access.owner? && Current.user.seller? %>
         <article class="rounded-2xl border border-slate-200 p-4" data-dashboard-section="group_requests">
-          <h2 class="font-serif text-xl"><%= t("seller_dashboard.groups") %></h2>
+          <h2 class="font-sans text-xl"><%= t("seller_dashboard.groups") %></h2>
           <p class="mt-2"><%= t("seller_dashboard.pending_group_requests", count: @group_requests) %></p>
           <%= link_to t("seller_dashboard.view_group_requests"), seller_group_requests_path, class: "mt-3 inline-flex font-semibold text-emerald-900 underline" %>
         </article>
       <% end %>
       <% if @open_shop && @access.allows?("group_offers") %>
         <article class="rounded-2xl border border-slate-200 p-4" data-dashboard-section="group_offers">
-          <h2 class="font-serif text-xl"><%= t("seller_dashboard.group_offers") %></h2>
+          <h2 class="font-sans text-xl"><%= t("seller_dashboard.group_offers") %></h2>
           <%= link_to t("seller_dashboard.view_group_offers"), seller_weekly_offers_path, class: "mt-3 inline-flex font-semibold text-emerald-900 underline" %>
         </article>
       <% end %>
       <% if @open_shop && @access.allows?("professional_customers") %>
         <article class="rounded-2xl border border-slate-200 p-4" data-dashboard-section="professional_customers">
-          <h2 class="font-serif text-xl"><%= t("seller_dashboard.professional_customers") %></h2>
+          <h2 class="font-sans text-xl"><%= t("seller_dashboard.professional_customers") %></h2>
           <p class="mt-2"><%= t("seller_dashboard.unarchived_professional_customers", count: @unarchived_professional_customers) %></p>
           <%= link_to t("seller_dashboard.view_professional_customers"), seller_professional_customers_path, class: "mt-3 inline-flex font-semibold text-emerald-900 underline" %>
         </article>
       <% end %>
       <% if @access.allows?("invoice_drafts") %>
         <article class="rounded-2xl border border-slate-200 p-4" data-dashboard-section="invoice_drafts">
-          <h2 class="font-serif text-xl"><%= t("seller_dashboard.invoice_drafts") %></h2>
+          <h2 class="font-sans text-xl"><%= t("seller_dashboard.invoice_drafts") %></h2>
           <p class="mt-2"><%= t("seller_dashboard.preparing_drafts", count: @preparing_drafts) %></p>
           <%= link_to t("seller_dashboard.view_invoice_drafts"),
             invoice_drafts_path(Rails.env.test? && ENV["BILLING_ISOLATED_TEST"] == "1" ? { seller_view: "1" } : {}),
@@ -74,20 +251,20 @@
       <% end %>
       <% if @access.allows?("messaging") %>
         <article class="rounded-2xl border border-slate-200 p-4" data-dashboard-section="messaging">
-          <h2 class="font-serif text-xl"><%= t("seller_dashboard.messaging") %></h2>
+          <h2 class="font-sans text-xl"><%= t("seller_dashboard.messaging") %></h2>
           <p class="mt-2"><%= t("seller_dashboard.unread_messages", count: @unread_messages) %></p>
           <%= link_to t("seller_dashboard.view_messages"), conversations_path, class: "mt-3 inline-flex font-semibold text-emerald-900 underline" %>
         </article>
       <% end %>
       <% if @open_shop && @access.allows?("communications") %>
         <article class="rounded-2xl border border-slate-200 p-4" data-dashboard-section="communications">
-          <h2 class="font-serif text-xl"><%= t("seller_dashboard.communications") %></h2>
+          <h2 class="font-sans text-xl"><%= t("seller_dashboard.communications") %></h2>
           <%= link_to t("seller_dashboard.view_communications"), seller_posts_path, class: "mt-3 inline-flex font-semibold text-emerald-900 underline" %>
         </article>
       <% end %>
       <% if @open_shop && @access.allows?("staff") %>
         <article class="rounded-2xl border border-slate-200 p-4" data-dashboard-section="staff">
-          <h2 class="font-serif text-xl"><%= t("seller_dashboard.staff") %></h2>
+          <h2 class="font-sans text-xl"><%= t("seller_dashboard.staff") %></h2>
           <%= link_to t("seller_dashboard.view_staff"), seller_staff_members_path, class: "mt-3 inline-flex font-semibold text-emerald-900 underline" %>
         </article>
       <% end %>
@@ -96,3 +273,4 @@
     <p class="mt-6 text-slate-700"><%= t("seller_dashboard.empty") %></p>
   <% end %>
 </section>
+</div>

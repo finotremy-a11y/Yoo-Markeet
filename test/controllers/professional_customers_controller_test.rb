@@ -89,6 +89,24 @@ class ProfessionalCustomersControllerTest < ActionDispatch::IntegrationTest
     assert_response :not_found
   end
 
+  test "cart price follows professional ordering permission and disappears after revocation" do
+    ActsAsTenant.with_tenant(@shop) do
+      Current.session = @seller.sessions.create!
+      ProductPricing.replace_rules!(product: @product, actor: @seller,
+        values: { "base" => "2.00", "professional" => "1.50" })
+      @cart.update!(professional_customer: @customer)
+    end
+    sign_in_as(@buyer)
+    get cart_path(@cart)
+    assert_response :success
+    assert_includes response.body, Money.new(150, "EUR").format
+    ActsAsTenant.with_tenant(@shop) { @access.update!(can_order: false) }
+    get cart_path(@cart)
+    assert_response :success
+    assert_includes response.body, I18n.t("cart.line_status.context_unavailable")
+    assert_not_includes response.body, Money.new(150, "EUR").format
+  end
+
   test "contact email does not enrol an account and an unverified account cannot be habilitated" do
     unverified = User.create!(email_address: "unverified-professional@example.com", password: "password")
     sign_in_as(@seller)

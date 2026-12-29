@@ -101,6 +101,8 @@ class BillingEmailLab
           authorization = BillingExecutionAuthorization.create!(shop:, billing_document: document, billing_email_delivery: request)
           BillingLocalSimulation.create!(shop:, billing_document: document, billing_email_delivery: request,
             billing_execution_authorization: authorization)
+          BillingEmailEnqueueReservation.create!(shop:, billing_document: document, billing_email_delivery: request,
+            billing_execution_authorization: authorization, job_uuid: SecureRandom.uuid)
         end
       end
       request
@@ -111,7 +113,7 @@ class BillingEmailLab
   def self.enqueue_original!(actor:, delivery_id:)
     require_lab!
     raise AmbientTransaction if ActiveRecord::Base.connection.transaction_open?
-    shop_id, authorization_id = InvoiceDraftWorkflow.send(:with_seller, actor) do |user, shop|
+    job = InvoiceDraftWorkflow.send(:with_seller, actor) do |user, shop|
       require_lab!
       BillingWorkflow.send(:require_locked_session!)
       request = BillingEmailDelivery.lock.find(delivery_id)
@@ -129,11 +131,16 @@ class BillingEmailLab
 
       file, = revalidate!(request:, user:, shop:, file_kind: "synthetic_original_pdf")
       file.verified_bytes!
-      [ shop.id, authorization.id ]
+      reservation = BillingEmailEnqueueReservation.lock.find_by(billing_execution_authorization: authorization,
+        billing_email_delivery: request, billing_document_id: request.billing_document_id)
+      raise Invalid unless reservation && reservation.enqueue_reserved_at.nil? && reservation.started_at.nil?
+      queued_job = BillingResendDeliveryJob.new(shop.id, request.id, authorization.id)
+      queued_job.job_id = reservation.job_uuid
+      reservation.update!(enqueue_reserved_at: Time.current)
+      queued_job
     end
 
-    job = BillingResendDeliveryJob.perform_later(shop_id, delivery_id, authorization_id)
-    raise EnqueueFailed unless job && job.successfully_enqueued?
+    raise EnqueueFailed unless job.enqueue && job.successfully_enqueued?
 
     job
   end

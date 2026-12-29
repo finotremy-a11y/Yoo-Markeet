@@ -86,6 +86,8 @@ class BillingExecutionWorkflow
       end
       BillingLocalSimulation.create!(shop:, billing_document: document, billing_email_delivery: request,
         billing_execution_authorization: authorization)
+      BillingEmailEnqueueReservation.create!(shop:, billing_document: document, billing_email_delivery: request,
+        billing_execution_authorization: authorization, job_uuid: SecureRandom.uuid)
       request
     end
   end

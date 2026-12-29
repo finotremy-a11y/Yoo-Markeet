@@ -31,6 +31,7 @@ class GroupsController < ApplicationController
 
   def show
     authorize @group
+    response.headers["Cache-Control"] = "private, no-store"
     @memberships_pagy, @memberships = pagy(:offset,
       @group.group_memberships.includes(:user).where(status: %w[active suspended]).order(:role, :id),
       page_key: "members_page")

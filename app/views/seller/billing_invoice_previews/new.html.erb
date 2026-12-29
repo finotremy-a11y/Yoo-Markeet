@@ -1,0 +1,158 @@
+<section class="mx-auto w-full max-w-3xl space-y-5 rounded-3xl bg-white p-4 sm:p-8">
+  <h1 class="font-serif text-3xl"><%= t("billing_invoice_preview.title") %></h1>
+  <p><%= t("billing_invoice_preview.notice") %></p>
+  <p><%= t("billing_invoice_preview.issuer_requirements_notice") %></p>
+  <% if @error_message %>
+    <p role="alert" class="rounded-xl border border-red-800 p-3 text-red-800"><%= @error_message %></p>
+  <% end %>
+  <section aria-labelledby="preview-identity" class="space-y-3 rounded-xl border p-4">
+    <h2 id="preview-identity" class="font-serif text-2xl"><%= t("billing_invoice_preview.identity_title") %></h2>
+    <p><%= t("billing_invoice_preview.identity_notice") %></p>
+    <% if @sources.issuer_identity.present? %>
+      <h3 class="font-semibold"><%= t("billing_invoice_preview.issuer") %></h3>
+      <dl>
+        <% BillingLegalSnapshot::ISSUER_FIELDS.each do |field| %>
+          <% value = @sources.issuer_identity[field.to_s] %>
+          <% next if value.blank? %>
+          <div>
+            <dt class="font-semibold"><%= t("billing_invoice_preview.identity_fields.#{field}") %></dt>
+            <dd><%= value %></dd>
+          </div>
+        <% end %>
+      </dl>
+      <% missing_fields = BillingLegalSnapshot::ISSUER_FIELDS.select { |field| @sources.issuer_identity[field.to_s].blank? } %>
+      <% if missing_fields.any? %>
+        <p><%= t("billing_invoice_preview.identity_missing", fields: missing_fields.map { |field| t("billing_invoice_preview.identity_fields.#{field}") }.join(", ")) %></p>
+      <% end %>
+    <% else %>
+      <p><%= t("billing_invoice_preview.issuer_unavailable") %></p>
+    <% end %>
+    <h3 class="font-semibold"><%= t("billing_invoice_preview.customer") %></h3>
+    <p><%= @sources.customer_name %></p>
+    <h3 class="font-semibold"><%= t("billing_invoice_preview.billing_addresses") %></h3>
+    <% if @sources.billing_addresses.any? %>
+      <ul class="list-disc pl-5">
+        <% @sources.billing_addresses.each do |_, address| %>
+          <li><%= address %></li>
+        <% end %>
+      </ul>
+    <% else %>
+      <p><%= t("billing_invoice_preview.no_billing_address") %></p>
+    <% end %>
+  </section>
+  <% submitted = (@values&.fetch(:deliveries, []) || []).index_by { |entry| entry[:note_id] } %>
+  <% year = @values&.fetch(:fiscal_year, {}) || {} %>
+  <%= shop_context_form_with url: seller_invoice_draft_billing_preview_path(@draft),
+      scope: :billing_invoice_preview, class: "space-y-5", data: { turbo: false } do |form| %>
+    <%= form.hidden_field :version_id, value: @sources.version_id %>
+    <% @sources.deliveries.each do |delivery| %>
+      <% id = delivery.fetch(:note_id) %>
+      <% entry = submitted.fetch(id, {}) %>
+      <% location = entry.fetch(:location, {}) %>
+      <% eligibility = entry.fetch(:eligibility, {}) %>
+      <% contract = entry.fetch(:contract, {}) %>
+      <% prefix = "billing_invoice_preview[fresh_produce][deliveries][]" %>
+      <fieldset class="space-y-3 rounded-xl border p-4">
+        <legend class="px-1 font-semibold"><%= t("billing_invoice_preview.delivery", id:) %></legend>
+        <p><%= t("billing_invoice_preview.verified_delivery", date: l(Time.iso8601(delivery.fetch(:delivered_at)).in_time_zone("Paris"), format: :short)) %></p>
+        <% if delivery.fetch(:payment_terms).present? %>
+          <p><%= t("billing_invoice_preview.source_terms", terms: delivery.fetch(:payment_terms)) %></p>
+        <% else %>
+          <p><%= t("billing_invoice_preview.source_terms_unavailable") %></p>
+        <% end %>
+        <%= hidden_field_tag "#{prefix}[note_id]", id, id: nil %>
+        <% [
+          [ "zone", "location][zone", location[:zone], [ [t("billing_invoice_preview.paris_zone"), "Europe/Paris"] ] ],
+          [ "territory", "location][territory", location[:territory], [ [t("billing_invoice_preview.metropolitan_france"), "metropolitan_france"] ] ],
+          [ "location_confirmed", "location][confirmed", location[:confirmed]&.to_s, [ [t("billing_invoice_preview.yes"), "true"], [t("billing_invoice_preview.no"), "false"] ] ],
+          [ "eligibility_confirmed", "eligibility][confirmed", eligibility[:confirmed]&.to_s, [ [t("billing_invoice_preview.yes"), "true"], [t("billing_invoice_preview.no"), "false"] ] ],
+          [ "contract_kind", "contract][kind", contract[:kind], [ [t("billing_invoice_preview.no_contract_date"), "none"], [t("billing_invoice_preview.contract_date"), "date"] ] ],
+          [ "contract_confirmed", "contract][confirmed", contract[:confirmed]&.to_s, [ [t("billing_invoice_preview.yes"), "true"], [t("billing_invoice_preview.no"), "false"] ] ]
+        ].each do |field, name, selected, choices| %>
+          <div>
+            <%= label_tag "preview_#{id}_#{field}", t("billing_invoice_preview.fields.#{field}"), class: "block font-semibold" %>
+            <%= select_tag "#{prefix}[#{name}]", options_for_select(choices, selected),
+              id: "preview_#{id}_#{field}", include_blank: t("billing_invoice_preview.choose"), required: true,
+              class: "block min-h-11 w-full rounded-xl border p-3" %>
+          </div>
+        <% end %>
+        <% [
+          [ "location_reference", "location][reference", location[:reference] ],
+          [ "eligibility_reference", "eligibility][reference", eligibility[:reference] ],
+          [ "contract_reference", "contract][reference", contract[:reference] ]
+        ].each do |field, name, value| %>
+          <div>
+            <%= label_tag "preview_#{id}_#{field}", t("billing_invoice_preview.fields.#{field}"), class: "block font-semibold" %>
+            <%= text_field_tag "#{prefix}[#{name}]", value, id: "preview_#{id}_#{field}", maxlength: 200, required: true,
+              class: "block min-h-11 w-full rounded-xl border p-3" %>
+          </div>
+        <% end %>
+        <div>
+          <%= label_tag "preview_#{id}_contract_due_on", t("billing_invoice_preview.fields.contract_due_on"), class: "block font-semibold" %>
+          <%= date_field_tag "#{prefix}[contract][due_on]", contract[:due_on], id: "preview_#{id}_contract_due_on",
+            class: "block min-h-11 w-full rounded-xl border p-3" %>
+        </div>
+      </fieldset>
+    <% end %>
+    <fieldset class="space-y-3 rounded-xl border p-4">
+      <legend class="px-1 font-semibold"><%= t("billing_invoice_preview.fiscal_year") %></legend>
+      <div>
+        <%= label_tag "preview_fiscal_year_starts_on", t("billing_invoice_preview.fields.fiscal_year_starts_on"), class: "block font-semibold" %>
+        <%= date_field_tag "billing_invoice_preview[fresh_produce][fiscal_year][starts_on]", year[:starts_on],
+          id: "preview_fiscal_year_starts_on", required: true, class: "block min-h-11 w-full rounded-xl border p-3" %>
+      </div>
+      <div>
+        <%= label_tag "preview_fiscal_year_reference", t("billing_invoice_preview.fields.fiscal_year_reference"), class: "block font-semibold" %>
+        <%= text_field_tag "billing_invoice_preview[fresh_produce][fiscal_year][reference]", year[:reference],
+          id: "preview_fiscal_year_reference", maxlength: 200, required: true, class: "block min-h-11 w-full rounded-xl border p-3" %>
+      </div>
+      <div>
+        <%= label_tag "preview_fiscal_year_confirmed", t("billing_invoice_preview.fields.fiscal_year_confirmed"), class: "block font-semibold" %>
+        <%= select_tag "billing_invoice_preview[fresh_produce][fiscal_year][confirmed]",
+          options_for_select([[t("billing_invoice_preview.yes"), "true"], [t("billing_invoice_preview.no"), "false"]], year[:confirmed]&.to_s),
+          id: "preview_fiscal_year_confirmed", include_blank: t("billing_invoice_preview.choose"), required: true,
+          class: "block min-h-11 w-full rounded-xl border p-3" %>
+      </div>
+    </fieldset>
+    <%= form.submit t("billing_invoice_preview.calculate"),
+      class: "min-h-11 rounded-full bg-emerald-900 px-5 py-2 text-white" %>
+  <% end %>
+  <% if @result %>
+    <% payment = @result.payment %>
+    <section aria-labelledby="preview-results" class="space-y-3 rounded-xl border p-4">
+      <h2 id="preview-results" class="font-serif text-2xl"><%= t("billing_invoice_preview.results") %></h2>
+      <p><%= t("billing_invoice_preview.planned_issuance", date: l(payment.issued_on)) %></p>
+      <p><%= t("billing_invoice_preview.chosen_due", date: l(payment.due_on)) %></p>
+      <% if payment.payable_on_receipt %>
+        <% legal_overdue = payment.deadlines.any? { |deadline| Date.iso8601(deadline.fetch("legal_due_on")) < payment.issued_on } %>
+        <p role="status" class="font-semibold"><%= t(legal_overdue ? "billing_invoice_preview.legal_late" : "billing_invoice_preview.contract_late") %></p>
+        <p><%= t("billing_invoice_preview.payable_on_receipt") %></p>
+      <% end %>
+      <% if payment.accounting_notice.fetch("prior_exercise_note_ids").any? %>
+        <p role="status"><%= t("invoicing.billing_prior_exercise_notice") %></p>
+      <% end %>
+      <% payment.deadlines.each do |deadline| %>
+        <article class="space-y-1 rounded-xl border p-3">
+          <h3 class="font-semibold"><%= t("billing_invoice_preview.delivery", id: deadline.fetch("note_id")) %></h3>
+          <p><%= t("billing_invoice_preview.delivered_on", date: l(Date.iso8601(deadline.fetch("delivered_on")))) %></p>
+          <p><%= t("billing_invoice_preview.legal_due", date: l(Date.iso8601(deadline.fetch("legal_due_on")))) %></p>
+          <% if deadline.fetch("contract_due_on") %>
+            <p><%= t("billing_invoice_preview.contract_due", date: l(Date.iso8601(deadline.fetch("contract_due_on")))) %></p>
+          <% else %>
+            <p><%= t("billing_invoice_preview.no_contract_due") %></p>
+          <% end %>
+          <p><%= t("billing_invoice_preview.initial_due", date: l(Date.iso8601(deadline.fetch("initial_due_on")))) %></p>
+        </article>
+      <% end %>
+      <% if @continuation %>
+        <%= shop_context_form_with url: prepare_seller_invoice_draft_billing_review_path(@draft),
+          scope: :billing_invoice_review, data: { turbo: false } do |form| %>
+          <%= form.hidden_field :continuation, value: @continuation %>
+          <%= form.button t("billing_invoice_preview.prepare_review"),
+            class: "min-h-11 max-w-full rounded-full bg-emerald-900 px-5 py-2 text-center whitespace-normal text-white" %>
+        <% end %>
+      <% end %>
+    </section>
+  <% end %>
+  <%= link_to t("billing_invoice_preview.back"), invoice_draft_path(@draft), class: "inline-flex min-h-11 items-center underline" %>
+</section>

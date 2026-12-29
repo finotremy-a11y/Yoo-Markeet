@@ -93,18 +93,28 @@ class ProductPricing
     end
   end
 
-  def self.price_for(product:, customer_type:, quantity:)
+  def self.price_for(product:, customer_type:, quantity:, active_price_rules: nil)
     raise ArgumentError, "Unknown customer type" unless ProductPriceRule::CUSTOMER_TYPES.include?(customer_type)
     raise ArgumentError, "Quantity does not meet the product rules" unless product.order_quantity_valid?(quantity)
 
     amount = ExactQuantity.parse(quantity, fractional: UnitOfMeasure.fractional?(product.unit_code))
-    rules = product.price_rules.active
-    rules.where(customer_type: customer_type).where("minimum_quantity <= ?", amount)
-      .order(minimum_quantity: :desc).first ||
-      rules.find_by(customer_type: customer_type, minimum_quantity: nil) ||
-      rules.where(customer_type: nil).where("minimum_quantity <= ?", amount)
-        .order(minimum_quantity: :desc).first ||
-      rules.find_by(customer_type: nil, minimum_quantity: nil)
+    rules = active_price_rules || product.price_rules.active.where(customer_type: [ nil, customer_type ]).to_a
+    validate_active_rules!(product: product, rules: rules) if active_price_rules
+    rules.select { |rule|
+      (rule.customer_type.nil? || rule.customer_type == customer_type) &&
+        (rule.minimum_quantity.nil? || rule.minimum_quantity <= amount)
+    }.max_by { |rule|
+      [ rule.customer_type == customer_type ? 1 : 0, rule.minimum_quantity.nil? ? 0 : 1, rule.minimum_quantity || 0 ]
+    }
+  end
+
+  def self.validate_active_rules!(product:, rules:)
+    unless rules.is_a?(Array) && rules.all? { |rule|
+      rule.is_a?(ProductPriceRule) && rule.product_id == product.id &&
+        rule.shop_id == product.shop_id && rule.superseded_at.nil?
+    }
+      raise ArgumentError, "Active price rules must belong to the product and shop"
+    end
   end
 
   def self.fiscal_attributes(product:, price_cents:, values:, key:)

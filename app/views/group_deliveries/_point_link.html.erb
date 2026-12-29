@@ -1,0 +1,5 @@
+<% if policy(group).show? %>
+  <%= link_to t("group_deliveries.manage_point"), group_path(group, anchor: "group-point"), class: "inline-flex min-h-11 items-center underline" %>
+<% elsif group.fulfillment_point && policy(group.fulfillment_point).show? %>
+  <%= link_to t("group_deliveries.view_shop_point"), seller_fulfillment_point_path(group.fulfillment_point), class: "inline-flex min-h-11 items-center underline" %>
+<% end %>

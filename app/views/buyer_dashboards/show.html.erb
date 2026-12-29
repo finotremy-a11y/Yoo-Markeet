@@ -1,0 +1,181 @@
+<% content_for :title, t("buyer_dashboard.title") %>
+<% content_for :protect_page_restore, true %>
+<% content_for :hide_account_identifier, true %>
+
+<div class="mx-auto grid w-full max-w-7xl gap-6 lg:grid-cols-[14rem_minmax(0,1fr)] lg:items-start">
+  <aside class="min-w-0 rounded-3xl border border-slate-200 bg-white p-3 shadow-sm lg:sticky lg:top-4">
+    <p class="flex items-center gap-3 rounded-xl bg-emerald-950 px-4 py-3 font-semibold text-white">
+      <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" class="size-5 shrink-0">
+        <circle cx="12" cy="8" r="3" /><path stroke-linecap="round" d="M5 21v-2a7 7 0 0 1 14 0v2" />
+      </svg>
+      <%= t("buyer_dashboard.profile_title") %>
+    </p>
+    <nav aria-label="<%= t("buyer_dashboard.profile_navigation") %>" aria-describedby="buyer-navigation-hint"
+      data-controller="horizontal-navigation" data-action="focusin->horizontal-navigation#reveal"
+      class="mt-3 flex min-w-0 gap-1 overflow-x-auto lg:flex-col lg:overflow-visible">
+      <% [
+        [ t("buyer_dashboard.dashboard"), buyer_dashboard_path ],
+        [ t("local_search.title"), new_catalog_local_search_path ],
+        [ t("buyer_dashboard.favorites"), catalog_favorites_path ],
+        [ t("buyer_dashboard.carts"), carts_path ],
+        [ t("buyer_dashboard.orders"), orders_path ],
+        [ t("buyer_dashboard.groups"), groups_path ],
+        [ t("buyer_dashboard.weekly_title"), "#buyer-weekly" ],
+        [ t("buyer_dashboard.conversations"), conversations_path ],
+        [ t("buyer_dashboard.notifications"), personal_notifications_path ],
+        [ t("buyer_dashboard.account"), account_path ]
+      ].each_with_index do |(label, path), index| %>
+        <%= link_to label, path, aria: (index.zero? ? { current: "page" } : {}),
+          class: "flex min-h-11 shrink-0 items-center whitespace-nowrap rounded-xl px-3 py-2 font-medium text-emerald-900 underline-offset-4 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-emerald-700 lg:whitespace-normal #{index.zero? ? "bg-emerald-100" : "hover:bg-emerald-50"}" %>
+      <% end %>
+    </nav>
+    <p id="buyer-navigation-hint" class="mt-1 text-xs text-slate-600 lg:hidden"><%= t("buyer_dashboard.profile_navigation_hint") %></p>
+  </aside>
+
+  <section class="min-w-0 space-y-6">
+  <header>
+    <h1 class="font-sans text-3xl font-semibold text-emerald-950"><%= t("buyer_dashboard.title") %></h1>
+    <p class="mt-2 text-slate-700"><%= t("buyer_dashboard.subtitle") %></p>
+  </header>
+
+  <div class="grid gap-4 sm:grid-cols-2">
+    <section class="rounded-3xl border border-slate-200 bg-white p-5 shadow-sm" aria-labelledby="buyer-ongoing-orders">
+      <h2 id="buyer-ongoing-orders" class="text-sm font-semibold uppercase tracking-wide text-emerald-900"><%= t("buyer_dashboard.ongoing_orders") %></h2>
+      <p class="mt-2 text-3xl font-bold text-emerald-950"><%= @ongoing_orders_count %></p>
+      <p class="mt-1 text-sm text-slate-600"><%= t("buyer_dashboard.ongoing_orders_hint") %></p>
+    </section>
+    <section class="rounded-3xl border border-slate-200 bg-white p-5 shadow-sm" aria-labelledby="buyer-unread-notifications">
+      <h2 id="buyer-unread-notifications" class="text-sm font-semibold uppercase tracking-wide text-emerald-900"><%= t("buyer_dashboard.unread_message_notifications") %></h2>
+      <p class="mt-2 text-3xl font-bold text-emerald-950"><%= @unread_message_notifications %></p>
+      <p class="mt-1 text-sm text-slate-600"><%= t("buyer_dashboard.unread_message_notifications_hint") %></p>
+      <%= link_to t("personal_notifications.unread"), personal_notifications_path(unread: "1"), class: "mt-2 inline-flex min-h-11 items-center font-semibold text-emerald-900 underline" %>
+    </section>
+    <section class="rounded-3xl border border-slate-200 bg-white p-5 shadow-sm" aria-labelledby="buyer-cart-lines">
+      <h2 id="buyer-cart-lines" class="text-sm font-semibold uppercase tracking-wide text-emerald-900"><%= t("buyer_dashboard.cart_lines") %></h2>
+      <p class="mt-2 text-3xl font-bold text-emerald-950"><%= @cart_lines_count %></p>
+      <p class="mt-1 text-sm text-slate-600"><%= t("buyer_dashboard.cart_lines_hint") %></p>
+    </section>
+    <section class="rounded-3xl border border-slate-200 bg-white p-5 shadow-sm" aria-labelledby="buyer-joined-groups">
+      <h2 id="buyer-joined-groups" class="text-sm font-semibold uppercase tracking-wide text-emerald-900"><%= t("buyer_dashboard.joined_groups") %></h2>
+      <p class="mt-2 text-3xl font-bold text-emerald-950"><%= @joined_groups_count %></p>
+      <p class="mt-1 text-sm text-slate-600"><%= t("buyer_dashboard.joined_groups_hint") %></p>
+    </section>
+  </div>
+
+  <section class="rounded-3xl border border-slate-200 bg-white p-5 shadow-sm sm:p-8" aria-labelledby="buyer-orders">
+    <div class="flex flex-wrap items-center justify-between gap-3">
+      <div>
+        <h2 id="buyer-orders" class="text-xl font-semibold text-emerald-950"><%= t("buyer_dashboard.recent_orders") %></h2>
+        <p class="mt-1 text-sm text-slate-600"><%= t("buyer_dashboard.recent_orders_hint") %></p>
+      </div>
+      <%= link_to t("orders.purchases"), orders_path, class: "inline-flex min-h-11 items-center font-semibold text-emerald-900 underline" %>
+    </div>
+    <% if @orders.any? %>
+      <p id="buyer-orders-scroll-hint" class="mt-4 text-xs text-slate-600 lg:hidden"><%= t("buyer_dashboard.table_scroll_hint") %></p>
+      <div role="region" aria-labelledby="buyer-orders" aria-describedby="buyer-orders-scroll-hint" tabindex="0" class="mt-4 overflow-x-auto focus-visible:outline focus-visible:outline-2 focus-visible:outline-emerald-700">
+        <table class="w-full min-w-max text-left text-sm">
+          <thead class="border-b border-slate-200 text-slate-700">
+            <tr>
+              <th scope="col" class="py-3 pr-6"><%= t("buyer_dashboard.order_column") %></th>
+              <th scope="col" class="py-3 pr-6"><%= t("buyer_dashboard.shop_column") %></th>
+              <th scope="col" class="py-3 pr-6"><%= t("buyer_dashboard.status_column") %></th>
+              <th scope="col" class="py-3 pr-6"><%= t("orders.total") %></th>
+              <th scope="col" class="py-3"><%= t("buyer_dashboard.action_column") %></th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-slate-200">
+            <% @orders.each do |order| %>
+              <tr>
+                <th scope="row" class="py-3 pr-6 font-semibold"><%= t("orders.number", number: order.id) %></th>
+                <td class="py-3 pr-6"><%= order.shop.name %></td>
+                <td class="py-3 pr-6"><%= t("orders.statuses.#{order.status}") %></td>
+                <td class="py-3 pr-6"><%= Money.new(order.total_cents, "EUR").format %></td>
+                <td class="py-3"><%= link_to t("orders.view"), order_path(order), class: "inline-flex min-h-11 items-center font-semibold text-emerald-900 underline",
+                  aria: { label: "#{t("orders.view")} — #{t("orders.number", number: order.id)}" } %></td>
+              </tr>
+            <% end %>
+          </tbody>
+        </table>
+      </div>
+      <% if @orders_pagy.pages > 1 %><nav aria-label="<%= t("buyer_dashboard.orders_pages") %>" class="mt-4"><%== @orders_pagy.series_nav %></nav><% end %>
+    <% else %>
+      <p class="mt-4 text-slate-700"><%= t("orders.empty") %></p>
+    <% end %>
+  </section>
+
+  <section class="rounded-3xl border border-slate-200 bg-white p-5 shadow-sm sm:p-8" aria-labelledby="buyer-weekly">
+    <h2 id="buyer-weekly" class="text-xl font-semibold text-emerald-950"><%= t("buyer_dashboard.weekly_title") %></h2>
+    <p class="mt-1 text-sm text-slate-600"><%= t("buyer_dashboard.weekly_hint") %></p>
+    <% if @weekly_targets.any? %>
+      <ul class="mt-4 divide-y divide-slate-200">
+        <% @weekly_targets.each do |target| %>
+          <% offer = target.weekly_offer %>
+          <li class="flex flex-wrap items-center justify-between gap-3 py-3">
+            <div class="min-w-0">
+              <p class="break-words font-semibold"><%= offer.title %> · <%= target.group.name %></p>
+              <p class="text-sm text-slate-700"><%= l(offer.week_starts_on) %> · <%= t("weekly_offers.statuses.#{offer.status}") %></p>
+            </div>
+            <%= link_to t("buyer_dashboard.weekly_view"), group_weekly_offer_path(target.group, offer),
+              class: "inline-flex min-h-11 items-center font-semibold text-emerald-900 underline",
+              aria: { label: t("buyer_dashboard.weekly_view_label", title: offer.title, group: target.group.name) } %>
+          </li>
+        <% end %>
+      </ul>
+      <% if @weekly_pagy.pages > 1 %><nav aria-label="<%= t("buyer_dashboard.weekly_pages") %>" class="mt-4"><%== @weekly_pagy.series_nav %></nav><% end %>
+    <% else %>
+      <p class="mt-4 text-slate-700"><%= t("buyer_dashboard.weekly_empty") %></p>
+    <% end %>
+  </section>
+
+  <section class="rounded-3xl border border-slate-200 bg-white p-5 shadow-sm sm:p-8" aria-labelledby="buyer-conversations">
+    <div class="flex flex-wrap items-center justify-between gap-3">
+      <div>
+        <h2 id="buyer-conversations" class="text-xl font-semibold text-emerald-950"><%= t("messaging.title") %></h2>
+        <p class="mt-1 text-sm text-slate-600"><%= t("buyer_dashboard.conversations_hint") %></p>
+      </div>
+      <%= link_to t("buyer_dashboard.conversations"), conversations_path, class: "inline-flex min-h-11 items-center font-semibold text-emerald-900 underline" %>
+    </div>
+    <% if @conversation_reason_required %>
+      <p class="mt-4 text-slate-700"><%= t("messaging.reason_required") %></p>
+    <% elsif @conversations.any? %>
+      <ul class="mt-4 divide-y divide-slate-200">
+        <% @conversations.each do |conversation| %>
+          <li class="break-words py-3">
+            <%= link_to conversation.subject, conversation_path(conversation), class: "inline-flex min-h-11 items-center font-semibold text-emerald-900 underline" %>
+            <p class="text-sm text-slate-700"><%= t("messaging.scopes.#{conversation.scope_kind}") %></p>
+            <% if (message = @last_messages[conversation.id]) %>
+              <p class="text-sm text-slate-700"><%= t("buyer_dashboard.last_message",
+                author: message_author_label(message, conversation:),
+                time: l(message.created_at.in_time_zone("Paris"), format: :short)) %>
+                <% unless message.status == "published" %> · <%= t("messaging.statuses.#{message.status}") %><% end %>
+              </p>
+            <% end %>
+          </li>
+        <% end %>
+      </ul>
+      <% if @conversations_pagy.pages > 1 %><nav aria-label="<%= t("buyer_dashboard.conversations_pages") %>" class="mt-4"><%== @conversations_pagy.series_nav %></nav><% end %>
+    <% else %>
+      <p class="mt-4 text-slate-700"><%= t("messaging.empty") %></p>
+    <% end %>
+  </section>
+
+  <section class="rounded-3xl bg-white p-5 shadow-sm sm:p-8" aria-labelledby="buyer-shortcuts">
+    <h2 id="buyer-shortcuts" class="text-xl font-semibold text-emerald-950"><%= t("buyer_dashboard.shortcuts") %></h2>
+    <ul class="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+      <% [
+        [ t("buyer_dashboard.orders"), orders_path ],
+        [ t("buyer_dashboard.carts"), carts_path ],
+        [ t("buyer_dashboard.favorites"), catalog_favorites_path ],
+        [ t("buyer_dashboard.groups"), groups_path ],
+        [ t("buyer_dashboard.conversations"), conversations_path ],
+        [ t("buyer_dashboard.notifications"), personal_notifications_path ],
+        [ t("buyer_dashboard.account"), account_path ]
+      ].each do |label, path| %>
+        <li>
+          <%= link_to label, path, class: "flex min-h-11 h-full items-center rounded-xl border border-emerald-100 bg-emerald-50 p-4 font-medium text-emerald-900 underline-offset-4 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-emerald-700" %>
+        </li>
+      <% end %>
+    </ul>
+  </section>
+  </section>
+</div>

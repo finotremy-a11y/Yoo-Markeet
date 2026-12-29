@@ -2,7 +2,7 @@ module Seller
   class BillingRequestsController < BaseController
     before_action :require_billing
     around_action :with_shop
-    rate_limit to: 15, within: 3.minutes, only: :create,
+    rate_limit to: 15, within: 3.minutes, if: -> { action_name == "create" },
       with: -> { render plain: t("flash.rate_limited"), status: :too_many_requests }
 
     rescue_from "BillingWorkflow::Invalid", with: :render_invalid_billing_request
@@ -290,6 +290,7 @@ module Seller
       def render_invalid_billing_request(error)
         Rails.logger.info("billing_request_rejected error=#{error.class.name}")
         warning = {
+          review_required: "billing_invoice_review.errors.review_required",
           legal_deadline_approval_required: "invoicing.billing_legal_deadline_approval_required",
           contractual_deadline_approval_required: "invoicing.billing_contractual_deadline_approval_required",
           partial_credit_unavailable: "invoicing.billing_partial_credit_unavailable"

@@ -340,10 +340,28 @@ class BlockSixTest < ActiveSupport::TestCase
       assert_equal 700, @product.price_for(customer_type: "individual", quantity: "2").price_cents
       assert_equal 600, @product.price_for(customer_type: "individual", quantity: "3").price_cents
       assert_equal 1000, @product.price_for(customer_type: "individual", quantity: "1").price_cents
+      @product.price_rules.create!(shop: @shop, created_by: @seller, customer_type: "individual", minimum_quantity: "2.5", price_cents: 550)
+      @product.price_rules.create!(shop: @shop, created_by: @seller, customer_type: "individual", minimum_quantity: "2.75", price_cents: 525)
+      assert_equal 525, @product.price_for(customer_type: "individual", quantity: "2.75").price_cents
+      rules = @product.price_rules.active.to_a
+      [ [ "professional", "3" ], [ "professional", "2" ], [ "individual", "2" ],
+        [ "individual", "3" ], [ "individual", "1" ] ].each do |customer_type, quantity|
+        expected = @product.price_for(customer_type: customer_type, quantity: quantity)
+        actual = @product.price_for(customer_type: customer_type, quantity: quantity, active_price_rules: rules)
+        assert_equal expected.id, actual.id
+      end
+      assert @product.orderable_configuration?(active_price_rules: rules)
+      other = Product.create!(name: "Autre", unit_code: "kg", minimum_quantity: "1", quantity_step: "1")
+      foreign_rule = other.price_rules.create!(shop: @shop, created_by: @seller, price_cents: 123)
+      assert_raises(ArgumentError) { @product.price_for(customer_type: "individual", quantity: "1", active_price_rules: [ foreign_rule ]) }
+      assert_raises(ArgumentError) { @product.orderable_configuration?(active_price_rules: [ foreign_rule ]) }
       assert_raises(ActiveRecord::RecordNotSaved) { @product.price_rules.active.first.update!(price_cents: 0) }
 
       ProductPricing.replace_rules!(product: @product, actor: @seller, values: { "base" => "11.00" })
-      assert_equal 5, @product.price_rules.where.not(superseded_at: nil).count
+      assert_equal 7, @product.price_rules.where.not(superseded_at: nil).count
+      assert_equal 1100, @product.price_for(customer_type: "individual", quantity: "1").price_cents
+      rules.first.reload
+      assert_raises(ArgumentError) { @product.price_for(customer_type: "individual", quantity: "1", active_price_rules: rules) }
     end
   end
 

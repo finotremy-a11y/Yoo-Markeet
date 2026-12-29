@@ -1,16 +1,9 @@
 <section class="mx-auto w-full max-w-4xl space-y-6">
   <h1 class="font-serif text-3xl font-semibold text-emerald-950"><%= t("local_search.title") %></h1>
   <p><%= t("local_search.explanation") %></p>
-  <%= form_with url: catalog_local_search_path, method: :post, data: { turbo: false }, class: "space-y-3 rounded-2xl bg-white p-5" do |form| %>
-    <%= form.hidden_field :mode, value: "manual" %>
-    <%= form.label :city, t("local_search.city"), class: "block font-medium" %>
-    <%= form.text_field :city, value: @city, maxlength: 200, required: true, class: "w-full rounded-xl border p-3" %>
-    <%= form.label :postal_code, t("local_search.postal_code"), class: "block font-medium" %>
-    <%= form.text_field :postal_code, value: @postal_code, maxlength: 20, class: "w-full rounded-xl border p-3" %>
-    <%= form.label :radius, t("local_search.radius"), class: "block font-medium" %>
-    <%= form.number_field :radius, min: 1, max: 500, required: true, value: @radius || 25, class: "rounded-xl border p-3" %>
-    <%= form.submit t("local_search.search"), class: "min-h-11 rounded-full bg-emerald-900 px-5 py-2 font-semibold text-white" %>
-  <% end %>
+  <div class="rounded-2xl bg-white p-5">
+    <%= render "manual_form", city: @city, postal_code: @postal_code, radius: @radius || 25 %>
+  </div>
   <div class="rounded-2xl bg-white p-5"><%= render "gps_form" %></div>
   <% if @shops %>
     <h2 class="font-serif text-2xl"><%= t("local_search.results") %></h2>

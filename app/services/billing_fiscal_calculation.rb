@@ -111,6 +111,36 @@ class BillingFiscalCalculation
     raise Invalid.new(error.code), cause: error
   end
 
+  def self.invoice_fee_requirements!(snapshot)
+    deliveries = snapshot.fetch("deliveries")
+    raise Invalid.new(:incomplete_or_invalid_fiscal_source) unless deliveries.is_a?(Array) && deliveries.any?
+
+    deliveries.flat_map do |delivery|
+      content = delivery.fetch("content")
+      fee_cents = content.fetch("fee_cents")
+      raise Invalid.new(:invalid_fee) unless fee_cents.is_a?(Integer) && fee_cents >= 0
+      next [] if fee_cents.zero?
+
+      items = content.fetch("items")
+      raise Invalid.new(:incomplete_or_invalid_fiscal_source) unless items.is_a?(Array) && items.any?
+
+      lines = items.map { |item| fiscal_line!(item).merge("source_item_id" => item.fetch("id")) }
+      rates = lines.map { |line| BigDecimal(line.fetch("tax_rate_percent")) }.uniq
+      fee_ht = fee_base!(fee_cents, content["fee_price_basis"], rates)
+      allocation = FiscalFeeAllocation.call(entries: fee_allocation_entries(lines), fee_cents: fee_ht)
+      allocation.fetch(:rates).filter_map do |row|
+        next unless row.fetch(:qualification_required)
+
+        { note_id: delivery.fetch("note_id"), rate: row.fetch(:tax_rate_percent).to_s("F"),
+          qualifications: row.fetch(:qualifications) }
+      end
+    end
+  rescue FiscalFeeAllocation::Invalid => error
+    raise Invalid.new(error.code), cause: error
+  rescue KeyError, TypeError, ArgumentError => error
+    raise Invalid.new(:incomplete_or_invalid_fiscal_source), cause: error
+  end
+
   def self.reconcile_items!(source_id:, calculation:)
     FiscalPreparationReconciliation.call(sources: [
       { source_id:, currency: "EUR", entries: entries(calculation.fetch("lines") + calculation.fetch("fees")),
@@ -178,21 +208,7 @@ class BillingFiscalCalculation
   def self.allocated_fees!(lines, fee_cents:, fee_basis:, qualifications:)
     rates = lines.map { |line| BigDecimal(line.fetch("tax_rate_percent")) }.uniq
     fee_ht = fee_cents.zero? ? 0 : fee_base!(fee_cents, fee_basis, rates)
-    allocation_entries = lines.map do |line|
-      item = line.fetch("item")
-      fiscal = item.fetch("price_rule").fetch("fiscal")
-      quantity = BigDecimal(line.fetch("quantity"))
-      discount = fiscal["discount_unit_ht_cents"]
-      {
-        source_id: line.fetch("source_item_id"), quantity: line.fetch("quantity"), net_ht_cents: line.fetch("base_cents"),
-        gross_ht_cents: ProductPricing.line_total_cents(price_cents: fiscal.fetch("gross_unit_ht_cents"), quantity:),
-        gross_unit_ht_cents: fiscal.fetch("gross_unit_ht_cents"),
-        discount_amount_cents: discount && ProductPricing.line_total_cents(price_cents: discount, quantity:),
-        discount_percent: fiscal["discount_percent"] && BigDecimal(fiscal.fetch("discount_percent")),
-        tax_rate_percent: BigDecimal(line.fetch("tax_rate_percent")), tax_treatment: line.fetch("tax_treatment"),
-        tax_legal_reference: line["tax_legal_reference"]
-      }
-    end
+    allocation_entries = fee_allocation_entries(lines)
     result = FiscalDocumentTotals.call(entries: allocation_entries, fee_cents: fee_ht, fee_qualifications: qualifications)
     allocation = result.fetch(:allocation)
     bases = allocation_entries.group_by { |entry| entry.fetch(:tax_rate_percent) }.sort.map do |rate, group|
@@ -217,6 +233,25 @@ class BillingFiscalCalculation
     end
   end
   private_class_method :allocated_fees!
+
+  def self.fee_allocation_entries(lines)
+    lines.map do |line|
+      item = line.fetch("item")
+      fiscal = item.fetch("price_rule").fetch("fiscal")
+      quantity = BigDecimal(line.fetch("quantity"))
+      discount = fiscal["discount_unit_ht_cents"]
+      {
+        source_id: line.fetch("source_item_id"), quantity: line.fetch("quantity"), net_ht_cents: line.fetch("base_cents"),
+        gross_ht_cents: ProductPricing.line_total_cents(price_cents: fiscal.fetch("gross_unit_ht_cents"), quantity:),
+        gross_unit_ht_cents: fiscal.fetch("gross_unit_ht_cents"),
+        discount_amount_cents: discount && ProductPricing.line_total_cents(price_cents: discount, quantity:),
+        discount_percent: fiscal["discount_percent"] && BigDecimal(fiscal.fetch("discount_percent")),
+        tax_rate_percent: BigDecimal(line.fetch("tax_rate_percent")), tax_treatment: line.fetch("tax_treatment"),
+        tax_legal_reference: line["tax_legal_reference"]
+      }
+    end
+  end
+  private_class_method :fee_allocation_entries
 
   def self.fiscal_line!(item)
     raise Invalid.new(:invalid_fiscal_line) unless item.is_a?(Hash) && item["price_rule"].is_a?(Hash) &&

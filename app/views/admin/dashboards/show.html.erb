@@ -1,14 +1,53 @@
 <% content_for :protect_page_restore, "true" %>
-<section class="mx-auto w-full max-w-6xl rounded-3xl bg-white p-6 shadow-sm sm:p-8">
-  <h1 class="font-serif text-3xl font-semibold text-emerald-950"><%= t("platform_dashboard.title") %></h1>
-  <p class="mt-2 text-slate-700"><%= t("platform_dashboard.summary") %></p>
-  <%= link_to t("admin_categories.title"), admin_product_categories_path, class: "mt-3 inline-flex min-h-11 items-center underline" %>
-  <%= link_to t("admin_orders.title"), admin_orders_path, class: "mt-3 inline-flex min-h-11 items-center underline" %>
-  <%= link_to t("admin_fulfillment_points.title"), admin_fulfillment_points_path, class: "mt-3 inline-flex min-h-11 items-center underline" %>
+<% content_for :title, t("platform_dashboard.title") %>
+<% content_for :hide_account_identifier, true %>
 
-  <div class="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-    <article class="rounded-2xl border border-slate-200 p-4" data-dashboard-section="seller_applications">
-      <h2 class="font-serif text-xl"><%= t("platform_dashboard.seller_applications.title") %></h2>
+<div class="mx-auto grid w-full max-w-7xl gap-6 lg:grid-cols-[14rem_minmax(0,1fr)] lg:items-start">
+  <aside class="min-w-0 rounded-3xl border border-slate-200 bg-white p-3 shadow-sm lg:sticky lg:top-4">
+    <p class="flex items-center gap-3 rounded-xl bg-emerald-950 px-4 py-3 font-semibold text-white">
+      <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" class="size-5 shrink-0">
+        <path stroke-linecap="round" stroke-linejoin="round" d="M12 3 4 6v5c0 5 3.4 8.5 8 10 4.6-1.5 8-5 8-10V6l-8-3Z" />
+      </svg>
+      <%= t("platform_dashboard.profile_title") %>
+    </p>
+    <nav aria-label="<%= t("platform_dashboard.navigation") %>" aria-describedby="platform-navigation-hint"
+      data-controller="horizontal-navigation" data-action="focusin->horizontal-navigation#reveal"
+      class="mt-3 flex min-w-0 gap-1 overflow-x-auto lg:flex-col lg:overflow-visible">
+      <% [
+        [t("platform_dashboard.title"), admin_dashboard_path],
+        [t("platform_dashboard.seller_applications.title"), admin_seller_applications_path],
+        [t("platform_dashboard.shops.title"), admin_shops_path],
+        [t("platform_dashboard.accounts.title"), admin_accounts_path],
+        [t("platform_dashboard.product_reports.title"), admin_product_reports_path],
+        [t("platform_dashboard.moderation_reviews.title"), admin_moderation_reviews_path],
+        [t("platform_dashboard.message_reports.title"), admin_communication_moderation_events_path],
+        [t("platform_dashboard.delivery_reconciliation.title"), admin_communication_deliveries_path],
+        [t("platform_dashboard.active_categories.title"), admin_product_categories_path],
+        [t("admin_orders.title"), admin_orders_path],
+        [t("admin_fulfillment_points.title"), admin_fulfillment_points_path],
+        [t("platform_dashboard.buyer_space"), buyer_dashboard_path]
+      ].each_with_index do |(label, path), index| %>
+        <%= link_to label, path, aria: (index.zero? ? { current: "page" } : {}),
+          class: "flex min-h-11 shrink-0 items-center whitespace-nowrap rounded-xl px-3 py-2 font-medium text-emerald-900 underline-offset-4 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-emerald-700 lg:whitespace-normal #{index.zero? ? "bg-emerald-100" : "hover:bg-emerald-50"}" %>
+      <% end %>
+    </nav>
+    <p id="platform-navigation-hint" class="mt-1 text-xs text-slate-600 lg:hidden"><%= t("platform_dashboard.navigation_hint") %></p>
+  </aside>
+
+<section class="min-w-0 space-y-4">
+  <header class="rounded-3xl border border-slate-200 bg-white p-5 shadow-sm sm:p-8">
+    <h1 class="font-sans text-3xl font-semibold text-emerald-950"><%= t("platform_dashboard.title") %></h1>
+    <p class="mt-2 text-slate-700"><%= t("platform_dashboard.summary") %></p>
+    <div class="mt-3 flex flex-wrap gap-x-4 gap-y-1">
+      <%= link_to t("admin_categories.title"), admin_product_categories_path, class: "inline-flex min-h-11 items-center underline" %>
+      <%= link_to t("admin_orders.title"), admin_orders_path, class: "inline-flex min-h-11 items-center underline" %>
+      <%= link_to t("admin_fulfillment_points.title"), admin_fulfillment_points_path, class: "inline-flex min-h-11 items-center underline" %>
+    </div>
+  </header>
+
+  <div class="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+    <article class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm" data-dashboard-section="seller_applications">
+      <h2 class="font-sans text-xl"><%= t("platform_dashboard.seller_applications.title") %></h2>
       <p class="mt-2"><%= t("platform_dashboard.seller_applications.under_review", count: @application_counts.fetch("under_review", 0)) %></p>
       <p><%= t("platform_dashboard.seller_applications.changes_requested", count: @application_counts.fetch("changes_requested", 0)) %></p>
       <%= link_to t("platform_dashboard.seller_applications.view"), admin_seller_applications_path,
@@ -16,8 +55,8 @@
       <p class="mt-2 text-sm text-slate-600"><%= t("platform_dashboard.motivated_access") %></p>
     </article>
 
-    <article class="rounded-2xl border border-slate-200 p-4" data-dashboard-section="shops">
-      <h2 class="font-serif text-xl"><%= t("platform_dashboard.shops.title") %></h2>
+    <article class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm" data-dashboard-section="shops">
+      <h2 class="font-sans text-xl"><%= t("platform_dashboard.shops.title") %></h2>
       <p class="mt-2"><%= t("platform_dashboard.shops.open", count: @open_shop_count) %></p>
       <p><%= t("platform_dashboard.shops.closed", count: @closed_shop_count) %></p>
       <%= link_to t("admin_shops.title"), admin_shops_path,
@@ -25,8 +64,8 @@
       <p class="mt-2 text-sm text-slate-600"><%= t("platform_dashboard.motivated_access") %></p>
     </article>
 
-    <article class="rounded-2xl border border-slate-200 p-4" data-dashboard-section="accounts">
-      <h2 class="font-serif text-xl"><%= t("platform_dashboard.accounts.title") %></h2>
+    <article class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm" data-dashboard-section="accounts">
+      <h2 class="font-sans text-xl"><%= t("platform_dashboard.accounts.title") %></h2>
       <p class="mt-2"><%= t("platform_dashboard.accounts.active", count: @account_counts.fetch("active", 0)) %></p>
       <p><%= t("platform_dashboard.accounts.suspended", count: @account_counts.fetch("suspended", 0)) %></p>
       <p><%= t("platform_dashboard.accounts.closed", count: @account_counts.fetch("closed", 0)) %></p>
@@ -37,26 +76,26 @@
       <p class="mt-2 text-sm text-slate-600"><%= t("platform_dashboard.motivated_access") %></p>
     </article>
 
-    <article class="rounded-2xl border border-slate-200 p-4" data-dashboard-section="product_reports">
-      <h2 class="font-serif text-xl"><%= t("platform_dashboard.product_reports.title") %></h2>
+    <article class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm" data-dashboard-section="product_reports">
+      <h2 class="font-sans text-xl"><%= t("platform_dashboard.product_reports.title") %></h2>
       <p class="mt-2"><%= t("platform_dashboard.product_reports.open", count: @product_report_count) %></p>
       <%= link_to t("platform_dashboard.product_reports.view"), admin_product_reports_path,
         class: "mt-3 inline-flex min-h-11 items-center font-semibold text-emerald-900 underline" %>
       <p class="mt-2 text-sm text-slate-600"><%= t("platform_dashboard.motivated_access") %></p>
     </article>
 
-    <article class="rounded-2xl border border-slate-200 p-4" data-dashboard-section="suspended_products">
-      <h2 class="font-serif text-xl"><%= t("platform_dashboard.suspended_products.title") %></h2>
+    <article class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm" data-dashboard-section="suspended_products">
+      <h2 class="font-sans text-xl"><%= t("platform_dashboard.suspended_products.title") %></h2>
       <p class="mt-2"><%= t("platform_dashboard.suspended_products.count", count: @suspended_product_count) %></p>
     </article>
 
-    <article class="rounded-2xl border border-slate-200 p-4" data-dashboard-section="active_categories">
-      <h2 class="font-serif text-xl"><%= t("platform_dashboard.active_categories.title") %></h2>
+    <article class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm" data-dashboard-section="active_categories">
+      <h2 class="font-sans text-xl"><%= t("platform_dashboard.active_categories.title") %></h2>
       <p class="mt-2"><%= t("platform_dashboard.active_categories.count", count: @active_category_count) %></p>
     </article>
 
-    <article class="rounded-2xl border border-slate-200 p-4" data-dashboard-section="moderation_reviews">
-      <h2 class="font-serif text-xl"><%= t("platform_dashboard.moderation_reviews.title") %></h2>
+    <article class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm" data-dashboard-section="moderation_reviews">
+      <h2 class="font-sans text-xl"><%= t("platform_dashboard.moderation_reviews.title") %></h2>
       <p class="mt-2"><%= t("platform_dashboard.moderation_reviews.to_review",
         count: @review_counts.fetch("received", 0) + @review_counts.fetch("in_review", 0)) %></p>
       <p><%= t("platform_dashboard.moderation_reviews.waiting_for_information",
@@ -67,19 +106,20 @@
       <p class="mt-2 text-sm text-slate-600"><%= t("platform_dashboard.motivated_access") %></p>
     </article>
 
-    <article class="rounded-2xl border border-slate-200 p-4" data-dashboard-section="message_reports">
-      <h2 class="font-serif text-xl"><%= t("platform_dashboard.message_reports.title") %></h2>
+    <article class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm" data-dashboard-section="message_reports">
+      <h2 class="font-sans text-xl"><%= t("platform_dashboard.message_reports.title") %></h2>
       <p class="mt-2"><%= t("platform_dashboard.message_reports.open", count: @message_report_count) %></p>
       <%= link_to t("platform_dashboard.message_reports.view"), admin_communication_moderation_events_path,
         class: "mt-3 inline-flex min-h-11 items-center font-semibold text-emerald-900 underline" %>
       <p class="mt-2 text-sm text-slate-600"><%= t("platform_dashboard.motivated_access") %></p>
     </article>
 
-    <article class="rounded-2xl border border-slate-200 p-4" data-dashboard-section="delivery_reconciliation">
-      <h2 class="font-serif text-xl"><%= t("platform_dashboard.delivery_reconciliation.title") %></h2>
+    <article class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm" data-dashboard-section="delivery_reconciliation">
+      <h2 class="font-sans text-xl"><%= t("platform_dashboard.delivery_reconciliation.title") %></h2>
       <p class="mt-2 text-slate-700"><%= t("platform_dashboard.delivery_reconciliation.description") %></p>
       <%= link_to t("platform_dashboard.delivery_reconciliation.view"), admin_communication_deliveries_path,
         class: "mt-3 inline-flex min-h-11 items-center font-semibold text-emerald-900 underline" %>
     </article>
   </div>
 </section>
+</div>

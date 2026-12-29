@@ -64,6 +64,43 @@ class GroupsSystemTest < ApplicationSystemTestCase
     }
   end
 
+  test "administrator can reach the current point and history by keyboard on mobile and desktop" do
+    group = ActsAsTenant.with_tenant(@shop) do
+      point = FulfillmentPoint.create!(name: "Accueil collectif", mode: "delivery", location: "Adresse privée")
+      group = Group.create!(name: "Collectif local", fulfillment_point: point)
+      group.group_memberships.create!(user: @buyer, role: "primary", joined_at: Time.current)
+      group.update!(status: "active")
+      group.group_events.create!(actor: @buyer, event_type: "group_updated", occurred_at: Time.current,
+        event_data: { "name" => [ "Ancien collectif", "Collectif local" ], "place_chosen_by_administrator" => true })
+      group
+    end
+    sign_in(@buyer)
+    visit group_dashboard_path(group)
+    [ 320, 375, 1280 ].each do |width|
+      page.driver.browser.execute_cdp("Emulation.setDeviceMetricsOverride",
+        width:, height: 900, deviceScaleFactor: 1, mobile: false)
+      assert_equal width, page.evaluate_script("window.innerWidth")
+      assert page.evaluate_script("document.documentElement.scrollWidth <= window.innerWidth")
+    end
+    page.driver.browser.execute_cdp("Emulation.setDeviceMetricsOverride",
+      width: 320, height: 900, deviceScaleFactor: 1, mobile: false)
+    link = find_link(I18n.t("group_deliveries.manage_point"))
+    page.execute_script("arguments[0].focus()", link)
+    assert_equal I18n.t("group_deliveries.manage_point"), page.driver.browser.switch_to.active_element.text
+    page.driver.browser.switch_to.active_element.send_keys(:enter)
+    assert_selector "#group-point", text: "Accueil collectif"
+    assert_selector "#group-history", text: "Ancien collectif"
+    assert_no_text "Adresse privée"
+    [ 320, 375, 1280 ].each do |width|
+      page.driver.browser.execute_cdp("Emulation.setDeviceMetricsOverride",
+        width:, height: 900, deviceScaleFactor: 1, mobile: false)
+      assert_equal width, page.evaluate_script("window.innerWidth")
+      assert page.evaluate_script("document.documentElement.scrollWidth <= window.innerWidth")
+    end
+  ensure
+    page.driver.browser.execute_cdp("Emulation.clearDeviceMetricsOverride")
+  end
+
   private
     def sign_in(user)
       visit new_session_path

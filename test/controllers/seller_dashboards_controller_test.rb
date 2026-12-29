@@ -352,6 +352,106 @@ class SellerDashboardsControllerTest < ActionDispatch::IntegrationTest
     assert_operator queries, :<=, baseline + 1
   end
 
+  test "recent orders and stock alerts are paginated and limited to the selected shop and permission" do
+    %w[orders stock].each { grant(@membership, _1) }
+    5.times do |index|
+      add_order(@shop, @other_owner, "recent-#{index}")
+      add_inventory(@shop, "Alerte #{index}", 1, 0, 0, 1)
+    end
+    add_order(@other_shop, @owner, "other-recent")
+    add_inventory(@other_shop, "Stock autre boutique", 0, 0, 0, 0)
+    add_inventory(@shop, "Stock normal", 5, 0, 0, 1)
+    sign_in_to(@shop)
+
+    get seller_dashboard_path
+    assert_response :success
+    assert_select "section[aria-labelledby=seller-recent-orders] [role=region][tabindex='0'] table tbody tr", count: 4
+    assert_select "section[aria-labelledby=seller-stock-alerts] tbody tr", count: 4
+    assert_select "nav[aria-label=?] a", I18n.t("seller_dashboard.orders_pages")
+    assert_select "nav[aria-label=?] a", I18n.t("seller_dashboard.stock_pages")
+    assert_no_match(/Stock autre boutique|Stock normal/, response.body)
+    assert_select "aside nav a[href=?]", seller_orders_path
+    assert_select "aside nav a[href=?]", seller_product_inventories_path
+    assert_select "aside nav a[href=?]", seller_products_path, count: 0
+
+    get seller_dashboard_path, params: { orders_page: 2, stock_page: 2 }
+    assert_select "section[aria-labelledby=seller-recent-orders] tbody tr", count: 1
+    assert_select "section[aria-labelledby=seller-stock-alerts] tbody tr", count: 1
+
+    ActsAsTenant.with_tenant(@shop) do
+      @membership.permissions.where(permission: %w[orders stock]).destroy_all
+    end
+    get seller_dashboard_path
+    assert_select "section[aria-labelledby=seller-recent-orders]", count: 0
+    assert_select "section[aria-labelledby=seller-stock-alerts]", count: 0
+    assert_select "aside nav a[href=?]", seller_orders_path, count: 0
+    assert_select "aside nav a[href=?]", seller_product_inventories_path, count: 0
+    assert_no_match(/Alerte [0-4]/, response.body)
+  end
+
+  test "stock-only collaborator sees alerts without order or catalog information" do
+    grant(@membership, "stock")
+    inventory = add_inventory(@shop, "Stock autorisé", 0, 0, 0, nil)
+    specialized = add_inventory(@shop, "Stock sans tarif de base", 0, 0, 0, nil)
+    ActsAsTenant.with_tenant(@shop) do
+      inventory.product.price_rules.create!(shop: @shop, created_by: @owner, price_cents: 432)
+      specialized.product.update!(unit_code: "kg", minimum_quantity: "0.001", quantity_step: "0.001",
+        tax_rate_percent: 20, tax_treatment: "taxable")
+      specialized.product.price_rules.create!(shop: @shop, created_by: @owner, price_cents: 765, customer_type: "individual")
+      specialized.product.price_rules.create!(shop: @shop, created_by: @owner, price_cents: 120, customer_type: "professional",
+        minimum_quantity: "2.5", price_basis: "ttc", gross_unit_ht_cents: 100)
+      specialized.product.price_rules.create!(shop: @shop, created_by: @owner, price_cents: 999, customer_type: "group")
+        .update!(superseded_at: Time.current)
+    end
+    other_inventory = add_inventory(@other_shop, "Stock privé", 0, 0, 0, nil)
+    ActsAsTenant.with_tenant(@other_shop) do
+      other_inventory.product.price_rules.create!(shop: @other_shop, created_by: @other_owner,
+        price_cents: 888, customer_type: "group")
+    end
+    add_order(@shop, @other_owner, "stock-only")
+    sign_in_to(@shop)
+
+    get seller_dashboard_path
+    assert_response :success
+    assert_select "section[aria-labelledby=seller-stock-alerts]", text: /Stock autorisé/
+    assert_select "section[aria-labelledby=seller-stock-alerts] th", text: I18n.t("seller_dashboard.price_column"), count: 0
+    assert_no_match(/Stock privé|€/, response.body)
+    assert_select "section[aria-labelledby=seller-recent-orders]", count: 0
+    assert_select "aside nav a[href=?]", seller_products_path, count: 0
+
+    grant(@membership, "catalog")
+    get seller_dashboard_path
+    assert_select "section[aria-labelledby=seller-stock-alerts] th", text: I18n.t("seller_dashboard.price_column"), count: 1
+    assert_select "section[aria-labelledby=seller-stock-alerts]", text: /Tarif de base.*4,32.*Inconnue/
+    assert_select "section[aria-labelledby=seller-stock-alerts] tbody tr", text: /Stock sans tarif de base.*Tarif de base non renseigné/m
+    assert_select "section[aria-labelledby=seller-stock-alerts] tbody tr", text: /Tarif particulier.*7,65.*Inconnue/m
+    assert_select "section[aria-labelledby=seller-stock-alerts] tbody tr", text: /Tarif professionnel par quantité.*1,20.*TTC.*2\.5 kg/m
+    assert_no_match(/9,99|8,88/, response.body)
+    ActsAsTenant.with_tenant(@shop) { @membership.permissions.find_by!(permission: "catalog").destroy! }
+    get seller_dashboard_path
+    assert_no_match(/4,32|7,65|1,20|Tarif de base|Tarif particulier/, response.body)
+  end
+
+  test "recent orders distinguish requested slots from confirmed planned fulfillment" do
+    grant(@membership, "orders")
+    start_time = 3.days.from_now.change(usec: 0)
+    end_time = start_time + 1.hour
+    confirmed_time = start_time + 30.minutes
+    slot = { "starts_at" => start_time.iso8601(6), "ends_at" => end_time.iso8601(6) }
+    add_order(@shop, @other_owner, "requested", summary: { "slot" => slot })
+    add_order(@shop, @other_owner, "confirmed", status: "accepted", summary: { "slot" => slot },
+      confirmed_fulfillment_at: confirmed_time, confirmed_fulfillment: { "slot" => slot })
+    add_order(@shop, @other_owner, "unknown")
+    sign_in_to(@shop)
+
+    get seller_dashboard_path
+    assert_response :success
+    assert_select "section[aria-labelledby=seller-recent-orders] tbody tr", text: /Créneau demandé.*non confirmé/m, count: 1
+    assert_select "section[aria-labelledby=seller-recent-orders] tbody tr", text: /Remise prévue confirmée/m, count: 1
+    assert_includes response.body, I18n.l(confirmed_time.in_time_zone("Paris"), format: :short)
+    assert_no_match(/Remise réelle/, response.body)
+  end
+
   private
     def select_count
       count = 0
@@ -389,14 +489,14 @@ class SellerDashboardsControllerTest < ActionDispatch::IntegrationTest
       assert_response :see_other
     end
 
-    def add_order(shop, buyer, key, status: "submitted")
+    def add_order(shop, buyer, key, status: "submitted", **attributes)
       ActsAsTenant.with_tenant(shop) do
         point = FulfillmentPoint.create!(name: "Retrait", mode: "pickup", location: "Cour")
         slot = point.fulfillment_slots.create!(shop:, starts_at: 2.days.from_now,
           ends_at: 2.days.from_now + 1.hour, closes_at: 1.day.from_now, capacity: 1)
         Order.create!(user: buyer, fulfillment_slot: slot, submission_key: key, summary_digest: "digest",
           summary: { point: { mode: "pickup" } }, subtotal_cents: 0, fee_cents: 0, total_cents: 0,
-          status:, fulfillment_confirmation_required: status == "submitted")
+          status:, fulfillment_confirmation_required: status == "submitted", **attributes)
       end
     end
 

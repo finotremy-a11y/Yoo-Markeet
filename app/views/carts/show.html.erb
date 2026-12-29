@@ -7,9 +7,19 @@
       <article class="rounded-2xl border border-slate-200 p-4">
         <h2 class="font-serif text-xl"><%= item.product.name %></h2>
         <p><%= item.product.unit_code.present? ? UnitOfMeasure.label(item.product.unit_code) : t("products.unresolved_unit", unit: item.product.unit.presence || t("products.unknown_unit")) %></p>
+        <% line = @estimate.lines[item.id] %>
+        <% if line&.unit_price_cents %>
+          <p><%= t("cart.unit_price", amount: Money.new(line.unit_price_cents, "EUR").format,
+            basis: t("cart.price_bases.#{line.price_basis || 'unknown'}")) %></p>
+          <% if line.line_total_cents %>
+            <p><%= t("cart.line_total", amount: Money.new(line.line_total_cents, "EUR").format,
+              basis: t("cart.price_bases.#{line.price_basis || 'unknown'}")) %></p>
+          <% end %>
+        <% end %>
+        <p class="mt-2 text-sm text-slate-700"><%= t("cart.line_status.#{line&.status || 'changed'}") %></p>
         <%= form_with model: [ @cart, item ], class: "mt-3 space-y-2" do |form| %>
           <%= form.label :quantity, t("cart.quantity"), class: "block font-medium" %>
-          <%= form.text_field :quantity, value: ExactQuantity.format(item.quantity), required: true, inputmode: "decimal", class: "block w-full rounded-xl border p-3" %>
+          <%= form.text_field :quantity, value: ExactQuantity.format(line&.quantity || item.quantity), required: true, inputmode: "decimal", class: "block w-full rounded-xl border p-3" %>
           <%= form.submit t("cart.update"), class: "min-h-11 rounded-full border border-emerald-900 px-5 py-2 font-semibold" %>
         <% end %>
         <%= button_to t("cart.remove"), cart_cart_item_path(@cart, item), method: :delete, class: "mt-3 underline" %>
@@ -17,6 +27,18 @@
     <% end %>
   </div>
   <% if @pagy.pages > 1 %><nav aria-label="<%= t("pagination.label") %>" class="mt-6"><%== @pagy.series_nav %></nav><% end %>
+  <% unless @estimate.status == :empty %>
+    <div class="mt-6 rounded-2xl bg-slate-50 p-4" aria-live="polite">
+      <% if @estimate.status == :available %>
+        <p class="font-semibold"><%= t("cart.subtotal", amount: Money.new(@estimate.subtotal_cents, "EUR").format,
+          basis: t("cart.price_bases.#{@estimate.price_basis}")) %></p>
+      <% else %>
+        <p><%= t("cart.subtotal_unavailable") %></p>
+        <p><%= t("cart.subtotal_reasons.#{@estimate.status}") %></p>
+      <% end %>
+      <p class="mt-2 text-sm text-slate-700"><%= t("cart.fees_notice") %></p>
+    </div>
+  <% end %>
   <% if Rails.configuration.x.order_checkout_enabled %>
     <%= link_to t("group_order_context.choose"), edit_cart_group_context_path(@cart), class: "mt-6 inline-flex min-h-11 items-center underline" %>
     <p class="mt-2"><%= t(@cart.group_delivery_id ? "group_order_context.group_rate" : "group_order_context.personal_rate") %></p>

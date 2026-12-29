@@ -2,7 +2,7 @@
   <h1 class="font-serif text-3xl text-emerald-950"><%= t("group_deliveries.new") %></h1>
   <p class="break-words"><%= @group.name %></p>
   <p><%= t("group_deliveries.point_choice") %></p>
-  <%= link_to t("group_deliveries.manage_point"), group_path(@group), class: "inline-flex min-h-11 items-center underline" %>
+  <%= render "point_link", group: @group %>
   <% if @group.fulfillment_point %>
     <p class="break-words"><%= @group.fulfillment_point.name %> · <%= @group.fulfillment_point.location %></p>
   <% end %>

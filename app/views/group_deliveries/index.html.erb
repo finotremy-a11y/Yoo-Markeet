@@ -16,5 +16,9 @@
   <% end %>
   <% if @deliveries.empty? %><p><%= t("group_deliveries.empty") %></p><% end %>
   <% if @pagy.pages > 1 %><nav aria-label="<%= t("pagination.label") %>"><%== @pagy.series_nav %></nav><% end %>
-  <%= link_to t("group_deliveries.back_group"), group_path(@group), class: "inline-flex min-h-11 items-center underline" %>
+  <% if policy(@group).show? %>
+    <%= link_to t("group_deliveries.back_group"), group_path(@group), class: "inline-flex min-h-11 items-center underline" %>
+  <% elsif policy(FulfillmentPoint.new(shop: @group.shop)).show? %>
+    <%= link_to t("group_deliveries.back_shop_points"), seller_fulfillment_points_path, class: "inline-flex min-h-11 items-center underline" %>
+  <% end %>
 </section>

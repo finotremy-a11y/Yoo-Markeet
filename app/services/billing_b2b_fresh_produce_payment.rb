@@ -18,6 +18,15 @@ class BillingB2bFreshProducePayment
   def self.call(deliveries:, issued_at:, fiscal_year:, late_approval:, actor_id:)
     raise Invalid.new(:invalid_issuance_time) unless issued_at.is_a?(Time)
     raise Invalid.new(:invalid_actor) unless actor_id.is_a?(Integer) && actor_id.positive?
+
+    result = preview(deliveries:, issued_at:, fiscal_year:)
+    legal_overdue = result.deadlines.any? { |deadline| Date.iso8601(deadline.fetch("legal_due_on")) < result.issued_on }
+    approval = approval!(late_approval, overdue: result.payable_on_receipt, legal_overdue:, actor_id:, issued_at:)
+    result.with(late_approval: approval)
+  end
+
+  def self.preview(deliveries:, issued_at:, fiscal_year:)
+    raise Invalid.new(:invalid_issuance_time) unless issued_at.is_a?(Time)
     raise Invalid.new(:invalid_deliveries) unless deliveries.is_a?(Array) && deliveries.any?
 
     zone = TZInfo::Timezone.get("Europe/Paris")
@@ -28,8 +37,6 @@ class BillingB2bFreshProducePayment
     end
     result = BillingFreshProduceDueDate.call(deliveries: entries.map { |entry| entry.fetch(:calculation) })
     overdue = result.due_on < issued_on
-    legal_overdue = result.deadlines.any? { |deadline| deadline.legal_due_on < issued_on }
-    approval = approval!(late_approval, overdue:, legal_overdue:, actor_id:, issued_at:)
     deadlines = result.deadlines.zip(entries).map do |deadline, entry|
       {
         "note_id" => deadline.note_id,
@@ -51,7 +58,7 @@ class BillingB2bFreshProducePayment
       "prior_exercise_note_ids" => result.deadlines.select { |deadline| deadline.delivered_on < year_start }.map(&:note_id).freeze
     }.freeze
     Result.new(issued_at: issued_at.iso8601(6).freeze, issued_on:, due_on: overdue ? issued_on : result.due_on, payable_on_receipt: overdue,
-      deadlines:, late_approval: approval, accounting_notice: notice)
+      deadlines:, late_approval: nil, accounting_notice: notice)
   rescue BillingFreshProduceDueDate::Invalid => error
     raise Invalid.new(error.code), cause: error
   end

@@ -21,6 +21,14 @@ class GroupPolicy < ApplicationPolicy
     seller_for_shop? || ActsAsTenant.with_tenant(record.shop) do
       record.group_memberships.exists?(user_id: user.id, role: %w[primary deputy], status: "active")
     end
+
+    def history_details?
+      return false unless user&.active?
+
+      seller_for_shop? || ActsAsTenant.with_tenant(record.shop) do
+        record.group_memberships.administrators.exists?(user_id: user.id)
+      end
+    end
   end
 
   class Scope < ApplicationPolicy::Scope

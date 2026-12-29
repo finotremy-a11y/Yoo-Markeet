@@ -22,6 +22,71 @@ class BillingB2bFreshProducePaymentTest < Minitest::Test
     BillingB2bFreshProducePayment.call(deliveries:, issued_at:, fiscal_year:, late_approval:, actor_id: 7)
   end
 
+  def preview(deliveries:, issued_at: Time.iso8601("2026-12-22T10:00:00+01:00"),
+      fiscal_year: { starts_on: Date.new(2026, 1, 1), confirmed: true, reference: "Synthetic fiscal year" })
+    BillingB2bFreshProducePayment.preview(deliveries:, issued_at:, fiscal_year:)
+  end
+
+  def test_preview_calculates_legal_and_contractual_overdue_without_approval
+    contract = { kind: "date", due_on: Date.new(2026, 12, 20), confirmed: true, reference: "Synthetic agreed date" }
+    scenarios = [
+      [ delivery(1, "2026-11-05T10:00:00+01:00"), "2026-12-10", nil, :legal_deadline_approval_required ],
+      [ delivery(2, "2026-12-05T10:00:00+01:00", contract:), "2027-01-09", "2026-12-20",
+        :contractual_deadline_approval_required ]
+    ]
+
+    scenarios.each do |entry, legal_due_on, contract_due_on, error_code|
+      result = preview(deliveries: [ entry ])
+      assert_instance_of BillingB2bFreshProducePayment::Result, result
+      assert_equal Date.new(2026, 12, 22), result.due_on
+      assert result.payable_on_receipt
+      assert_nil result.late_approval
+      assert_equal legal_due_on, result.deadlines.first.fetch("legal_due_on")
+      if contract_due_on
+        assert_equal contract_due_on, result.deadlines.first.fetch("contract_due_on")
+      else
+        assert_nil result.deadlines.first.fetch("contract_due_on")
+      end
+      assert_equal error_code, assert_raises(BillingB2bFreshProducePayment::Invalid) { calculate(deliveries: [ entry ]) }.code
+
+      approved = calculate(deliveries: [ entry ], late_approval: { confirmed: true, reason: "Synthetic delay" })
+      assert_equal approved.with(late_approval: nil), result
+    end
+  end
+
+  def test_preview_validates_required_data_and_underlying_calculation
+    valid = delivery(1, "2026-12-10T10:00:00+01:00")
+    [
+      [ { deliveries: nil }, :invalid_deliveries ],
+      [ { deliveries: [ valid ], issued_at: nil }, :invalid_issuance_time ],
+      [ { deliveries: [ valid ], fiscal_year: nil }, :unknown_fiscal_year ],
+      [ { deliveries: [ valid.except(:location) ] }, :invalid_delivery ],
+      [ { deliveries: [ valid.merge(eligibility: nil) ] }, :unverified_eligibility ],
+      [ { deliveries: [ valid.merge(contract: nil) ] }, :unknown_contract_due_date ],
+      [ { deliveries: [ valid, valid ] }, :duplicate_note ]
+    ].each do |arguments, expected|
+      assert_equal expected, assert_raises(BillingB2bFreshProducePayment::Invalid) { preview(**arguments) }.code
+    end
+  end
+
+  def test_call_still_validates_actor_before_delivery_data_and_rejects_unexpected_approval
+    valid = delivery(1, "2026-12-10T10:00:00+01:00")
+    issued_at = Time.iso8601("2026-12-22T10:00:00+01:00")
+    fiscal_year = { starts_on: Date.new(2026, 1, 1), confirmed: true, reference: "Synthetic fiscal year" }
+    error = assert_raises(BillingB2bFreshProducePayment::Invalid) do
+      BillingB2bFreshProducePayment.call(deliveries: nil, issued_at:, fiscal_year:, late_approval: nil, actor_id: nil)
+    end
+    assert_equal :invalid_actor, error.code
+    error = assert_raises(BillingB2bFreshProducePayment::Invalid) do
+      BillingB2bFreshProducePayment.call(deliveries: nil, issued_at: nil, fiscal_year:, late_approval: nil, actor_id: nil)
+    end
+    assert_equal :invalid_issuance_time, error.code
+    assert_equal :unexpected_late_approval, assert_raises(BillingB2bFreshProducePayment::Invalid) {
+      calculate(deliveries: [ valid ], late_approval: { confirmed: true, reason: "Synthetic delay" })
+    }.code
+    assert_equal calculate(deliveries: [ valid ]), preview(deliveries: [ valid ])
+  end
+
   def test_late_invoice_preserves_each_legal_deadline_and_requires_audited_approval
     deliveries = [
       delivery(1, "2026-11-05T10:00:00+01:00"),

@@ -359,6 +359,74 @@ class SellerOrderDeliveryPaymentAccessTest < ActionDispatch::IntegrationTest
     end
   end
 
+  test "owner sees fulfillment actions only for the appropriate order state" do
+    sign_in_as(@owner)
+    get seller_order_path(@delivery_order)
+    assert_response :success
+    assert_select 'input[name="order_event[action]"][value="propose_fulfillment_change"]'
+    assert_select 'input[name="order_event[target_slot_id]"][value=?]', @pickup_slot.id.to_s
+    assert_select 'input[name="order_event[action]"][value="withdraw_fulfillment_change"]', count: 0
+
+    proposal = ActsAsTenant.with_tenant(@shop) do
+      OrderWorkflow.call(
+        order_id: @delivery_order.id, actor: @owner, action: "propose_fulfillment_change",
+        idempotency_key: SecureRandom.uuid, target_slot_id: @pickup_slot.id,
+        final_fulfillment_at: @pickup_slot.starts_at.iso8601(6), reason: "Synthetic change"
+      ).order_fulfillment_proposal
+    end
+    get seller_order_path(@delivery_order)
+    assert_response :success
+    assert_select 'input[name="order_event[action]"][value="propose_fulfillment_change"]', count: 0
+    assert_select 'input[name="order_event[action]"][value="withdraw_fulfillment_change"]', count: 1
+
+    ActsAsTenant.with_tenant(@shop) do
+      OrderWorkflow.call(
+        order_id: @delivery_order.id, actor: @owner, action: "withdraw_fulfillment_change",
+        idempotency_key: SecureRandom.uuid, fulfillment_proposal_id: proposal.id
+      )
+      OrderWorkflow.call(order_id: @delivery_order.id, actor: @owner, action: "dispatch", idempotency_key: SecureRandom.uuid)
+      OrderWorkflow.call(order_id: @delivery_order.id, actor: @owner, action: "deliver", idempotency_key: SecureRandom.uuid)
+    end
+    get seller_order_path(@delivery_order)
+    assert_response :success
+    assert_select "h2", text: I18n.t("fulfillment.manage"), count: 0
+  end
+
+  test "staff never see fulfillment actions before or after permission revocation" do
+    membership = add_staff(@staff, %w[orders deliveries])
+    sign_in_as(@staff)
+    get seller_order_path(@delivery_order)
+    assert_response :success
+    assert_select "h2", text: I18n.t("fulfillment.manage"), count: 0
+    assert_select 'input[name="order_event[action]"][value="propose_fulfillment_change"]', count: 0
+
+    proposal = with_session(@owner) do
+      pending_proposal = nil
+      ActsAsTenant.with_tenant(@shop) do
+        pending_proposal = OrderWorkflow.call(
+          order_id: @delivery_order.id, actor: @owner, action: "propose_fulfillment_change",
+          idempotency_key: SecureRandom.uuid, target_slot_id: @pickup_slot.id,
+          final_fulfillment_at: @pickup_slot.starts_at.iso8601(6), reason: "Synthetic change"
+        ).order_fulfillment_proposal
+      end
+      ShopStaffWorkflow.new(actor: @owner, shop: @shop).update_permissions!(membership.id, %w[orders])
+      pending_proposal
+    end
+    get seller_order_path(@delivery_order)
+    assert_response :success
+    assert_select "h2", text: I18n.t("fulfillment.manage"), count: 0
+    assert_select 'input[name="order_event[action]"][value="withdraw_fulfillment_change"]', count: 0
+    assert_no_business_writes do
+      post seller_order_events_path(@delivery_order), params: {
+        order_event: {
+          action: "withdraw_fulfillment_change", idempotency_key: SecureRandom.uuid,
+          fulfillment_proposal_id: proposal.id
+        }
+      }
+      assert_response :not_found
+    end
+  end
+
   private
     def order_payment_snapshot(shop, order)
       ActsAsTenant.with_tenant(shop) do

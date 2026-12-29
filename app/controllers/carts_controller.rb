@@ -10,6 +10,8 @@ class CartsController < ApplicationController
     authorize @cart
     ActsAsTenant.with_tenant(@cart.shop) do
       @pagy, @items = pagy(:offset, policy_scope(CartItem).where(cart: @cart).includes(:product).order(:id))
+      @estimate = CartEstimate.call(cart: @cart, actor: Current.user,
+        items: policy_scope(CartItem).where(cart: @cart), visible_ids: @items.map(&:id))
     end
   end
 

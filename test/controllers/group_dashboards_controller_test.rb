@@ -85,6 +85,9 @@ class GroupDashboardsControllerTest < ActionDispatch::IntegrationTest
     assert_select "meta[name=turbo-cache-control][content=no-cache]"
     assert_select "body[data-controller=shop-context]"
     assert_includes response.headers["Cache-Control"], "no-store"
+    assert_select "aside nav a[aria-current=page][href=?]", group_dashboard_path(@group)
+    assert_select "aside nav a[href=?]", group_weekly_offers_path(@group)
+    assert_select "aside nav a[href=?]", buyer_dashboard_path
   end
 
   test "planning shows only the next confirmed upcoming delivery and no private orders" do
@@ -127,6 +130,7 @@ class GroupDashboardsControllerTest < ActionDispatch::IntegrationTest
     assert_response :success
     assert_select "a[href=?]", conversation_path(conversation), count: 1
     assert_select "a[href=?]", group_group_deliveries_path(@group), count: 0
+    assert_select "aside nav a[href=?]", group_weekly_offers_path(@group), count: 0
     assert_not_includes response.body, I18n.t("groups.pending_invitations")
 
     ActsAsTenant.with_tenant(@shop) { @group.update!(status: "closed", suspended_at: nil) }

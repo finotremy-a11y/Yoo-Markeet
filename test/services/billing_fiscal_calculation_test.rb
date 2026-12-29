@@ -135,6 +135,25 @@ class BillingFiscalCalculationTest < ActiveSupport::TestCase
     end
   end
 
+  test "review fee requirements reflect frozen source qualifications without mutating it" do
+    lines = [ item(id: 1, price: 100, rate: "0", treatment: "exempt", reference: "SYNTHETIC EXEMPT"),
+      item(id: 2, price: 100, rate: "0", reference: "SYNTHETIC ZERO") ]
+    source = snapshot([ lines ], fee: 10)
+    original = source.deep_dup
+    requirements = BillingFiscalCalculation.invoice_fee_requirements!(source)
+    assert_equal 1, requirements.size
+    assert_equal [ 1, "0.0" ], requirements.sole.values_at(:note_id, :rate)
+    assert_equal [ "exempt", "taxable" ], requirements.sole.fetch(:qualifications).map { |q| q.fetch(:tax_treatment) }.sort
+    choice = requirements.sole.fetch(:qualifications).first
+    result = BillingFiscalCalculation.invoice!(source, fee_qualifications: [ {
+      delivery_note_id: 1, tax_rate_percent: "0.0", tax_treatment: choice.fetch(:tax_treatment),
+      tax_legal_reference: choice.fetch(:tax_legal_reference), evidence_reference: "Synthetic evidence"
+    } ])
+    assert_equal "explicit", result.fetch("fees").sole.fetch("qualification_origin")
+    assert_equal original, source
+    assert_empty BillingFiscalCalculation.invoice_fee_requirements!(snapshot([ lines ]))
+  end
+
   test "blocks unknown fee bases and multiple-rate TTC fees" do
     lines = [ item(id: 1, price: 120, basis: "ttc", gross: 100),
       item(id: 2, price: 110, rate: "10", basis: "ttc", gross: 100) ]

@@ -86,6 +86,46 @@ class DashboardAccessibilityTest < ApplicationSystemTestCase
     end
   end
 
+  test "platform navigation reveals keyboard focus and preserves motivated access" do
+    admin = users(:two)
+    admin.webauthn_credentials.create!(credential_id: SecureRandom.hex, public_key: "test-key", name: "Clé")
+    recovery_code = MfaRecoveryCode.generate_for!(user: admin).first
+    PlatformAdminPromotion.call(user: admin)
+    sign_in(admin, mfa: recovery_code)
+
+    [ 320, 375, 1280 ].each do |width|
+      page.driver.browser.execute_cdp("Emulation.setDeviceMetricsOverride",
+        width:, height: 955, deviceScaleFactor: 1, mobile: false)
+      visit admin_dashboard_path
+      assert_selector "aside p svg[aria-hidden=true]"
+      assert page.evaluate_script("document.documentElement.scrollWidth <= document.documentElement.clientWidth")
+      if width == 1280
+        assert page.evaluate_script(<<~JS), "Platform header links must remain visually separated"
+          (() => {
+            const links = [...document.querySelectorAll("main section > header a")];
+            return links.length === 3 && links.slice(1).every((link, index) => {
+              const previous = links[index].getBoundingClientRect();
+              const current = link.getBoundingClientRect();
+              return current.top >= previous.bottom || current.left - previous.right >= 12;
+            });
+          })()
+        JS
+      end
+      navigation = find("main nav[aria-label='#{I18n.t("platform_dashboard.navigation")}']")
+      target = navigation.find("a[href='#{admin_seller_applications_path}']")
+      focus_by_keyboard(target.native)
+      bounds = page.execute_script(<<~JS, target)
+        const target = arguments[0].getBoundingClientRect()
+        const navigation = arguments[0].closest("nav").getBoundingClientRect()
+        return [target.left, target.right, navigation.left, navigation.right]
+      JS
+      assert bounds[0] >= bounds[2] - 1 && bounds[1] <= bounds[3] + 1, "Navigation bounds: #{bounds.inspect}"
+      page.driver.browser.action.send_keys(:enter).perform
+      assert_current_path admin_seller_applications_path
+      assert_selector "textarea#access_reason"
+    end
+  end
+
   test "MFA administrator manages and consults categories on mobile when enabled in test" do
     previous_setting = Rails.configuration.x.product_category_management_enabled
     Rails.configuration.x.product_category_management_enabled = true

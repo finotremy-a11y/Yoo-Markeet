@@ -1,0 +1,302 @@
+<% identity = @context[:issuer_identity] %>
+<% addresses = @context[:billing_addresses] || [] %>
+<% payment = @context[:payment] %>
+<% identity_missing = identity.blank? || @context[:customer_name].blank? %>
+<% issuer_name_missing = identity.present? && identity["name"].blank? %>
+<% payment_missing = payment.nil? || payment.issued_on.blank? || payment.due_on.blank? || payment.deadlines.blank? %>
+<% blocked = identity_missing || issuer_name_missing || addresses.empty? || payment_missing || @continuation.blank? %>
+<% legal_form = identity.is_a?(Hash) ? identity["legal_form"].to_s : "" %>
+<% gaec = legal_form.match?(/GAEC|groupement agricole d['’]exploitation en commun/i) %>
+<% protected_fields = %i[vat_number registration capital] %>
+<% protected_missing = (legal_form.blank? || gaec) && identity.is_a?(Hash) && protected_fields.any? { |field| identity[field.to_s].blank? } %>
+<% immutable_missing = identity.is_a?(Hash) && BillingLegalSnapshot::ISSUER_FIELDS.any? { |field| identity.key?(field.to_s) && identity[field.to_s].blank? } %>
+<% yes_no = [[t("billing_invoice_review.yes"), "true"], [t("billing_invoice_review.no"), "false"]] %>
+<% input_class = "block min-h-11 w-full rounded-xl border p-3" %>
+<% entered = @entered.is_a?(ActionController::Parameters) ? @entered : {} %>
+<% parameter_group = ->(value) { value.is_a?(ActionController::Parameters) || value.is_a?(Hash) ? value : {} } %>
+<% parameter_list = ->(value) { value.is_a?(Array) ? value.select { |entry| entry.is_a?(ActionController::Parameters) || entry.is_a?(Hash) } : [] } %>
+<% entered_issuer = parameter_group.call(entered[:issuer]) %>
+<% entered_customer = parameter_group.call(entered[:customer]) %>
+<% entered_discount = parameter_group.call(entered[:discount]) %>
+<% entered_penalty = parameter_group.call(entered[:late_penalty]) %>
+<% entered_gaec = parameter_group.call(entered[:gaec]) %>
+<% entered_late_approval = parameter_group.call(entered[:late_approval]) %>
+<% entered_deliveries = parameter_list.call(entered[:deliveries]) %>
+<% entered_exemptions = parameter_list.call(entered[:exemptions]) %>
+<% entered_qualifications = parameter_list.call(entered[:fee_qualifications]) %>
+
+<section class="mx-auto w-full max-w-3xl space-y-5 rounded-3xl bg-white p-4 sm:p-8">
+  <h1 class="font-serif text-3xl"><%= t("billing_invoice_review.title") %></h1>
+  <p><%= t("billing_invoice_review.notice") %></p>
+
+  <% if @error_message.present? %>
+    <p role="alert" class="rounded-xl border border-red-800 p-3 text-red-800"><%= @error_message %></p>
+  <% end %>
+  <% if identity_missing %>
+    <p role="alert" class="rounded-xl border border-red-800 p-3 text-red-800"><%= t("billing_invoice_review.identity_unavailable") %></p>
+  <% end %>
+  <% if issuer_name_missing %>
+    <p role="alert" class="rounded-xl border border-red-800 p-3 text-red-800"><%= t("billing_invoice_review.issuer_name_unavailable") %></p>
+  <% end %>
+  <% if addresses.empty? %>
+    <p role="alert" class="rounded-xl border border-red-800 p-3 text-red-800"><%= t("billing_invoice_review.addresses_unavailable") %></p>
+  <% end %>
+  <% if payment_missing %>
+    <p role="alert" class="rounded-xl border border-red-800 p-3 text-red-800"><%= t("billing_invoice_review.payment_unavailable") %></p>
+  <% end %>
+  <% if @continuation.blank? %>
+    <p role="alert" class="rounded-xl border border-red-800 p-3 text-red-800"><%= t("billing_invoice_review.continuation_unavailable") %></p>
+  <% end %>
+  <% if protected_missing %>
+    <p role="alert" class="rounded-xl border border-red-800 p-3 text-red-800"><%= t("billing_invoice_review.protected_identity_missing") %></p>
+  <% end %>
+  <% if immutable_missing %>
+    <p role="alert" class="rounded-xl border border-red-800 p-3 text-red-800"><%= t("billing_invoice_review.immutable_identity_missing") %></p>
+  <% end %>
+
+  <% unless blocked %>
+    <section aria-labelledby="billing-review-payment" class="space-y-2 rounded-xl border p-4">
+      <h2 id="billing-review-payment" class="font-serif text-2xl"><%= t("billing_invoice_review.payment_title") %></h2>
+      <p><%= t("billing_invoice_review.issued_on", date: l(payment.issued_on)) %></p>
+      <p><%= t("billing_invoice_review.due_on", date: l(payment.due_on)) %></p>
+      <p><%= t("billing_invoice_review.fixed_recovery_indemnity") %></p>
+      <% if payment.payable_on_receipt %>
+        <p><%= t("billing_invoice_review.payable_on_receipt") %></p>
+      <% end %>
+      <% payment.deadlines.each do |deadline| %>
+        <div class="space-y-1 rounded-xl border p-3">
+          <h3 class="font-semibold"><%= t("billing_invoice_review.delivery", id: deadline.fetch("note_id")) %></h3>
+          <p><%= t("billing_invoice_review.delivered_on", date: l(Date.iso8601(deadline.fetch("delivered_on")))) %></p>
+          <p><%= t("billing_invoice_review.legal_due_on", date: l(Date.iso8601(deadline.fetch("legal_due_on")))) %></p>
+          <% if deadline["contract_due_on"].present? %>
+            <p><%= t("billing_invoice_review.contract_due_on", date: l(Date.iso8601(deadline["contract_due_on"]))) %></p>
+          <% end %>
+          <p><%= t("billing_invoice_review.initial_due_on", date: l(Date.iso8601(deadline.fetch("initial_due_on")))) %></p>
+        </div>
+      <% end %>
+    </section>
+
+    <%= shop_context_form_with url: review_seller_invoice_draft_billing_review_path(@draft),
+      scope: :billing_invoice_review, method: :post, class: "space-y-5", data: { turbo: false } do |form| %>
+      <%= form.hidden_field :continuation, value: @continuation %>
+
+      <fieldset class="space-y-3 rounded-xl border p-4">
+        <legend class="px-1 font-semibold"><%= t("billing_invoice_review.issuer_title") %></legend>
+        <dl class="space-y-2">
+          <% BillingLegalSnapshot::ISSUER_FIELDS.each do |field| %>
+            <% value = identity[field.to_s] %>
+            <% if value.present? %>
+              <div>
+                <dt class="font-semibold"><%= t("billing_invoice_review.issuer_fields.#{field}") %></dt>
+                <dd><%= value %></dd>
+              </div>
+            <% end %>
+          <% end %>
+        </dl>
+        <% BillingLegalSnapshot::ISSUER_FIELDS.each do |field| %>
+          <% next if identity.key?(field.to_s) || ((legal_form.blank? || gaec) && protected_fields.include?(field)) %>
+          <div>
+            <%= label_tag "review_issuer_#{field}", t("billing_invoice_review.issuer_fields.#{field}"), class: "block font-semibold" %>
+            <%= text_field_tag "billing_invoice_review[issuer][#{field}]", entered_issuer[field], id: "review_issuer_#{field}", required: true, class: input_class %>
+          </div>
+        <% end %>
+      </fieldset>
+
+      <fieldset class="space-y-3 rounded-xl border p-4">
+        <legend class="px-1 font-semibold"><%= t("billing_invoice_review.customer_title") %></legend>
+        <p><%= t("billing_invoice_review.customer_name", name: @context[:customer_name]) %></p>
+        <% %w[address siren].each do |field| %>
+          <div>
+            <%= label_tag "review_customer_#{field}", t("billing_invoice_review.customer_fields.#{field}"), class: "block font-semibold" %>
+            <%= text_field_tag "billing_invoice_review[customer][#{field}]", entered_customer[field], id: "review_customer_#{field}", required: true, class: input_class %>
+          </div>
+        <% end %>
+        <div>
+          <%= label_tag "review_customer_billing_address_id", t("billing_invoice_review.customer_fields.billing_address_id"), class: "block font-semibold" %>
+          <%= select_tag "billing_invoice_review[customer][billing_address_id]",
+            options_for_select(addresses.map { |id, address| [address, id] }, entered_customer[:billing_address_id]), id: "review_customer_billing_address_id",
+            include_blank: t("billing_invoice_review.choose"), required: true, class: input_class %>
+        </div>
+      </fieldset>
+
+      <% (@context[:deliveries] || []).each_with_index do |delivery, index| %>
+        <% prefix = "billing_invoice_review[deliveries][]" %>
+        <% id_prefix = "review_delivery_#{index}" %>
+        <% entered_delivery = entered_deliveries.find { |entry| entry[:note_id].present? && entry[:note_id].to_s == delivery.fetch(:note_id).to_s } || {} %>
+        <fieldset class="space-y-3 rounded-xl border p-4">
+          <legend class="px-1 font-semibold"><%= t("billing_invoice_review.delivery", id: delivery.fetch(:note_id)) %></legend>
+          <%= hidden_field_tag "#{prefix}[note_id]", delivery.fetch(:note_id), id: nil %>
+          <% %w[address validation_reference].each do |field| %>
+            <div>
+              <%= label_tag "#{id_prefix}_#{field}", t("billing_invoice_review.delivery_fields.#{field}"), class: "block font-semibold" %>
+              <%= text_field_tag "#{prefix}[#{field}]", entered_delivery[field], id: "#{id_prefix}_#{field}", required: true, class: input_class %>
+            </div>
+          <% end %>
+          <div>
+            <%= label_tag "#{id_prefix}_purchase_order_status", t("billing_invoice_review.delivery_fields.purchase_order_status"), class: "block font-semibold" %>
+            <%= select_tag "#{prefix}[purchase_order_status]",
+              options_for_select([[t("billing_invoice_review.purchase_order_none"), "none"], [t("billing_invoice_review.purchase_order_present"), "present"]], entered_delivery[:purchase_order_status]),
+              id: "#{id_prefix}_purchase_order_status", include_blank: t("billing_invoice_review.choose"), required: true, class: input_class %>
+          </div>
+          <div>
+            <%= label_tag "#{id_prefix}_purchase_order_references", t("billing_invoice_review.delivery_fields.purchase_order_references"), class: "block font-semibold" %>
+            <%= text_area_tag "#{prefix}[purchase_order_references]", entered_delivery[:purchase_order_references], id: "#{id_prefix}_purchase_order_references", rows: 3, class: input_class %>
+          </div>
+          <% if delivery.fetch(:fee_cents) > 0 %>
+            <div>
+              <%= label_tag "#{id_prefix}_fee_kind", t("billing_invoice_review.delivery_fields.fee_kind"), class: "block font-semibold" %>
+              <%= select_tag "#{prefix}[fee_kind]",
+                options_for_select([[t("billing_invoice_review.fee_accessory"), "accessory"]], entered_delivery[:fee_kind]),
+                id: "#{id_prefix}_fee_kind", include_blank: t("billing_invoice_review.choose"), required: true, class: input_class %>
+            </div>
+            <div>
+              <%= label_tag "#{id_prefix}_fee_description", t("billing_invoice_review.delivery_fields.fee_description"), class: "block font-semibold" %>
+              <%= text_field_tag "#{prefix}[fee_description]", entered_delivery[:fee_description], id: "#{id_prefix}_fee_description", required: true, class: input_class %>
+            </div>
+          <% end %>
+          <% if delivery[:payment_terms].present? %>
+            <p><%= t("billing_invoice_review.source_terms", terms: delivery[:payment_terms]) %></p>
+            <div>
+              <%= label_tag "#{id_prefix}_source_terms_confirmed", t("billing_invoice_review.delivery_fields.source_terms_confirmed"), class: "block font-semibold" %>
+              <%= select_tag "#{prefix}[source_terms_confirmed]", options_for_select(yes_no, entered_delivery[:source_terms_confirmed]),
+                id: "#{id_prefix}_source_terms_confirmed", include_blank: t("billing_invoice_review.choose"), required: true, class: input_class %>
+            </div>
+          <% end %>
+        </fieldset>
+      <% end %>
+
+      <fieldset class="space-y-3 rounded-xl border p-4">
+        <legend class="px-1 font-semibold"><%= t("billing_invoice_review.discount_title") %></legend>
+        <div>
+          <%= label_tag "review_discount_kind", t("billing_invoice_review.discount_fields.kind"), class: "block font-semibold" %>
+          <%= select_tag "billing_invoice_review[discount][kind]",
+            options_for_select([[t("billing_invoice_review.discount_none"), "none"], [t("billing_invoice_review.discount_percentage"), "percentage"]], entered_discount[:kind]),
+            id: "review_discount_kind", include_blank: t("billing_invoice_review.choose"), required: true, class: input_class %>
+        </div>
+        <div>
+          <%= label_tag "review_discount_rate_percent", t("billing_invoice_review.discount_fields.rate_percent"), class: "block font-semibold" %>
+          <%= number_field_tag "billing_invoice_review[discount][rate_percent]", entered_discount[:rate_percent], id: "review_discount_rate_percent", min: 0, max: 100, step: "any", class: input_class %>
+        </div>
+        <div>
+          <%= label_tag "review_discount_base", t("billing_invoice_review.discount_fields.base"), class: "block font-semibold" %>
+          <%= select_tag "billing_invoice_review[discount][base]",
+            options_for_select([[t("billing_invoice_review.base_ht"), "invoice_ht"], [t("billing_invoice_review.base_ttc"), "invoice_ttc"]], entered_discount[:base]),
+            id: "review_discount_base", include_blank: t("billing_invoice_review.choose"), class: input_class %>
+        </div>
+        <div>
+          <%= label_tag "review_discount_until_on", t("billing_invoice_review.discount_fields.until_on"), class: "block font-semibold" %>
+          <%= date_field_tag "billing_invoice_review[discount][until_on]", entered_discount[:until_on], id: "review_discount_until_on", class: input_class %>
+        </div>
+      </fieldset>
+
+      <fieldset class="space-y-3 rounded-xl border p-4">
+        <legend class="px-1 font-semibold"><%= t("billing_invoice_review.late_penalty_title") %></legend>
+        <div>
+          <%= label_tag "review_late_penalty_kind", t("billing_invoice_review.late_penalty_fields.kind"), class: "block font-semibold" %>
+          <%= select_tag "billing_invoice_review[late_penalty][kind]",
+            options_for_select([[t("billing_invoice_review.fixed_annual_rate"), "fixed_annual_rate"], [t("billing_invoice_review.ecb_plus_10_points"), "ecb_plus_10_points"]], entered_penalty[:kind]),
+            id: "review_late_penalty_kind", include_blank: t("billing_invoice_review.choose"), required: true, class: input_class %>
+        </div>
+        <div>
+          <%= label_tag "review_late_penalty_rate_percent", t("billing_invoice_review.late_penalty_fields.rate_percent"), class: "block font-semibold" %>
+          <%= number_field_tag "billing_invoice_review[late_penalty][rate_percent]", entered_penalty[:rate_percent], id: "review_late_penalty_rate_percent", min: 0, step: "any", class: input_class %>
+        </div>
+        <div>
+          <%= label_tag "review_late_penalty_validation_reference", t("billing_invoice_review.late_penalty_fields.validation_reference"), class: "block font-semibold" %>
+          <%= text_field_tag "billing_invoice_review[late_penalty][validation_reference]", entered_penalty[:validation_reference], id: "review_late_penalty_validation_reference", required: true, class: input_class %>
+        </div>
+      </fieldset>
+
+      <fieldset class="space-y-3 rounded-xl border p-4">
+        <legend class="px-1 font-semibold"><%= t("billing_invoice_review.declarations_title") %></legend>
+        <div>
+          <%= label_tag "review_operation_confirmed", t("billing_invoice_review.operation_confirmed"), class: "block font-semibold" %>
+          <%= select_tag "billing_invoice_review[operation_confirmed]", options_for_select(yes_no, entered[:operation_confirmed]), id: "review_operation_confirmed",
+            include_blank: t("billing_invoice_review.choose"), required: true, class: input_class %>
+        </div>
+        <div>
+          <%= label_tag "review_customer_vat_number", t("billing_invoice_review.customer_vat_number"), class: "block font-semibold" %>
+          <%= text_field_tag "billing_invoice_review[customer_vat_number]", entered[:customer_vat_number], id: "review_customer_vat_number", class: input_class %>
+        </div>
+        <div>
+          <%= label_tag "review_gaec_status", t("billing_invoice_review.gaec_fields.status"), class: "block font-semibold" %>
+          <%= select_tag "billing_invoice_review[gaec][status]",
+            options_for_select([[t("billing_invoice_review.not_gaec"), "not_gaec"], [t("billing_invoice_review.gaec_approved"), "approved"]], entered_gaec[:status]),
+            id: "review_gaec_status", include_blank: t("billing_invoice_review.choose"), required: true, class: input_class %>
+        </div>
+        <% if gaec %>
+          <div>
+            <%= label_tag "review_gaec_confirmed", t("billing_invoice_review.gaec_fields.confirmed"), class: "block font-semibold" %>
+            <%= select_tag "billing_invoice_review[gaec][confirmed]", options_for_select(yes_no, entered_gaec[:confirmed]),
+              id: "review_gaec_confirmed", include_blank: t("billing_invoice_review.choose"), class: input_class %>
+          </div>
+          <div>
+            <%= label_tag "review_gaec_capital_nature", t("billing_invoice_review.gaec_fields.capital_nature"), class: "block font-semibold" %>
+            <%= select_tag "billing_invoice_review[gaec][capital_nature]",
+              options_for_select([[t("billing_invoice_review.capital_fixed"), "fixed"], [t("billing_invoice_review.capital_variable"), "variable"]], entered_gaec[:capital_nature]),
+              id: "review_gaec_capital_nature", include_blank: t("billing_invoice_review.choose"), class: input_class %>
+          </div>
+        <% end %>
+      </fieldset>
+
+      <% (@context[:exemptions] || []).each_with_index do |reference, index| %>
+        <% prefix = "billing_invoice_review[exemptions][]" %>
+        <% entered_exemption = entered_exemptions.find { |entry| entry[:tax_legal_reference].present? && entry[:tax_legal_reference].to_s == reference.to_s } || {} %>
+        <fieldset class="space-y-3 rounded-xl border p-4">
+          <legend class="px-1 font-semibold"><%= t("billing_invoice_review.exemption", reference: reference) %></legend>
+          <%= hidden_field_tag "#{prefix}[tax_legal_reference]", reference, id: nil %>
+          <div>
+            <%= label_tag "review_exemption_#{index}_legal_mention", t("billing_invoice_review.exemption_fields.legal_mention"), class: "block font-semibold" %>
+            <%= text_field_tag "#{prefix}[legal_mention]", entered_exemption[:legal_mention], id: "review_exemption_#{index}_legal_mention", required: true, class: input_class %>
+          </div>
+          <div>
+            <%= label_tag "review_exemption_#{index}_confirmed", t("billing_invoice_review.exemption_fields.confirmed"), class: "block font-semibold" %>
+            <%= select_tag "#{prefix}[confirmed]", options_for_select(yes_no, entered_exemption[:confirmed]), id: "review_exemption_#{index}_confirmed",
+              include_blank: t("billing_invoice_review.choose"), required: true, class: input_class %>
+          </div>
+        </fieldset>
+      <% end %>
+
+      <% (@context[:fee_qualifications] || []).each_with_index do |qualification, index| %>
+        <% prefix = "billing_invoice_review[fee_qualifications][]" %>
+        <% entered_qualification = entered_qualifications.find do |entry|
+          entry[:delivery_note_id].present? && entry[:tax_rate_percent].present? &&
+            entry[:delivery_note_id].to_s == qualification.fetch(:note_id).to_s &&
+            entry[:tax_rate_percent].to_s == qualification.fetch(:rate).to_s
+        end || {} %>
+        <fieldset class="space-y-3 rounded-xl border p-4">
+          <legend class="px-1 font-semibold"><%= t("billing_invoice_review.fee_qualification", id: qualification.fetch(:note_id), rate: qualification.fetch(:rate)) %></legend>
+          <%= hidden_field_tag "#{prefix}[delivery_note_id]", qualification.fetch(:note_id), id: nil %>
+          <%= hidden_field_tag "#{prefix}[tax_rate_percent]", qualification.fetch(:rate), id: nil %>
+          <div>
+            <%= label_tag "review_fee_#{index}_qualification", t("billing_invoice_review.fee_fields.qualification"), class: "block font-semibold" %>
+            <%= select_tag "#{prefix}[qualification]", options_for_select(qualification.fetch(:options), entered_qualification[:qualification]), id: "review_fee_#{index}_qualification",
+              include_blank: t("billing_invoice_review.choose"), required: true, class: input_class %>
+          </div>
+          <div>
+            <%= label_tag "review_fee_#{index}_evidence_reference", t("billing_invoice_review.fee_fields.evidence_reference"), class: "block font-semibold" %>
+            <%= text_field_tag "#{prefix}[evidence_reference]", entered_qualification[:evidence_reference], id: "review_fee_#{index}_evidence_reference", required: true, class: input_class %>
+          </div>
+        </fieldset>
+      <% end %>
+
+      <% if payment.payable_on_receipt %>
+        <fieldset class="space-y-3 rounded-xl border p-4">
+          <legend class="px-1 font-semibold"><%= t("billing_invoice_review.late_approval_title") %></legend>
+          <div>
+            <%= label_tag "review_late_approval_confirmed", t("billing_invoice_review.late_approval_fields.confirmed"), class: "block font-semibold" %>
+            <%= select_tag "billing_invoice_review[late_approval][confirmed]", options_for_select(yes_no, entered_late_approval[:confirmed]),
+              id: "review_late_approval_confirmed", include_blank: t("billing_invoice_review.choose"), required: true, class: input_class %>
+          </div>
+          <div>
+            <%= label_tag "review_late_approval_reason", t("billing_invoice_review.late_approval_fields.reason"), class: "block font-semibold" %>
+            <%= text_area_tag "billing_invoice_review[late_approval][reason]", entered_late_approval[:reason], id: "review_late_approval_reason", rows: 3, required: true, class: input_class %>
+          </div>
+        </fieldset>
+      <% end %>
+
+      <%= form.button t("billing_invoice_review.prepare_review"), disabled: protected_missing || immutable_missing,
+        class: "min-h-11 max-w-full rounded-full bg-emerald-900 px-5 py-2 text-center whitespace-normal text-white disabled:opacity-50" %>
+    <% end %>
+  <% end %>
+</section>

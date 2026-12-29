@@ -10,6 +10,10 @@
     <p><%= link_to t("invoicing.test_original_invoice"), seller_billing_invoice_path(@test_invoice),
       class: "inline-flex min-h-11 items-center underline" %></p>
   <% end %>
+  <% if @test_preview_available %>
+    <p><%= link_to t("billing_invoice_preview.open"), new_seller_invoice_draft_billing_preview_path(@draft),
+      class: "inline-flex min-h-11 items-center underline" %></p>
+  <% end %>
   <% if policy(@draft).update? && !@draft.abandoned? %>
     <%= button_to t("invoicing.generate"), seller_invoice_draft_versions_path(@draft),
       params: { generation_key: SecureRandom.uuid }, class: "min-h-11 rounded-full bg-emerald-900 px-5 py-2 text-white" %>

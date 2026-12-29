@@ -1,6 +1,60 @@
 require "application_system_test_case"
 
 class GroupDashboardTest < ApplicationSystemTestCase
+  test "group navigation is reachable by keyboard on mobile and desktop" do
+    seller = users(:one)
+    administrator = users(:two)
+    seller.update!(seller: true)
+    application = SellerApplication.create!(user: seller, status: "accepted")
+    shop = Shop.create!(user: seller, seller_application: application, name: "Ferme synthétique")
+    group = ActsAsTenant.with_tenant(shop) do
+      record = Group.create!(name: "Groupe synthétique")
+      record.group_memberships.create!(user: administrator, role: "primary", joined_at: Time.current)
+      record.update!(status: "active")
+      record
+    end
+    visit new_session_path
+    fill_in "Adresse e-mail", with: administrator.email_address
+    fill_in "Mot de passe", with: "password"
+    click_button "Se connecter"
+    assert_button I18n.t("navigation.sign_out")
+    visit group_dashboard_path(group)
+
+    [ 320, 375, 1280 ].each do |width|
+      page.driver.browser.execute_cdp("Emulation.setDeviceMetricsOverride",
+        width:, height: 900, deviceScaleFactor: 1, mobile: false)
+      assert_equal width, page.evaluate_script("window.innerWidth")
+      assert_selector "aside p svg[aria-hidden=true]"
+      assert page.evaluate_script("document.documentElement.scrollWidth <= document.documentElement.clientWidth")
+      assert_selector "aside nav a[aria-current='page'][href='#{group_dashboard_path(group)}']"
+      target = find("aside nav a[href='#{buyer_dashboard_path}']", visible: :all).native
+      80.times do
+        page.driver.browser.action.send_keys(:tab).perform
+        break if page.driver.browser.switch_to.active_element == target
+      end
+      assert_equal target, page.driver.browser.switch_to.active_element
+      if width < 1024
+        assert Selenium::WebDriver::Wait.new(timeout: 3).until {
+          page.evaluate_script(<<~JS, target)
+            (() => {
+              const nav = document.querySelector("aside nav").getBoundingClientRect();
+              const link = arguments[0].getBoundingClientRect();
+              return link.left >= nav.left - 1 && link.right <= nav.right + 1;
+            })()
+          JS
+        }
+      end
+      page.driver.browser.action.send_keys(:enter).perform
+      assert_current_path buyer_dashboard_path
+      visit group_dashboard_path(group)
+    end
+  ensure
+    page.driver.browser.execute_cdp("Emulation.clearDeviceMetricsOverride")
+    page.driver.browser.manage.window.resize_to(1400, 1400)
+    Current.reset
+    ActsAsTenant.current_tenant = nil
+  end
+
   test "a mobile administrator loses the dashboard after suspension and browser history restoration" do
     seller = users(:one)
     administrator = users(:two)

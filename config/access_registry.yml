@@ -646,6 +646,11 @@ routes:
     to: seller/billing_invoices#show
     rule: seller_permission
     permission: invoice_drafts
+  "GET /seller/invoice_drafts/:invoice_draft_id/billing_preview/new(.:format)":
+    to: seller/billing_invoice_previews#new
+    rule: seller_owner_only
+    future_permission: owner
+    environments: [ test ]
   "GET /seller/billing_incidents/:billing_incident_id/eligibility_reviews/new(.:format)":
     to: seller/billing_eligibility_reviews#new
     rule: seller_owner_only
@@ -1034,6 +1039,26 @@ routes:
     to: seller/billing_invoices#create
     rule: seller_permission
     permission: invoice_drafts
+  "POST /seller/invoice_drafts/:invoice_draft_id/billing_preview(.:format)":
+    to: seller/billing_invoice_previews#create
+    rule: seller_owner_only
+    future_permission: owner
+    environments: [ test ]
+  "POST /seller/invoice_drafts/:invoice_draft_id/billing_review/prepare(.:format)":
+    to: seller/billing_invoice_reviews#prepare
+    rule: seller_owner_only
+    future_permission: owner
+    environments: [ test ]
+  "POST /seller/invoice_drafts/:invoice_draft_id/billing_review/review(.:format)":
+    to: seller/billing_invoice_reviews#review
+    rule: seller_owner_only
+    future_permission: owner
+    environments: [ test ]
+  "POST /seller/invoice_drafts/:invoice_draft_id/billing_review/confirm(.:format)":
+    to: seller/billing_invoice_reviews#confirm
+    rule: seller_owner_only
+    future_permission: owner
+    environments: [ test ]
   "POST /seller/invoice_drafts/:invoice_draft_id/versions(.:format)":
     to: seller/invoice_draft_versions#create
     rule: seller_permission

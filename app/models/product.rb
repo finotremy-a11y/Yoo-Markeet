@@ -98,13 +98,16 @@ class Product < ApplicationRecord
     ExactQuantity.valid_for_product?(self, quantity)
   end
 
-  def orderable_configuration?
-    unit_code.present? && minimum_quantity.present? && quantity_step.present? &&
-      price_rules.active.where(customer_type: nil, minimum_quantity: nil).exists?
+  def orderable_configuration?(active_price_rules: nil)
+    return false unless unit_code.present? && minimum_quantity.present? && quantity_step.present?
+    return price_rules.active.where(customer_type: nil, minimum_quantity: nil).exists? if active_price_rules.nil?
+
+    ProductPricing.validate_active_rules!(product: self, rules: active_price_rules)
+    active_price_rules.any? { |rule| rule.customer_type.nil? && rule.minimum_quantity.nil? }
   end
 
-  def sellable?
-    orderable_configuration? && available? && published? && moderation_status != "suspended" && shop.closed_at.nil?
+  def sellable?(active_price_rules: nil)
+    orderable_configuration?(active_price_rules:) && available? && published? && moderation_status != "suspended" && shop.closed_at.nil?
   end
 
   def with_explicit_price_rule_replacement
@@ -114,8 +117,8 @@ class Product < ApplicationRecord
     @explicit_price_rule_replacement = false
   end
 
-  def price_for(customer_type:, quantity:)
-    ProductPricing.price_for(product: self, customer_type: customer_type, quantity: quantity)
+  def price_for(customer_type:, quantity:, active_price_rules: nil)
+    ProductPricing.price_for(product: self, customer_type: customer_type, quantity: quantity, active_price_rules: active_price_rules)
   end
 
   def minimum_quantity=(value)

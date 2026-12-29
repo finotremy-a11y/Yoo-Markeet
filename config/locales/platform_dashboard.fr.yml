@@ -1,6 +1,10 @@
 fr:
   platform_dashboard:
     title: "Tableau de bord plateforme"
+    profile_title: "Administration plateforme"
+    navigation: "Navigation de l’administration plateforme"
+    navigation_hint: "Faites défiler les rubriques pour voir la suite →"
+    buyer_space: "Mon espace acheteur"
     summary: "Vue agrégée des files existantes. Aucun dossier nominatif ni contenu sensible n’est affiché ici."
     motivated_access: "La consultation des dossiers nécessite un motif d’accès."
     seller_applications:
